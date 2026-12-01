@@ -1,27 +1,32 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { productFormSchema } from "@/lib/validation/schemas";
 import { slugify } from "@/lib/utils";
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const guard = await requireRole(["seller"]);
   if (!guard.ok) return guard.response;
   if (!guard.ctx.store) return NextResponse.json({ error: "Do'kon topilmadi" }, { status: 404 });
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return NextResponse.json({ error: "Supabase ulanmagan" }, { status: 503 });
+  const supabase = createAdminSupabaseClient();
+  if (!supabase) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from("products")
     .select("id, store_id")
-    .eq("id", params.id)
+    .eq("id", id)
     .eq("store_id", guard.ctx.store.id)
     .maybeSingle();
 
+  if (existingError) {
+    console.error("[Seller Product API] Failed to load product:", existingError.message);
+    return NextResponse.json({ error: "Mahsulotni tekshirib bo'lmadi" }, { status: 500 });
+  }
   if (!existing) {
     return NextResponse.json({ error: "Mahsulot topilmadi" }, { status: 404 });
   }
@@ -39,9 +44,11 @@ export async function PATCH(
       .from("products")
       .update({
         is_archived: body.is_archived,
-        is_active: !body.is_archived,
+        // Restoring an archived listing requires a fresh moderation pass.
+        is_active: false,
+        moderation_status: body.is_archived ? "pending" : "pending",
       })
-      .eq("id", params.id)
+      .eq("id", id)
       .eq("store_id", guard.ctx.store.id)
       .select("*")
       .single();
@@ -61,16 +68,24 @@ export async function PATCH(
   let brandId: string | null = null;
   if (parsed.data.brand_name?.trim()) {
     const brandSlug = slugify(parsed.data.brand_name);
-    const { data: foundBrand } = await supabase.from("brands").select("id").eq("slug", brandSlug).maybeSingle();
+    const { data: foundBrand, error: brandLookupError } = await supabase.from("brands").select("id").eq("slug", brandSlug).maybeSingle();
+    if (brandLookupError) {
+      console.error("[Seller Product API] Brand lookup failed:", brandLookupError.message);
+      return NextResponse.json({ error: "Brendni tekshirib bo'lmadi" }, { status: 500 });
+    }
     if (foundBrand) {
       brandId = foundBrand.id;
     } else {
-      const { data: createdBrand } = await supabase
+      const { data: createdBrand, error: brandCreateError } = await supabase
         .from("brands")
         .insert({ name: parsed.data.brand_name.trim(), slug: brandSlug })
         .select("id")
         .single();
-      brandId = createdBrand?.id ?? null;
+      if (brandCreateError) {
+        console.error("[Seller Product API] Brand creation failed:", brandCreateError.message);
+        return NextResponse.json({ error: "Brendni saqlab bo'lmadi" }, { status: 500 });
+      }
+      brandId = createdBrand.id;
     }
   }
 
@@ -87,8 +102,10 @@ export async function PATCH(
       base_price: parsed.data.base_price,
       discount_price: parsed.data.discount_price ?? null,
       images: parsed.data.images,
+      moderation_status: "pending",
+      is_active: false,
     })
-    .eq("id", params.id)
+    .eq("id", id)
     .eq("store_id", guard.ctx.store.id)
     .select("*")
     .single();
@@ -98,7 +115,7 @@ export async function PATCH(
   // Sync variants
   for (const v of parsed.data.variants) {
     if (v.id) {
-      await supabase
+      const { data: updatedVariant, error: variantUpdateError } = await supabase
         .from("product_variants")
         .update({
           size: v.size,
@@ -108,11 +125,18 @@ export async function PATCH(
           stock_quantity: v.stock_quantity,
         })
         .eq("id", v.id)
-        .eq("product_id", params.id);
+        .eq("product_id", id)
+        .select("id")
+        .maybeSingle();
+
+      if (variantUpdateError || !updatedVariant) {
+        console.error("[Seller Product API] Variant update failed:", variantUpdateError?.message || "Variant not found for this product");
+        return NextResponse.json({ error: "Mahsulot varianti yangilanmadi" }, { status: 400 });
+      }
     } else {
-      await supabase.from("product_variants").upsert(
+      const { error: variantInsertError } = await supabase.from("product_variants").upsert(
         {
-          product_id: params.id,
+          product_id: id,
           size: v.size,
           color: v.color,
           color_hex: v.color_hex || null,
@@ -121,6 +145,11 @@ export async function PATCH(
         },
         { onConflict: "product_id,size,color" }
       );
+
+      if (variantInsertError) {
+        console.error("[Seller Product API] Variant insert failed:", variantInsertError.message);
+        return NextResponse.json({ error: "Yangi mahsulot varianti saqlanmadi" }, { status: 400 });
+      }
     }
   }
 
@@ -129,17 +158,19 @@ export async function PATCH(
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const guard = await requireRole(["seller"]);
   if (!guard.ok) return guard.response;
   if (!guard.ctx.store) return NextResponse.json({ error: "Do'kon topilmadi" }, { status: 404 });
 
-  const supabase = await createServerSupabaseClient();
-  const { error } = await supabase!
+  const supabase = createAdminSupabaseClient();
+  if (!supabase) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
+  const { error } = await supabase
     .from("products")
     .update({ is_archived: true, is_active: false })
-    .eq("id", params.id)
+    .eq("id", id)
     .eq("store_id", guard.ctx.store.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
