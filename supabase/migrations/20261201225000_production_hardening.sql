@@ -40,7 +40,7 @@ REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM PUBLIC, anon, authenticate
 
 -- Column-level grants survive a table-level REVOKE. Remove direct INSERT/UPDATE
 -- column grants for browser roles on every protected table as well.
-DO $
+DO $$
 DECLARE
   col_grant RECORD;
 BEGIN
@@ -60,7 +60,7 @@ BEGIN
       col_grant.grantee
     );
   END LOOP;
-END $;
+END $$;
 
 -- Only non-system-owned profile fields remain directly editable by signed-in users.
 GRANT UPDATE (full_name, avatar_url, clothing_sizes) ON public.profiles TO authenticated;
@@ -377,7 +377,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $$
 DECLARE
   v_link RECORD;
   v_profile RECORD;
@@ -426,7 +426,7 @@ BEGIN
     'message', 'Admin Telegram akkaunti muvaffaqiyatli ulandi.'
   );
 END;
-$;
+$$;
 
 REVOKE EXECUTE ON FUNCTION public.redeem_admin_telegram_link_code(TEXT, TEXT, TEXT, TEXT)
   FROM PUBLIC, anon, authenticated;
