@@ -242,7 +242,11 @@ export async function POST(req: NextRequest) {
         freeLimit: V2_CONFIG.aiFreeTrialLooks,
       }, { status: 402 });
     }
-    usageId = quota.usage_id;
+    const reservedUsageId = String(quota.usage_id);
+    if (!reservedUsageId) {
+      return NextResponse.json({ ok: false, error: "AI kvota rezervatsiyasi ID qaytarmadi." }, { status: 503 });
+    }
+    usageId = reservedUsageId;
 
     const candidateLimit = getCandidateLimitForPlan(plan);
     const candidates = filteredProducts.slice(0, candidateLimit);
@@ -295,7 +299,7 @@ Choose only IDs from this list.`;
       const status = openAiRes.status;
       const responseText = await openAiRes.text();
       console.error("[AI Look] OpenAI request failed:", { status, body: responseText.slice(0, 1000) });
-      await refundUsage(admin, usageId);
+      await refundUsage(admin, reservedUsageId);
       usageId = null;
       return NextResponse.json({ ok: false, error: "AI modelidan javob olishda xatolik yuz berdi. Limit qaytarildi." }, { status: 502 });
     }
@@ -303,7 +307,7 @@ Choose only IDs from this list.`;
     const openAiData = await openAiRes.json();
     const responseContent = openAiData.choices?.[0]?.message?.content;
     if (typeof responseContent !== "string" || !responseContent) {
-      await refundUsage(admin, usageId);
+      await refundUsage(admin, reservedUsageId);
       usageId = null;
       return NextResponse.json({ ok: false, error: "AI javobi bo'sh. Limit qaytarildi." }, { status: 502 });
     }
@@ -312,7 +316,7 @@ Choose only IDs from this list.`;
     try {
       parsedAi = responseSchema.parse(JSON.parse(responseContent));
     } catch {
-      await refundUsage(admin, usageId);
+      await refundUsage(admin, reservedUsageId);
       usageId = null;
       return NextResponse.json({ ok: false, error: "AI javobi kutilgan formatda emas. Limit qaytarildi." }, { status: 502 });
     }
@@ -323,7 +327,7 @@ Choose only IDs from this list.`;
       .filter((p): p is Product => Boolean(p));
 
     if (matchedProducts.length === 0) {
-      await refundUsage(admin, usageId);
+      await refundUsage(admin, reservedUsageId);
       usageId = null;
       return NextResponse.json({
         ok: true,
@@ -401,7 +405,7 @@ Choose only IDs from this list.`;
       plan,
     });
   } catch (err: unknown) {
-    if (usageId && admin) await refundUsage(admin, usageId);
+    if (usageId && admin) await refundUsage(admin, reservedUsageId);
     console.error("[AI Look] Unexpected error:", err);
     return NextResponse.json(
       { ok: false, error: err instanceof Error && err.name === "AbortError"
