@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const validation = validateTelegramWebAppDataMultiToken(
       initData,
       TELEGRAM_CONFIG.customerBotToken,
-      86400 // 24 hours max age
+      300 // 5 minutes max age
     );
 
     if (!validation.valid || !validation.user) {
