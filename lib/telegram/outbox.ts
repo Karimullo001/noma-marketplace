@@ -12,7 +12,7 @@ export interface EnqueueOptions {
 }
 
 /**
- * Enqueues a Telegram notification. A scheduled worker claims and dispatches it exactly once per lease.
+ * Enqueues a Telegram notification. A scheduled worker claims it under a lease and retries delivery at least once.
  */
 export async function enqueueTelegramNotification({
   botType,
@@ -91,13 +91,13 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     return false;
   }
 
-  const attempts = (item.attempts || 0) + 1;
+  const attempts = Math.max(1, item.attempts || 1);
   const maxAttempts = item.max_attempts || 5;
 
   const res = await sendTelegramMessage(item.bot_type as BotType, item.chat_id, item.payload);
 
   if (res.ok) {
-    await admin
+    const { error: markSentError } = await admin
       .from("notifications_outbox")
       .update({
         status: "sent",
@@ -106,6 +106,13 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
+
+    if (markSentError) {
+      // Telegram accepted the send, but the outbox ack failed. The expired lease
+      // may cause a duplicate retry; log explicitly rather than claiming exactly-once.
+      console.error("[Outbox] Telegram accepted message but outbox acknowledgement failed:", markSentError.message);
+      return false;
+    }
     return true;
   }
 
@@ -117,7 +124,7 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     desc.includes("user is deactivated");
 
   if (isBlocked) {
-    await admin
+    const { error: markDeadError } = await admin
       .from("notifications_outbox")
       .update({
         status: "dead",
@@ -127,6 +134,10 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
+
+    if (markDeadError) {
+      console.error("[Outbox] Failed to mark blocked recipient as dead:", markDeadError.message);
+    }
 
     // Unlink invalid chat id from profile so we don't attempt in future
     await admin
@@ -148,7 +159,7 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
   const nextAttempt = new Date(Date.now() + backoffSeconds * 1000).toISOString();
   const nextStatus = attempts >= maxAttempts ? "dead" : "failed";
 
-  await admin
+  const { error: markFailedError } = await admin
     .from("notifications_outbox")
     .update({
       status: nextStatus,
@@ -160,6 +171,9 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     })
     .eq("id", outboxId);
 
+  if (markFailedError) {
+    console.error("[Outbox] Failed to persist retry state:", markFailedError.message);
+  }
   return false;
 }
 
