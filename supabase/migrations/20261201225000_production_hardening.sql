@@ -257,7 +257,35 @@ BEGIN
       c.schema_name, c.table_name, c.column_name
     );
   END LOOP;
-END $$;
+END $;
+
+-- Repair existing SECURITY DEFINER functions that wrote Tashkent wall-clock
+-- values into timestamptz columns. Keep presentation-only "AT TIME ZONE"
+-- expressions (for displaying local time) unchanged.
+DO $
+DECLARE
+  fn RECORD;
+  v_definition TEXT;
+BEGIN
+  FOR fn IN
+    SELECT p.oid, pg_get_functiondef(p.oid) AS definition
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prokind = 'f'
+      AND pg_get_functiondef(p.oid) ILIKE '%timezone(''Asia/Tashkent'',%'
+  LOOP
+    v_definition := regexp_replace(
+      fn.definition,
+      'timezone\(''Asia/Tashkent'',[[:space:]]*now\(\)\)',
+      'now()',
+      'gi'
+    );
+    IF v_definition IS DISTINCT FROM fn.definition THEN
+      EXECUTE v_definition;
+    END IF;
+  END LOOP;
+END $;
 
 -- Payment notifications use the existing payment bot; make the database enum/check agree.
 ALTER TABLE public.notifications_outbox
