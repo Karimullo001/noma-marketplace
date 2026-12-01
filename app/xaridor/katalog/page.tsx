@@ -26,8 +26,9 @@ interface SearchParams {
 export default async function KatalogPage({
   searchParams,
 }: {
-  searchParams: SearchParams;
+  searchParams: Promise<SearchParams>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createServerSupabaseClient();
 
   let products: Product[] = [];
@@ -64,7 +65,7 @@ export default async function KatalogPage({
     }
 
     // Apply comprehensive filters cleanly
-    const q = searchParams.q?.trim().toLowerCase();
+    const q = resolvedSearchParams.q?.trim().toLowerCase();
     if (q) {
       rows = rows.filter(
         (p) =>
@@ -75,8 +76,8 @@ export default async function KatalogPage({
       );
     }
 
-    if (searchParams.category) {
-      const targetCat = categories.find((c) => c.slug === searchParams.category);
+    if (resolvedSearchParams.category) {
+      const targetCat = categories.find((c) => c.slug === resolvedSearchParams.category);
       if (targetCat) {
         const childIds = categories.filter((c) => c.parent_id === targetCat.id).map((c) => c.id);
         const validIds = new Set([targetCat.id, ...childIds]);
@@ -84,61 +85,61 @@ export default async function KatalogPage({
       }
     }
 
-    if (searchParams.gender) {
-      rows = rows.filter((p) => p.gender === searchParams.gender || p.gender === "unisex");
+    if (resolvedSearchParams.gender) {
+      rows = rows.filter((p) => p.gender === resolvedSearchParams.gender || p.gender === "unisex");
     }
 
-    if (searchParams.store) {
-      rows = rows.filter((p) => p.store_id === searchParams.store);
+    if (resolvedSearchParams.store) {
+      rows = rows.filter((p) => p.store_id === resolvedSearchParams.store);
     }
 
-    if (searchParams.brand) {
-      rows = rows.filter((p) => p.brand_id === searchParams.brand);
+    if (resolvedSearchParams.brand) {
+      rows = rows.filter((p) => p.brand_id === resolvedSearchParams.brand);
     }
 
-    if (searchParams.size) {
-      const s = searchParams.size.toLowerCase();
+    if (resolvedSearchParams.size) {
+      const s = resolvedSearchParams.size.toLowerCase();
       rows = rows.filter((p) =>
         (p.variants || []).some((v) => v.size.toLowerCase() === s && v.stock_quantity > 0)
       );
     }
 
-    if (searchParams.color) {
-      const c = searchParams.color.toLowerCase();
+    if (resolvedSearchParams.color) {
+      const c = resolvedSearchParams.color.toLowerCase();
       rows = rows.filter((p) =>
         (p.variants || []).some((v) => v.color.toLowerCase().includes(c) && v.stock_quantity > 0)
       );
     }
 
-    if (searchParams.minPrice) {
-      const min = Number(searchParams.minPrice);
+    if (resolvedSearchParams.minPrice) {
+      const min = Number(resolvedSearchParams.minPrice);
       if (!Number.isNaN(min)) {
         rows = rows.filter((p) => (p.discount_price ?? p.base_price) >= min);
       }
     }
 
-    if (searchParams.maxPrice) {
-      const max = Number(searchParams.maxPrice);
+    if (resolvedSearchParams.maxPrice) {
+      const max = Number(resolvedSearchParams.maxPrice);
       if (!Number.isNaN(max)) {
         rows = rows.filter((p) => (p.discount_price ?? p.base_price) <= max);
       }
     }
 
-    if (searchParams.minRating) {
-      const r = Number(searchParams.minRating);
+    if (resolvedSearchParams.minRating) {
+      const r = Number(resolvedSearchParams.minRating);
       if (!Number.isNaN(r)) rows = rows.filter((p) => Number(p.rating) >= r);
     }
 
-    if (searchParams.inStock === "1") {
+    if (resolvedSearchParams.inStock === "1") {
       rows = rows.filter((p) => (p.variants || []).some((v) => v.stock_quantity > 0));
     }
 
-    if (searchParams.discount === "1") {
+    if (resolvedSearchParams.discount === "1") {
       rows = rows.filter((p) => p.discount_price != null && p.discount_price < p.base_price);
     }
 
     // Sorting
-    const sort = searchParams.sort || "recommended";
+    const sort = resolvedSearchParams.sort || "recommended";
     if (sort === "price_asc") {
       rows.sort((a, b) => (a.discount_price ?? a.base_price) - (b.discount_price ?? b.base_price));
     } else if (sort === "price_desc") {
@@ -187,7 +188,7 @@ export default async function KatalogPage({
             <input
               type="text"
               name="q"
-              defaultValue={searchParams.q || ""}
+              defaultValue={resolvedSearchParams.q || ""}
               placeholder="Nom, brend, do'kon..."
               className="w-full h-9 rounded-lg border border-border px-3 text-xs bg-background"
             />
@@ -197,7 +198,7 @@ export default async function KatalogPage({
             <label className="text-xs font-semibold text-primary block mb-1">Saralash</label>
             <select
               name="sort"
-              defaultValue={searchParams.sort || "recommended"}
+              defaultValue={resolvedSearchParams.sort || "recommended"}
               className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
             >
               <option value="recommended">Tavsiya etilgan</option>
@@ -213,7 +214,7 @@ export default async function KatalogPage({
             <label className="text-xs font-semibold text-primary block mb-1">Bo&apos;lim</label>
             <select
               name="category"
-              defaultValue={searchParams.category || ""}
+              defaultValue={resolvedSearchParams.category || ""}
               className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
             >
               <option value="">Barcha bo&apos;limlar</option>
@@ -229,7 +230,7 @@ export default async function KatalogPage({
             <label className="text-xs font-semibold text-primary block mb-1">Jinsi / Yo&apos;nalish</label>
             <select
               name="gender"
-              defaultValue={searchParams.gender || ""}
+              defaultValue={resolvedSearchParams.gender || ""}
               className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
             >
               <option value="">Barchasi</option>
@@ -247,14 +248,14 @@ export default async function KatalogPage({
               <input
                 type="number"
                 name="minPrice"
-                defaultValue={searchParams.minPrice || ""}
+                defaultValue={resolvedSearchParams.minPrice || ""}
                 placeholder="Dan"
                 className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
               />
               <input
                 type="number"
                 name="maxPrice"
-                defaultValue={searchParams.maxPrice || ""}
+                defaultValue={resolvedSearchParams.maxPrice || ""}
                 placeholder="Gacha"
                 className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
               />
@@ -267,7 +268,7 @@ export default async function KatalogPage({
               <input
                 type="text"
                 name="size"
-                defaultValue={searchParams.size || ""}
+                defaultValue={resolvedSearchParams.size || ""}
                 placeholder="M, L, 42..."
                 className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
               />
@@ -277,7 +278,7 @@ export default async function KatalogPage({
               <input
                 type="text"
                 name="color"
-                defaultValue={searchParams.color || ""}
+                defaultValue={resolvedSearchParams.color || ""}
                 placeholder="Qora, Oq..."
                 className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
               />
@@ -288,7 +289,7 @@ export default async function KatalogPage({
             <label className="text-xs font-semibold text-primary block mb-1">Do&apos;kon</label>
             <select
               name="store"
-              defaultValue={searchParams.store || ""}
+              defaultValue={resolvedSearchParams.store || ""}
               className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
             >
               <option value="">Barcha do&apos;konlar</option>
@@ -305,7 +306,7 @@ export default async function KatalogPage({
               <label className="text-xs font-semibold text-primary block mb-1">Brend</label>
               <select
                 name="brand"
-                defaultValue={searchParams.brand || ""}
+                defaultValue={resolvedSearchParams.brand || ""}
                 className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
               >
                 <option value="">Barcha brendlar</option>
@@ -322,7 +323,7 @@ export default async function KatalogPage({
             <label className="text-xs font-semibold text-primary block mb-1">Minimal reyting</label>
             <select
               name="minRating"
-              defaultValue={searchParams.minRating || ""}
+              defaultValue={resolvedSearchParams.minRating || ""}
               className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
             >
               <option value="">Farqi yo&apos;q</option>
@@ -333,11 +334,11 @@ export default async function KatalogPage({
 
           <div className="space-y-2 pt-1 text-xs">
             <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" name="inStock" value="1" defaultChecked={searchParams.inStock === "1"} />
+              <input type="checkbox" name="inStock" value="1" defaultChecked={resolvedSearchParams.inStock === "1"} />
               <span>Faqat omborda mavjudlari</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" name="discount" value="1" defaultChecked={searchParams.discount === "1"} />
+              <input type="checkbox" name="discount" value="1" defaultChecked={resolvedSearchParams.discount === "1"} />
               <span>Faqat chegirmadagi tovarlar</span>
             </label>
           </div>
