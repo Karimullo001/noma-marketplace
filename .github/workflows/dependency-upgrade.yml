@@ -45,6 +45,7 @@ jobs:
         run: |
           npm pkg set 'overrides.postcss=8.5.34'
           npm install --package-lock-only --ignore-scripts
+          npm ci
           npm ls postcss
 
       - name: Migrate Zod 3 errorMap option to Zod 4 error option
