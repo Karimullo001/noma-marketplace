@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
         const actorId = cb.from.id.toString();
         if (!isAdminChatId(actorId)) {
           await answerTelegramCallbackQuery("payment", cb.id, "Sizda bu amal uchun ruxsat yo'q.", true);
-          logEvent("warning", "payment_approval_unauthorized", {
+          logEvent("warn", "payment_approval_unauthorized", {
             bot: "payment",
             user_hash: hashForLog(actorId),
             update_id: update.update_id,
