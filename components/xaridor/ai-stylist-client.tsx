@@ -46,6 +46,8 @@ export function AiStylistClient() {
   const [error, setError] = useState<string | null>(null);
   const [look, setLook] = useState<LookResult | null>(null);
   const [remainingTrials, setRemainingTrials] = useState<number>(3);
+  const [remainingQuota, setRemainingQuota] = useState<number>(3);
+  const [activePlan, setActivePlan] = useState<string>("free");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [requireAuth, setRequireAuth] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
@@ -111,6 +113,12 @@ export function AiStylistClient() {
       if (typeof data.remainingTrials === "number") {
         setRemainingTrials(data.remainingTrials);
       }
+      if (typeof data.remainingQuota === "number") {
+        setRemainingQuota(data.remainingQuota);
+      }
+      if (typeof data.plan === "string") {
+        setActivePlan(data.plan);
+      }
     } catch {
       setError("Tarmoq xatoligi yuz berdi. Iltimos, qaytadan urinib ko'ring.");
     } finally {
@@ -135,7 +143,11 @@ export function AiStylistClient() {
           </p>
           <div className="pt-2 flex items-center gap-2 text-xs text-zinc-400">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Bepul AI imkoniyatlari • Qoldi: <strong className="text-emerald-400 font-bold">{remainingTrials} ta</strong></span>
+            <span>
+              {activePlan === "free" ? "Bepul AI imkoniyatlari" : `${activePlan.toUpperCase()} tarif kvotasi`}
+              {" • Qoldi: "}
+              <strong className="text-emerald-400 font-bold">{remainingQuota} ta</strong>
+            </span>
           </div>
         </div>
         <div className="absolute -right-8 -bottom-8 w-64 h-64 bg-accent-500/10 rounded-full blur-3xl pointer-events-none" />
