@@ -30,6 +30,10 @@ The connected Supabase project is `yanwcmsmdwrfunxzvhwi`. At audit time it was t
 - Allows `payment` as a notification outbox bot type, fixes the outbox claim state, increments attempts when a lease is claimed, and dead-letters stale final attempts.
 - Adds an atomic database rate-limit RPC for shared Vercel/serverless instances.
 - Adds a service-role-only RPC for one-time Admin Telegram account linking.
+- Adds explicit admin UI/API workflows for approving or rejecting stores and products, including rejection reasons.
+- Routes seller store/product/variant/inventory writes through server-side service-role clients only after seller role and store ownership checks; newly created/edited products enter pending moderation.
+- Moves seller working hours into the normalized weekly `stores.working_hours` JSONB column instead of `social_links`.
+- Customer profile phone updates are server-side, use AES-256-GCM ciphertext + a keyed blind index, and reject duplicates; ordinary authenticated users still cannot update protected phone metadata.
 
 ### Telegram and server-side code
 
