@@ -37,7 +37,7 @@ jobs:
         run: npm install --save-exact zod@4.6.7 @hookform/resolvers@latest react-hook-form@latest
 
       - name: Upgrade test tooling and React types
-        run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.0 @types/react@latest @types/react-dom@latest
+        run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.0 @types/node@22 @types/react@latest @types/react-dom@latest
 
       - name: Migrate Zod 3 errorMap option to Zod 4 error option
         run: |
@@ -87,7 +87,11 @@ jobs:
           const report = JSON.parse(fs.readFileSync("/tmp/noma-audit-after.json", "utf8"));
           console.log("npm audit after upgrade:", JSON.stringify(report.metadata?.vulnerabilities || {}));
           for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
-            console.log(item.severity, name, "range=" + item.range, "fixAvailable=" + JSON.stringify(item.fixAvailable));
+            const via = (item.via || []).map((entry) =>
+              typeof entry === "string" ? entry : `${entry.name}: ${entry.title}`
+            );
+            console.log(item.severity, name, "direct=" + item.isDirect, "range=" + item.range,
+              "fixAvailable=" + JSON.stringify(item.fixAvailable), "via=" + via.join("; "));
           }
           NODE
 
