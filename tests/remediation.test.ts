@@ -9,6 +9,7 @@ describe("Phase 1 production remediation", () => {
   it("revokes browser execution from privileged SECURITY DEFINER routines", () => {
     const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC, anon, authenticated");
+    expect(sql).toContain("REVOKE %s (%I) ON TABLE public.%I FROM %I");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION %s TO service_role");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated, service_role");
     expect(sql).toContain("SET search_path = pg_catalog, public");
@@ -26,7 +27,11 @@ describe("Phase 1 production remediation", () => {
     const worker = read("lib/telegram/outbox.ts");
     expect(sql).toContain("'customer', 'seller', 'admin', 'payment'");
     expect(sql).toContain("SET status = 'processing'");
+    expect(sql).toContain("attempts = o.attempts + 1");
+    expect(sql).toContain("Maximum attempts reached after an expired worker lease");
     expect(worker).toContain('item.status !== "processing"');
+    expect(worker).toContain("Math.max(1, item.attempts || 1)");
+    expect(worker).toContain("at-least-once");
     expect(worker).not.toContain('dispatchOutboxItem(outboxId).catch');
   });
 
