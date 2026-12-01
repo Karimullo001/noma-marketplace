@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
     "/api/telegram/customer/webhook",
     "/api/telegram/seller/webhook",
     "/api/telegram/admin/webhook",
+    "/api/telegram/payment/webhook",
   ];
 
   const results = await Promise.allSettled(

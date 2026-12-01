@@ -49,6 +49,7 @@ async function runSmoke() {
     { name: "customer", token: env.TELEGRAM_CUSTOMER_BOT_TOKEN },
     { name: "seller", token: env.TELEGRAM_SELLER_BOT_TOKEN },
     { name: "admin", token: env.TELEGRAM_ADMIN_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN },
+    { name: "payment", token: env.TELEGRAM_PAYMENT_BOT_TOKEN },
   ];
 
   for (const bot of bots) {

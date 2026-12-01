@@ -91,6 +91,20 @@ export const BOT_DEFINITIONS = [
       { command: "panel", description: "Veb panelga o'tish" },
     ],
   },
+  {
+    key: "payment",
+    name: "To'lov Boti",
+    token: env.TELEGRAM_PAYMENT_BOT_TOKEN,
+    secret: env.TELEGRAM_PAYMENT_WEBHOOK_SECRET || env.TELEGRAM_WEBHOOK_SECRET,
+    webhookPath: "/api/telegram/payment/webhook",
+    allowedUpdates: ["message", "callback_query"],
+    commands: [
+      { command: "start", description: "To'lovni boshlash" },
+      { command: "holat", description: "Arizalar va obuna holati" },
+      { command: "murojaat", description: "Yordam va nizo" },
+      { command: "yordam", description: "Yo'riqnoma" },
+    ],
+  },
 ];
 
 async function register() {

@@ -8,11 +8,13 @@ export const TELEGRAM_CONFIG = {
   customerBotToken: process.env.TELEGRAM_CUSTOMER_BOT_TOKEN || "",
   sellerBotToken: process.env.TELEGRAM_SELLER_BOT_TOKEN || "",
   adminBotToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || "",
+  paymentBotToken: process.env.TELEGRAM_PAYMENT_BOT_TOKEN || "",
 
   // Bot Usernames
   customerBotUsername: "noma_marketbot",
   sellerBotUsername: "noma_sotuvchibot",
   adminBotUsername: "nomaadmin_bot",
+  paymentBotUsername: process.env.TELEGRAM_PAYMENT_BOT_USERNAME || "noma_tolovbot",
 
   // Admin Chat IDs (strictly protected, supports multiple admins)
   adminChatId: (process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163").split(",")[0].trim(),
@@ -23,6 +25,7 @@ export const TELEGRAM_CONFIG = {
   customerWebhookSecret: process.env.TELEGRAM_CUSTOMER_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
   sellerWebhookSecret: process.env.TELEGRAM_SELLER_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
   adminWebhookSecret: process.env.TELEGRAM_ADMIN_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
+  paymentWebhookSecret: process.env.TELEGRAM_PAYMENT_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
 
   // Base Site URL — prefer explicit, then Vercel auto, then localhost
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -30,7 +33,7 @@ export const TELEGRAM_CONFIG = {
     : "http://localhost:3000"),
 } as const;
 
-export type BotType = "customer" | "seller" | "admin";
+export type BotType = "customer" | "seller" | "admin" | "payment";
 
 export function getBotToken(botType: BotType): string {
   switch (botType) {
@@ -40,6 +43,8 @@ export function getBotToken(botType: BotType): string {
       return TELEGRAM_CONFIG.sellerBotToken;
     case "admin":
       return TELEGRAM_CONFIG.adminBotToken;
+    case "payment":
+      return TELEGRAM_CONFIG.paymentBotToken;
     default:
       return "";
   }
@@ -67,6 +72,8 @@ export function getBotWebhookSecret(botType: BotType): string {
       return TELEGRAM_CONFIG.sellerWebhookSecret;
     case "admin":
       return TELEGRAM_CONFIG.adminWebhookSecret;
+    case "payment":
+      return TELEGRAM_CONFIG.paymentWebhookSecret;
     default:
       return "";
   }
