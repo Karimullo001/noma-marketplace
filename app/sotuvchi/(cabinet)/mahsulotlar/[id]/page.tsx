@@ -6,7 +6,8 @@ import type { Category, Product } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
-export default async function EditProductPage({ params }: { params: { id: string } }) {
+export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = await params;
   const supabase = (await createServerSupabaseClient())!;
   const {
     data: { user },
@@ -23,7 +24,7 @@ export default async function EditProductPage({ params }: { params: { id: string
     supabase
       .from("products")
       .select("*, brand:brands(*), variants:product_variants(*)")
-      .eq("id", params.id)
+      .eq("id", resolvedParams.id)
       .eq("store_id", store.id)
       .maybeSingle(),
     supabase.from("categories").select("*").eq("is_active", true).order("display_order"),
