@@ -265,6 +265,18 @@ BEGIN
     RAISE EXCEPTION 'Invalid outbox claim parameters';
   END IF;
 
+  -- A worker that crashed on its final leased attempt must not leave the row
+  -- processing forever.
+  UPDATE public.notifications_outbox
+  SET status = 'dead',
+      locked_until = NULL,
+      last_error = COALESCE(last_error, 'Maximum attempts reached after an expired worker lease'),
+      updated_at = NOW()
+  WHERE status = 'processing'
+    AND locked_until IS NOT NULL
+    AND locked_until < NOW()
+    AND attempts >= max_attempts;
+
   RETURN QUERY
   WITH picked AS (
     SELECT id
@@ -280,6 +292,7 @@ BEGIN
   )
   UPDATE public.notifications_outbox o
   SET status = 'processing',
+      attempts = o.attempts + 1,
       locked_until = NOW() + make_interval(secs => p_lease_seconds),
       updated_at = NOW()
   FROM picked
