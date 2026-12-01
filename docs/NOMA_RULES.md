@@ -32,6 +32,7 @@ Bu fayl loyiha repozitoriysida `docs/NOMA_RULES.md` nomi bilan saqlanadi. Har fa
 **Qabul qilingan qarorlar (ziddiyatlarni yopish)**
 - **D1. Identifikatsiya:** Free trial, limit va suiiste'molga qarshi nazoratning yagona kaliti = **`telegram_id`** (`profiles.telegram_id` unique). `profiles.id` unga 1:1 bog'liq.
 - **D2. Free va Trial:** "Free" = hech qanday tarifi yo'q foydalanuvchi. Unga umr bo'yi **jami 3 ta Trial look** beriladi. Trial tugagach Free'da look 0; look olish uchun tarif yoki paket kerak.
+- **AI quota implementatsiyasi:** har bir Supabase user ID uchun `ai_look_balances` va atomik `consume_look()` ishlatiladi; usage `audit_logs` sanash orqali hisoblanmaydi. Free trial faqat `phone_hash` bilan tasdiqlangan telefon mavjud bo'lsa beriladi (`TRIAL_REQUIRES_PHONE=true`). Model xatosida `refund_look()` kvotani bir marta qaytaradi.
 - **D3. Buyurtma holati va to'lov holati alohida mashinalar** (8-bo'lim).
 - **D4. Yetkazishni sotuvchi bajaradi** (NOMA'ning kuryeri yo'q). Har do'konda yetkazish sozlamasi bor (Faza 2).
 - **D5. Auth/RLS modeli** 4-bo'limda.
