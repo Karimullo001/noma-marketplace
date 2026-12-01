@@ -141,17 +141,36 @@ SET search_path = pg_catalog, public
 AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    NEW.order_status := CASE NEW.status
-      WHEN 'pending' THEN 'awaiting_seller'
-      WHEN 'accepted' THEN 'accepted'
-      WHEN 'rejected' THEN 'rejected'
-      WHEN 'preparing' THEN 'preparing'
-      WHEN 'ready' THEN 'ready_for_pickup'
-      WHEN 'shipped' THEN 'out_for_delivery'
-      WHEN 'delivered' THEN 'completed'
-      WHEN 'cancelled' THEN 'cancelled'
-      ELSE 'awaiting_seller'
-    END;
+    -- Accept explicit v2 order_status on insert; otherwise derive it from legacy status.
+    IF NEW.order_status IS DISTINCT FROM 'awaiting_seller' THEN
+      NEW.status := CASE NEW.order_status
+        WHEN 'created' THEN 'pending'
+        WHEN 'awaiting_seller' THEN 'pending'
+        WHEN 'accepted' THEN 'accepted'
+        WHEN 'rejected' THEN 'rejected'
+        WHEN 'expired' THEN 'cancelled'
+        WHEN 'cancelled' THEN 'cancelled'
+        WHEN 'preparing' THEN 'preparing'
+        WHEN 'out_for_delivery' THEN 'shipped'
+        WHEN 'ready_for_pickup' THEN 'ready'
+        WHEN 'delivered' THEN 'delivered'
+        WHEN 'picked_up' THEN 'delivered'
+        WHEN 'completed' THEN 'delivered'
+        ELSE NEW.status
+      END;
+    ELSIF NEW.status IS DISTINCT FROM 'pending' THEN
+      NEW.order_status := CASE NEW.status
+        WHEN 'pending' THEN 'awaiting_seller'
+        WHEN 'accepted' THEN 'accepted'
+        WHEN 'rejected' THEN 'rejected'
+        WHEN 'preparing' THEN 'preparing'
+        WHEN 'ready' THEN 'ready_for_pickup'
+        WHEN 'shipped' THEN 'out_for_delivery'
+        WHEN 'delivered' THEN 'delivered'
+        WHEN 'cancelled' THEN 'cancelled'
+        ELSE NEW.order_status
+      END;
+    END IF;
   ELSIF NEW.status IS DISTINCT FROM OLD.status THEN
     NEW.order_status := CASE NEW.status
       WHEN 'pending' THEN 'awaiting_seller'
@@ -160,7 +179,7 @@ BEGIN
       WHEN 'preparing' THEN 'preparing'
       WHEN 'ready' THEN 'ready_for_pickup'
       WHEN 'shipped' THEN 'out_for_delivery'
-      WHEN 'delivered' THEN 'completed'
+      WHEN 'delivered' THEN 'delivered'
       WHEN 'cancelled' THEN 'cancelled'
       ELSE NEW.order_status
     END;
