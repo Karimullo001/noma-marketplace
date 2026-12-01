@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Sessiya yaratilmadi" }, { status: 500 });
     }
 
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const isProduction = process.env.NODE_ENV === "production";
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
