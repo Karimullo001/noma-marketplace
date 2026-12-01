@@ -93,7 +93,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
     console.error("[Telegram Seller Webhook] Error:", err);
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
+    const retryable = err instanceof Error && err.message === "TELEGRAM_IDEMPOTENCY_UNAVAILABLE";
+    return NextResponse.json({ ok: false, error: "Internal error" }, { status: retryable ? 503 : 200 });
   }
 }
 
