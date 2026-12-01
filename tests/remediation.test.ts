@@ -104,14 +104,17 @@ describe("Phase 1 production remediation", () => {
     expect(dashboard).toContain('action: "reject"');
   });
 
-  it("stores customer phone updates with encryption and a blind index", () => {
+  it("allows phone changes only after SMS OTP and stores them encrypted", () => {
     const profileApi = read("app/api/xaridor/profile/route.ts");
-    expect(profileApi).toContain("encryptSensitive(phone)");
-    expect(profileApi).toContain("computeBlindIndex(phone)");
-    expect(profileApi).toContain("phone_encrypted");
-    expect(profileApi).toContain("phone_key_version");
-    expect(profileApi).toContain("phone_hash");
-    expect(profileApi).toContain("eq(\"id\", guard.ctx.userId)");
+    const smsVerifyApi = read("app/api/auth/sms/verify/route.ts");
+    expect(profileApi).toContain("Telefon raqamini o'zgartirish uchun avval SMS OTP orqali tasdiqlang");
+    expect(profileApi).not.toContain("encryptSensitive(phone)");
+    expect(profileApi).not.toContain("computeBlindIndex(phone)");
+    expect(smsVerifyApi).toContain("encryptSensitive(parsed.data.phone)");
+    expect(smsVerifyApi).toContain("computeBlindIndex(parsed.data.phone)");
+    expect(smsVerifyApi).toContain("phone_encrypted");
+    expect(smsVerifyApi).toContain("phone_key_version");
+    expect(smsVerifyApi).toContain("phone_hash");
   });
 
   it("uses atomic AI quota accounting and never recommends unapproved or unavailable products", () => {
