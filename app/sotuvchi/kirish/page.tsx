@@ -38,13 +38,14 @@ const ERROR_MESSAGES: Record<string, { title: string; desc: string }> = {
   },
 };
 
-export default function SotuvchiKirishPage({
+export default async function SotuvchiKirishPage({
   searchParams,
 }: {
-  searchParams?: { error?: string; desc?: string };
+  searchParams: Promise<{ error?: string; desc?: string }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const authStatus = getAuthProviderStatus();
-  const errorInfo = searchParams?.error ? ERROR_MESSAGES[searchParams.error] : null;
+  const errorInfo = resolvedSearchParams.error ? ERROR_MESSAGES[resolvedSearchParams.error] : null;
 
   return (
     <div className="min-h-screen bg-background flex flex-col justify-center py-12 px-4">
@@ -64,7 +65,7 @@ export default function SotuvchiKirishPage({
             <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <strong className="font-bold block text-sm text-rose-950">{errorInfo.title}</strong>
-              <p className="leading-relaxed text-rose-800">{searchParams?.desc || errorInfo.desc}</p>
+              <p className="leading-relaxed text-rose-800">{resolvedSearchParams.desc || errorInfo.desc}</p>
             </div>
           </div>
         )}
