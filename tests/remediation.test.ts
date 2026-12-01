@@ -114,6 +114,28 @@ describe("Phase 1 production remediation", () => {
     expect(profileApi).toContain("eq(\"id\", guard.ctx.userId)");
   });
 
+  it("uses atomic AI quota accounting and never recommends unapproved or unavailable products", () => {
+    const aiRoute = read("app/api/xaridor/ai-look/route.ts");
+    const usageRoute = read("app/api/xaridor/ai-look/usage/route.ts");
+    const client = read("components/xaridor/ai-stylist-client.tsx");
+
+    expect(aiRoute).toContain('rpc("consume_look"');
+    expect(aiRoute).toContain('rpc("refund_look"');
+    expect(aiRoute).toContain('moderation_status", "approved"');
+    expect(aiRoute).toContain('hidden_due_to_reports", false');
+    expect(aiRoute).toContain('store.verification_status", "approved"');
+    expect(aiRoute).toContain("stock_quantity");
+    expect(aiRoute).not.toContain('.from("audit_logs")');
+    expect(aiRoute).not.toContain("5614 6803 0152 3011");
+    expect(aiRoute).not.toContain("PAYMENT_CARD");
+    expect(aiRoute).not.toContain("filteredProducts.slice(0, 3)");
+    expect(usageRoute).toContain('.from("ai_look_balances")');
+    expect(usageRoute).not.toContain('.from("audit_logs")');
+    expect(client).not.toContain("5614 6803 0152 3011");
+    expect(client).not.toContain("To&apos;lov qildim (Tasdiqlash)");
+    expect(client).toContain("to'lovni amalga oshirmang");
+  });
+
   it("fails backup when secrets or encrypted artifacts are missing", () => {
     const workflow = read(".github/workflows/backup.yml");
     expect(workflow).toContain("exit 1");
