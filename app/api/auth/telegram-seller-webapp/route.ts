@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const validation = validateTelegramWebAppDataMultiToken(
       initData,
       TELEGRAM_CONFIG.sellerBotToken,
-      86400
+      300
     );
 
     if (!validation.valid || !validation.user) {
