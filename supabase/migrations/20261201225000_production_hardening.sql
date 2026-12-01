@@ -490,4 +490,605 @@ REVOKE EXECUTE ON FUNCTION public.redeem_admin_telegram_link_code(TEXT, TEXT, TE
 GRANT EXECUTE ON FUNCTION public.redeem_admin_telegram_link_code(TEXT, TEXT, TEXT, TEXT)
   TO service_role;
 
+-- Checkout integrity: allow the explicitly supported card-on-delivery method.
+ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_payment_method_check;
+ALTER TABLE public.orders
+  ADD CONSTRAINT orders_payment_method_check
+  CHECK (payment_method = ANY (ARRAY[
+    'cash_on_delivery'::text,
+    'card_on_delivery'::text,
+    'click'::text,
+    'payme'::text
+  ]));
+
+-- Rebuild checkout with authoritative moderation, stock reservation, geolocation,
+-- delivery-zone pricing and immutable order totals. Delivery requires both a
+-- verified store location and a customer-selected map coordinate.
+CREATE OR REPLACE FUNCTION public.checkout_cart(
+  p_customer_id UUID,
+  p_customer_name TEXT,
+  p_customer_phone TEXT,
+  p_delivery_city TEXT,
+  p_delivery_address TEXT,
+  p_delivery_notes TEXT DEFAULT NULL,
+  p_payment_method TEXT DEFAULT 'cash_on_delivery'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_cart_id UUID;
+  v_checkout_group_id UUID := gen_random_uuid();
+  v_store_rec RECORD;
+  v_item RECORD;
+  v_order_id UUID;
+  v_order_number TEXT;
+  v_subtotal NUMERIC(14,2);
+  v_unit_price NUMERIC(14,2);
+  v_delivery_fee NUMERIC(14,2);
+  v_total NUMERIC(14,2);
+  v_distance_km NUMERIC(10,2);
+  v_zone_fee NUMERIC(14,2);
+  v_coords TEXT[];
+  v_customer_lat DOUBLE PRECISION;
+  v_customer_lng DOUBLE PRECISION;
+  v_created_orders JSONB := '[]'::jsonb;
+  v_item_count INTEGER := 0;
+BEGIN
+  IF p_customer_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Mijoz aniqlanmadi.');
+  END IF;
+
+  IF p_payment_method NOT IN ('cash_on_delivery', 'card_on_delivery') THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Tanlangan to''lov usuli hozircha qo''llab-quvvatlanmaydi.');
+  END IF;
+
+  IF NULLIF(TRIM(p_customer_name), '') IS NULL
+     OR NULLIF(TRIM(p_customer_phone), '') IS NULL
+     OR NULLIF(TRIM(p_delivery_city), '') IS NULL
+     OR NULLIF(TRIM(p_delivery_address), '') IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Buyurtma ma''lumotlari to''liq emas.');
+  END IF;
+
+  v_coords := regexp_match(
+    p_delivery_address,
+    '\[Xarita:[[:space:]]*(-?[0-9]+(\.[0-9]+)?),[[:space:]]*(-?[0-9]+(\.[0-9]+)?)\]'
+  );
+  IF v_coords IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Yetkazib berish manzilini xaritada belgilang.');
+  END IF;
+
+  v_customer_lat := v_coords[1]::DOUBLE PRECISION;
+  v_customer_lng := v_coords[3]::DOUBLE PRECISION;
+  IF v_customer_lat < -90 OR v_customer_lat > 90 OR v_customer_lng < -180 OR v_customer_lng > 180 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Xarita koordinatalari noto''g''ri.');
+  END IF;
+
+  SELECT id INTO v_cart_id
+  FROM public.carts
+  WHERE user_id = p_customer_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Savat topilmadi.');
+  END IF;
+
+  SELECT COUNT(*) INTO v_item_count
+  FROM public.cart_items
+  WHERE cart_id = v_cart_id;
+
+  IF v_item_count = 0 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Savatingiz bo''sh.');
+  END IF;
+
+  -- Lock all variants in deterministic order. The same locks are held until
+  -- the whole multi-vendor checkout commits or rolls back.
+  FOR v_item IN
+    SELECT
+      ci.id AS cart_item_id,
+      ci.quantity,
+      pv.id AS variant_id,
+      pv.stock_quantity,
+      COALESCE(pv.reserved, 0) AS reserved,
+      pv.size,
+      pv.color,
+      p.id AS product_id,
+      p.name AS product_name,
+      p.is_active,
+      p.is_archived,
+      p.moderation_status,
+      p.hidden_due_to_reports,
+      s.id AS store_id,
+      s.name AS store_name,
+      s.status AS store_status,
+      s.verification_status
+    FROM public.cart_items ci
+    JOIN public.product_variants pv ON pv.id = ci.variant_id
+    JOIN public.products p ON p.id = ci.product_id
+    JOIN public.stores s ON s.id = p.store_id
+    WHERE ci.cart_id = v_cart_id
+    ORDER BY pv.id
+    FOR UPDATE OF pv
+  LOOP
+    IF v_item.store_status <> 'active'
+       OR v_item.verification_status <> 'approved'
+       OR v_item.is_active = FALSE
+       OR v_item.is_archived = TRUE
+       OR v_item.moderation_status <> 'approved'
+       OR v_item.hidden_due_to_reports = TRUE THEN
+      RAISE EXCEPTION 'Mahsulot (%) hozirda sotuvga ruxsat etilmagan.', v_item.product_name;
+    END IF;
+
+    IF v_item.stock_quantity - v_item.reserved < v_item.quantity THEN
+      RAISE EXCEPTION 'Mahsulot "%" (% / %) uchun bo''sh zaxira yetarli emas. Mavjud: % dona.',
+        v_item.product_name, v_item.size, v_item.color,
+        GREATEST(0, v_item.stock_quantity - v_item.reserved);
+    END IF;
+  END LOOP;
+
+  FOR v_store_rec IN
+    SELECT DISTINCT
+      s.id AS store_id,
+      s.seller_id,
+      s.name AS store_name,
+      s.lat,
+      s.lng,
+      s.location_verified_at,
+      s.delivery_mode,
+      s.max_delivery_km,
+      s.delivery_fee_zones,
+      s.free_delivery_over_uzs
+    FROM public.cart_items ci
+    JOIN public.products p ON p.id = ci.product_id
+    JOIN public.stores s ON s.id = p.store_id
+    WHERE ci.cart_id = v_cart_id
+    ORDER BY s.id
+  LOOP
+    IF v_store_rec.delivery_mode = 'pickup_only' THEN
+      RAISE EXCEPTION 'Do''kon "%" faqat olib ketish xizmatini taklif qiladi; bu checkout oqimida yetkazib berish mavjud emas.', v_store_rec.store_name;
+    END IF;
+
+    IF v_store_rec.lat IS NULL OR v_store_rec.lng IS NULL OR v_store_rec.location_verified_at IS NULL THEN
+      RAISE EXCEPTION 'Do''kon "%" manzili hali administrator tomonidan xaritada tasdiqlanmagan.', v_store_rec.store_name;
+    END IF;
+
+    v_distance_km := 6371 * ACOS(
+      LEAST(1, GREATEST(-1,
+        COS(RADIANS(v_store_rec.lat)) *
+        COS(RADIANS(v_customer_lat)) *
+        COS(RADIANS(v_customer_lng - v_store_rec.lng)) +
+        SIN(RADIANS(v_store_rec.lat)) *
+        SIN(RADIANS(v_customer_lat))
+      ))
+    );
+
+    IF v_distance_km > COALESCE(v_store_rec.max_delivery_km, 15) THEN
+      RAISE EXCEPTION 'Sizning manzilingiz "%" do''konining yetkazib berish hududidan tashqarida (%.2f km).',
+        v_store_rec.store_name, v_distance_km;
+    END IF;
+
+    v_subtotal := 0;
+    v_order_number := 'NOM-' || UPPER(SUBSTRING(REPLACE(gen_random_uuid()::text, '-', ''), 1, 8));
+
+    FOR v_item IN
+      SELECT
+        ci.quantity,
+        pv.id AS variant_id,
+        pv.size,
+        pv.color,
+        p.id AS product_id,
+        p.name AS product_name,
+        p.base_price,
+        p.discount_price,
+        p.images
+      FROM public.cart_items ci
+      JOIN public.product_variants pv ON pv.id = ci.variant_id
+      JOIN public.products p ON p.id = ci.product_id
+      WHERE ci.cart_id = v_cart_id
+        AND p.store_id = v_store_rec.store_id
+      ORDER BY pv.id
+    LOOP
+      v_unit_price := COALESCE(v_item.discount_price, v_item.base_price);
+      v_subtotal := v_subtotal + (v_unit_price * v_item.quantity);
+
+      UPDATE public.product_variants
+      SET stock_quantity = stock_quantity - v_item.quantity
+      WHERE id = v_item.variant_id
+        AND stock_quantity - COALESCE(reserved, 0) >= v_item.quantity;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Mahsulot "%" zaxirasi checkout vaqtida o''zgardi. Qayta urinib ko''ring.', v_item.product_name;
+      END IF;
+
+      UPDATE public.products
+      SET sales_count = sales_count + v_item.quantity
+      WHERE id = v_item.product_id;
+
+      INSERT INTO public.order_items (
+        order_id, product_id, variant_id, product_name, product_image,
+        size, color, unit_price, quantity, total_price
+      ) VALUES (
+        NULL, -- replaced after order row is created below
+        v_item.product_id,
+        v_item.variant_id,
+        v_item.product_name,
+        CASE WHEN COALESCE(jsonb_array_length(v_item.images), 0) > 0 THEN v_item.images->>0 ELSE NULL END,
+        v_item.size,
+        v_item.color,
+        v_unit_price,
+        v_item.quantity,
+        v_unit_price * v_item.quantity
+      )
+      RETURNING id INTO v_order_id;
+    END LOOP;
+
+    IF v_distance_km <= 3 THEN
+      v_zone_fee := COALESCE((v_store_rec.delivery_fee_zones->>'0_3')::NUMERIC, 10000);
+    ELSIF v_distance_km <= 7 THEN
+      v_zone_fee := COALESCE((v_store_rec.delivery_fee_zones->>'3_7')::NUMERIC, 15000);
+    ELSE
+      v_zone_fee := COALESCE((v_store_rec.delivery_fee_zones->>'7_plus')::NUMERIC, 25000);
+    END IF;
+
+    v_delivery_fee := CASE
+      WHEN v_store_rec.free_delivery_over_uzs IS NOT NULL
+       AND v_subtotal >= v_store_rec.free_delivery_over_uzs THEN 0
+      ELSE v_zone_fee
+    END;
+    v_total := v_subtotal + v_delivery_fee;
+
+    INSERT INTO public.orders (
+      order_number, checkout_group_id, customer_id, store_id, status,
+      subtotal, delivery_fee, total_amount, payment_method, payment_status,
+      customer_name, customer_phone, delivery_city, delivery_address, delivery_notes
+    ) VALUES (
+      v_order_number, v_checkout_group_id, p_customer_id, v_store_rec.store_id, 'pending',
+      v_subtotal, v_delivery_fee, v_total, p_payment_method, 'unpaid',
+      p_customer_name, p_customer_phone, p_delivery_city, p_delivery_address, p_delivery_notes
+    ) RETURNING id INTO v_order_id;
+
+    -- Attach the line items created for this store to the actual order.
+    UPDATE public.order_items
+    SET order_id = v_order_id
+    WHERE order_id IS NULL
+      AND product_id IN (
+        SELECT p.id
+        FROM public.products p
+        WHERE p.store_id = v_store_rec.store_id
+      )
+      AND created_at >= NOW() - INTERVAL '1 minute';
+
+    INSERT INTO public.deliveries (order_id, delivery_fee)
+    VALUES (v_order_id, v_delivery_fee);
+
+    INSERT INTO public.payment_records (order_id, provider, amount, currency, status)
+    VALUES (v_order_id, p_payment_method, v_total, 'UZS', 'unpaid');
+
+    INSERT INTO public.notifications (user_id, title, message, type, link)
+    VALUES (
+      v_store_rec.seller_id,
+      'Yangi buyurtma: ' || v_order_number,
+      p_customer_name || ' sizning do''koningizdan yangi buyurtma berdi.',
+      'order',
+      '/sotuvchi/buyurtmalar'
+    );
+
+    v_created_orders := v_created_orders || jsonb_build_object(
+      'id', v_order_id,
+      'order_id', v_order_id,
+      'order_number', v_order_number,
+      'store_id', v_store_rec.store_id,
+      'store_name', v_store_rec.store_name,
+      'subtotal', v_subtotal,
+      'delivery_fee', v_delivery_fee,
+      'total_amount', v_total,
+      'distance_km', ROUND(v_distance_km, 2)
+    );
+  END LOOP;
+
+  DELETE FROM public.cart_items WHERE cart_id = v_cart_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'checkout_group_id', v_checkout_group_id,
+    'orders', v_created_orders
+  );
+END;
+$;
+
+-- The order items are inserted only after the order is created. Replace the
+-- checkout function above with a safe two-pass implementation so each item
+-- receives its exact order_id and no temporary NULL foreign key is used.
+CREATE OR REPLACE FUNCTION public.checkout_cart(
+  p_customer_id UUID,
+  p_customer_name TEXT,
+  p_customer_phone TEXT,
+  p_delivery_city TEXT,
+  p_delivery_address TEXT,
+  p_delivery_notes TEXT DEFAULT NULL,
+  p_payment_method TEXT DEFAULT 'cash_on_delivery'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_cart_id UUID;
+  v_checkout_group_id UUID := gen_random_uuid();
+  v_store_rec RECORD;
+  v_item RECORD;
+  v_order_id UUID;
+  v_order_number TEXT;
+  v_subtotal NUMERIC(14,2);
+  v_unit_price NUMERIC(14,2);
+  v_delivery_fee NUMERIC(14,2);
+  v_total NUMERIC(14,2);
+  v_distance_km NUMERIC(10,2);
+  v_zone_fee NUMERIC(14,2);
+  v_coords TEXT[];
+  v_customer_lat DOUBLE PRECISION;
+  v_customer_lng DOUBLE PRECISION;
+  v_created_orders JSONB := '[]'::jsonb;
+  v_item_count INTEGER := 0;
+BEGIN
+  IF p_customer_id IS NULL OR NULLIF(TRIM(p_customer_name), '') IS NULL
+     OR NULLIF(TRIM(p_customer_phone), '') IS NULL OR NULLIF(TRIM(p_delivery_city), '') IS NULL
+     OR NULLIF(TRIM(p_delivery_address), '') IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Buyurtma ma''lumotlari to''liq emas.');
+  END IF;
+
+  IF p_payment_method NOT IN ('cash_on_delivery', 'card_on_delivery') THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Tanlangan to''lov usuli hozircha qo''llab-quvvatlanmaydi.');
+  END IF;
+
+  v_coords := regexp_match(
+    p_delivery_address,
+    '\[Xarita:[[:space:]]*(-?[0-9]+(\.[0-9]+)?),[[:space:]]*(-?[0-9]+(\.[0-9]+)?)\]'
+  );
+  IF v_coords IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Yetkazib berish manzilini xaritada belgilang.');
+  END IF;
+  v_customer_lat := v_coords[1]::DOUBLE PRECISION;
+  v_customer_lng := v_coords[3]::DOUBLE PRECISION;
+  IF v_customer_lat < -90 OR v_customer_lat > 90 OR v_customer_lng < -180 OR v_customer_lng > 180 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Xarita koordinatalari noto''g''ri.');
+  END IF;
+
+  SELECT id INTO v_cart_id
+  FROM public.carts
+  WHERE user_id = p_customer_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Savat topilmadi.');
+  END IF;
+
+  SELECT COUNT(*) INTO v_item_count FROM public.cart_items WHERE cart_id = v_cart_id;
+  IF v_item_count = 0 THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Savatingiz bo''sh.');
+  END IF;
+
+  FOR v_item IN
+    SELECT ci.quantity,pv.id AS variant_id,pv.stock_quantity,COALESCE(pv.reserved,0) AS reserved,
+      pv.size,pv.color,p.id AS product_id,p.name AS product_name,p.is_active,p.is_archived,
+      p.moderation_status,p.hidden_due_to_reports,s.status AS store_status,s.verification_status
+    FROM public.cart_items ci
+    JOIN public.product_variants pv ON pv.id=ci.variant_id
+    JOIN public.products p ON p.id=ci.product_id
+    JOIN public.stores s ON s.id=p.store_id
+    WHERE ci.cart_id=v_cart_id
+    ORDER BY pv.id
+    FOR UPDATE OF pv
+  LOOP
+    IF v_item.store_status <> 'active' OR v_item.verification_status <> 'approved'
+       OR v_item.is_active = FALSE OR v_item.is_archived = TRUE
+       OR v_item.moderation_status <> 'approved' OR v_item.hidden_due_to_reports = TRUE THEN
+      RAISE EXCEPTION 'Mahsulot "%" hozirda sotuvga ruxsat etilmagan.',v_item.product_name;
+    END IF;
+    IF v_item.stock_quantity-v_item.reserved < v_item.quantity THEN
+      RAISE EXCEPTION 'Mahsulot "%" uchun bo''sh zaxira yetarli emas.',v_item.product_name;
+    END IF;
+  END LOOP;
+
+  FOR v_store_rec IN
+    SELECT DISTINCT s.id AS store_id,s.seller_id,s.name AS store_name,s.lat,s.lng,
+      s.location_verified_at,s.delivery_mode,s.max_delivery_km,s.delivery_fee_zones,s.free_delivery_over_uzs
+    FROM public.cart_items ci
+    JOIN public.products p ON p.id=ci.product_id
+    JOIN public.stores s ON s.id=p.store_id
+    WHERE ci.cart_id=v_cart_id
+    ORDER BY s.id
+  LOOP
+    IF v_store_rec.delivery_mode='pickup_only' THEN
+      RAISE EXCEPTION 'Do''kon "%" faqat olib ketish xizmatini taklif qiladi.',v_store_rec.store_name;
+    END IF;
+    IF v_store_rec.lat IS NULL OR v_store_rec.lng IS NULL OR v_store_rec.location_verified_at IS NULL THEN
+      RAISE EXCEPTION 'Do''kon "%" manzili administrator tomonidan xaritada tasdiqlanmagan.',v_store_rec.store_name;
+    END IF;
+
+    v_distance_km := 6371 * ACOS(LEAST(1,GREATEST(-1,
+      COS(RADIANS(v_store_rec.lat))*COS(RADIANS(v_customer_lat))*COS(RADIANS(v_customer_lng-v_store_rec.lng))+
+      SIN(RADIANS(v_store_rec.lat))*SIN(RADIANS(v_customer_lat))
+    )));
+    IF v_distance_km > COALESCE(v_store_rec.max_delivery_km,15) THEN
+      RAISE EXCEPTION 'Sizning manzilingiz "%" do''konining yetkazib berish hududidan tashqarida (%.2f km).',
+        v_store_rec.store_name,v_distance_km;
+    END IF;
+
+    v_subtotal:=0;
+    v_order_number:='NOM-'||UPPER(SUBSTRING(REPLACE(gen_random_uuid()::text,'-',''),1,8));
+
+    -- Calculate totals first; all variants remain locked from the validation pass.
+    FOR v_item IN
+      SELECT ci.quantity,pv.id AS variant_id,pv.size,pv.color,p.id AS product_id,
+        p.name AS product_name,p.base_price,p.discount_price,p.images
+      FROM public.cart_items ci
+      JOIN public.product_variants pv ON pv.id=ci.variant_id
+      JOIN public.products p ON p.id=ci.product_id
+      WHERE ci.cart_id=v_cart_id AND p.store_id=v_store_rec.store_id
+      ORDER BY pv.id
+    LOOP
+      v_unit_price:=COALESCE(v_item.discount_price,v_item.base_price);
+      v_subtotal:=v_subtotal+(v_unit_price*v_item.quantity);
+    END LOOP;
+
+    IF v_distance_km<=3 THEN
+      v_zone_fee:=COALESCE((v_store_rec.delivery_fee_zones->>'0_3')::NUMERIC,10000);
+    ELSIF v_distance_km<=7 THEN
+      v_zone_fee:=COALESCE((v_store_rec.delivery_fee_zones->>'3_7')::NUMERIC,15000);
+    ELSE
+      v_zone_fee:=COALESCE((v_store_rec.delivery_fee_zones->>'7_plus')::NUMERIC,25000);
+    END IF;
+    v_delivery_fee:=CASE
+      WHEN v_store_rec.free_delivery_over_uzs IS NOT NULL AND v_subtotal>=v_store_rec.free_delivery_over_uzs THEN 0
+      ELSE v_zone_fee
+    END;
+    v_total:=v_subtotal+v_delivery_fee;
+
+    INSERT INTO public.orders(
+      order_number,checkout_group_id,customer_id,store_id,status,subtotal,delivery_fee,total_amount,
+      payment_method,payment_status,customer_name,customer_phone,delivery_city,delivery_address,delivery_notes
+    ) VALUES(
+      v_order_number,v_checkout_group_id,p_customer_id,v_store_rec.store_id,'pending',v_subtotal,
+      v_delivery_fee,v_total,p_payment_method,'unpaid',p_customer_name,p_customer_phone,
+      p_delivery_city,p_delivery_address,p_delivery_notes
+    ) RETURNING id INTO v_order_id;
+
+    FOR v_item IN
+      SELECT ci.quantity,pv.id AS variant_id,pv.size,pv.color,p.id AS product_id,
+        p.name AS product_name,p.base_price,p.discount_price,p.images
+      FROM public.cart_items ci
+      JOIN public.product_variants pv ON pv.id=ci.variant_id
+      JOIN public.products p ON p.id=ci.product_id
+      WHERE ci.cart_id=v_cart_id AND p.store_id=v_store_rec.store_id
+      ORDER BY pv.id
+    LOOP
+      v_unit_price:=COALESCE(v_item.discount_price,v_item.base_price);
+      UPDATE public.product_variants
+      SET stock_quantity=stock_quantity-v_item.quantity
+      WHERE id=v_item.variant_id AND stock_quantity-COALESCE(reserved,0)>=v_item.quantity;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Mahsulot "%" zaxirasi checkout vaqtida o''zgardi.',v_item.product_name; END IF;
+
+      UPDATE public.products SET sales_count=sales_count+v_item.quantity WHERE id=v_item.product_id;
+
+      INSERT INTO public.order_items(
+        order_id,product_id,variant_id,product_name,product_image,size,color,unit_price,quantity,total_price
+      ) VALUES(
+        v_order_id,v_item.product_id,v_item.variant_id,v_item.product_name,
+        CASE WHEN COALESCE(jsonb_array_length(v_item.images),0)>0 THEN v_item.images->>0 ELSE NULL END,
+        v_item.size,v_item.color,v_unit_price,v_item.quantity,v_unit_price*v_item.quantity
+      );
+    END LOOP;
+
+    INSERT INTO public.deliveries(order_id,delivery_fee) VALUES(v_order_id,v_delivery_fee);
+    INSERT INTO public.payment_records(order_id,provider,amount,currency,status)
+      VALUES(v_order_id,p_payment_method,v_total,'UZS','unpaid');
+    INSERT INTO public.notifications(user_id,title,message,type,link)
+      VALUES(v_store_rec.seller_id,'Yangi buyurtma: '||v_order_number,
+        p_customer_name||' sizning do''koningizdan yangi buyurtma berdi.','order','/sotuvchi/buyurtmalar');
+
+    v_created_orders:=v_created_orders||jsonb_build_object(
+      'id',v_order_id,'order_id',v_order_id,'order_number',v_order_number,
+      'store_id',v_store_rec.store_id,'store_name',v_store_rec.store_name,
+      'subtotal',v_subtotal,'delivery_fee',v_delivery_fee,'total_amount',v_total,
+      'distance_km',ROUND(v_distance_km,2)
+    );
+  END LOOP;
+
+  DELETE FROM public.cart_items WHERE cart_id=v_cart_id;
+  RETURN jsonb_build_object('success',true,'checkout_group_id',v_checkout_group_id,'orders',v_created_orders);
+EXCEPTION WHEN OTHERS THEN
+  RETURN jsonb_build_object('success',false,'message',SQLERRM);
+END;
+$;
+
+CREATE TABLE IF NOT EXISTS public.checkout_idempotency (
+  customer_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  idempotency_key TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  response JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY(customer_id,idempotency_key),
+  CHECK (length(idempotency_key) BETWEEN 16 AND 128)
+);
+CREATE INDEX IF NOT EXISTS checkout_idempotency_created_idx ON public.checkout_idempotency(created_at);
+ALTER TABLE public.checkout_idempotency ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.checkout_idempotency FROM PUBLIC, anon, authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.checkout_idempotency TO service_role;
+
+CREATE OR REPLACE FUNCTION public.checkout_cart_idempotent(
+  p_idempotency_key TEXT,
+  p_customer_id UUID,
+  p_customer_name TEXT,
+  p_customer_phone TEXT,
+  p_delivery_city TEXT,
+  p_delivery_address TEXT,
+  p_delivery_notes TEXT DEFAULT NULL,
+  p_payment_method TEXT DEFAULT 'cash_on_delivery'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_hash TEXT;
+  v_saved_hash TEXT;
+  v_saved_response JSONB;
+  v_response JSONB;
+BEGIN
+  IF p_idempotency_key IS NULL OR length(p_idempotency_key)<16 OR length(p_idempotency_key)>128 THEN
+    RETURN jsonb_build_object('success',false,'code','invalid_idempotency_key','message','Checkout qayta yuborish kaliti noto''g''ri.');
+  END IF;
+
+  v_hash:=md5(concat_ws(chr(31),p_customer_name,p_customer_phone,p_delivery_city,p_delivery_address,p_delivery_notes,p_payment_method));
+
+  INSERT INTO public.checkout_idempotency(customer_id,idempotency_key,request_hash)
+  VALUES(p_customer_id,p_idempotency_key,v_hash)
+  ON CONFLICT(customer_id,idempotency_key) DO NOTHING;
+
+  SELECT request_hash,response INTO v_saved_hash,v_saved_response
+  FROM public.checkout_idempotency
+  WHERE customer_id=p_customer_id AND idempotency_key=p_idempotency_key
+  FOR UPDATE;
+
+  IF v_saved_hash IS DISTINCT FROM v_hash THEN
+    RETURN jsonb_build_object('success',false,'code','idempotency_key_reused','message','Bir xil checkout kaliti boshqa buyurtma ma''lumotlari bilan qayta ishlatildi. Sahifani yangilab qayta urinib ko''ring.');
+  END IF;
+
+  IF v_saved_response IS NOT NULL THEN
+    RETURN v_saved_response||jsonb_build_object('idempotent_replay',true);
+  END IF;
+
+  v_response:=public.checkout_cart(
+    p_customer_id,p_customer_name,p_customer_phone,p_delivery_city,p_delivery_address,p_delivery_notes,p_payment_method
+  );
+
+  IF COALESCE((v_response->>'success')::BOOLEAN,FALSE) IS NOT TRUE THEN
+    DELETE FROM public.checkout_idempotency
+    WHERE customer_id=p_customer_id AND idempotency_key=p_idempotency_key;
+    RETURN v_response;
+  END IF;
+
+  UPDATE public.checkout_idempotency
+  SET response=v_response
+  WHERE customer_id=p_customer_id AND idempotency_key=p_idempotency_key;
+
+  RETURN v_response;
+END;
+$;
+
+REVOKE EXECUTE ON FUNCTION public.checkout_cart(UUID,TEXT,TEXT,TEXT,TEXT,TEXT,TEXT)
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.checkout_cart(UUID,TEXT,TEXT,TEXT,TEXT,TEXT,TEXT)
+  TO service_role;
+REVOKE EXECUTE ON FUNCTION public.checkout_cart_idempotent(TEXT,UUID,TEXT,TEXT,TEXT,TEXT,TEXT,TEXT)
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.checkout_cart_idempotent(TEXT,UUID,TEXT,TEXT,TEXT,TEXT,TEXT,TEXT)
+  TO service_role;
+
+COMMIT;
+
 COMMIT;
