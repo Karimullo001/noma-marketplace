@@ -36,7 +36,33 @@ REVOKE INSERT, UPDATE, DELETE ON public.stores FROM PUBLIC, anon, authenticated;
 REVOKE INSERT, UPDATE, DELETE ON public.products FROM PUBLIC, anon, authenticated;
 REVOKE INSERT, UPDATE, DELETE ON public.product_variants FROM PUBLIC, anon, authenticated;
 REVOKE INSERT, UPDATE, DELETE ON public.orders FROM PUBLIC, anon, authenticated;
-REVOKE UPDATE ON public.profiles FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM PUBLIC, anon, authenticated;
+
+-- Column-level grants survive a table-level REVOKE. Remove direct INSERT/UPDATE
+-- column grants for browser roles on every protected table as well.
+DO $
+DECLARE
+  col_grant RECORD;
+BEGIN
+  FOR col_grant IN
+    SELECT table_name, column_name, grantee, privilege_type
+    FROM information_schema.column_privileges
+    WHERE table_schema = 'public'
+      AND table_name IN ('profiles', 'stores', 'products', 'product_variants', 'orders')
+      AND grantee IN ('anon', 'authenticated')
+      AND privilege_type IN ('INSERT', 'UPDATE')
+  LOOP
+    EXECUTE format(
+      'REVOKE %s (%I) ON TABLE public.%I FROM %I',
+      col_grant.privilege_type,
+      col_grant.column_name,
+      col_grant.table_name,
+      col_grant.grantee
+    );
+  END LOOP;
+END $;
+
+-- Only non-system-owned profile fields remain directly editable by signed-in users.
 GRANT UPDATE (full_name, avatar_url, clothing_sizes) ON public.profiles TO authenticated;
 
 -- Public visibility requires both seller verification and product moderation.
