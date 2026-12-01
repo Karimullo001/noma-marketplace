@@ -5,6 +5,7 @@ import { claimProcessedUpdate } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTotpSecret, buildTotpUri, verifyTotpCode } from "@/lib/totp";
+import { hashTelegramLinkCode } from "@/lib/telegram/crypto";
 import { encryptSensitive, decryptSensitive } from "@/lib/crypto";
 import { checkActionRateLimit } from "@/lib/rate-limit";
 import { logEvent, hashForLog } from "@/lib/logger";
@@ -69,6 +70,37 @@ export async function POST(req: NextRequest) {
     }
 
     const text = message.text.trim();
+
+    if (text.startsWith("/start ")) {
+      const startPayload = text.split(/\\s+/)[1] || "";
+      if (startPayload.startsWith("LINK-")) {
+        const admin = createAdminSupabaseClient();
+        if (!admin) {
+          await sendTelegramMessage("admin", senderChatId, { text: "Server bazasi vaqtincha ulanmagan." });
+          return NextResponse.json({ ok: true });
+        }
+
+        const codeHash = hashTelegramLinkCode(startPayload);
+        const { data: linkResult, error: linkError } = await admin.rpc("redeem_admin_telegram_link_code", {
+          p_code_hash: codeHash,
+          p_chat_id: senderChatId.toString(),
+          p_telegram_id: senderUserId.toString(),
+          p_telegram_username: update.message?.from?.username || null,
+        });
+
+        if (linkError || linkResult?.success !== true) {
+          await sendTelegramMessage("admin", senderChatId, {
+            text: linkResult?.message || "Admin akkauntini bog‘lab bo‘lmadi. Web admin paneldan yangi kod oling.",
+          });
+          return NextResponse.json({ ok: true });
+        }
+
+        await sendTelegramMessage("admin", senderChatId, {
+          text: "✅ Admin Telegram akkauntingiz muvaffaqiyatli ulandi. Endi /2fa_sozlash buyrug‘i bilan 2FA ni yoqing.",
+        });
+        return NextResponse.json({ ok: true });
+      }
+    }
 
     if (text === "/start") {
       await sendTelegramMessage("admin", senderChatId, {
