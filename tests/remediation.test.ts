@@ -31,7 +31,7 @@ describe("Phase 1 production remediation", () => {
     expect(sql).toContain("Maximum attempts reached after an expired worker lease");
     expect(worker).toContain('item.status !== "processing"');
     expect(worker).toContain("Math.max(1, item.attempts || 1)");
-    expect(worker).toContain("at-least-once");
+    expect(worker).toContain("at least once");
     expect(worker).not.toContain('dispatchOutboxItem(outboxId).catch');
   });
 
