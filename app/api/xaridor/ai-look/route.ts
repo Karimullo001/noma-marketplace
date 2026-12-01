@@ -412,7 +412,7 @@ Choose only IDs from this list.`;
       plan,
     });
   } catch (err: unknown) {
-    if (usageId && admin) await refundUsage(admin, reservedUsageId);
+    if (usageId && admin) await refundUsage(admin, usageId);
     console.error("[AI Look] Unexpected error:", err);
     return NextResponse.json(
       { ok: false, error: err instanceof Error && err.name === "AbortError"
