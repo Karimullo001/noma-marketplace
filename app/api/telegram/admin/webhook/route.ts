@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
 import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTotpSecret, buildTotpUri, verifyTotpCode } from "@/lib/totp";
 import { encryptSensitive, decryptSensitive } from "@/lib/crypto";
 import { checkActionRateLimit } from "@/lib/rate-limit";
+import { logEvent, hashForLog } from "@/lib/logger";
 import { UZ_MESSAGES } from "@/lib/messages/uz";
 import { formatPrice } from "@/lib/utils";
 import type { TelegramUpdate } from "@/lib/telegram/types";
@@ -14,6 +16,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
   try {
     if (!verifyBotWebhookSecret("admin", req.headers.get("x-telegram-bot-api-secret-token"))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -38,7 +41,17 @@ export async function POST(req: NextRequest) {
 
     // 2. Handle Callback Queries with Confirmation Steps
     if (update.callback_query) {
+      if (!claimCallbackTap(senderChatId, update.callback_query.message?.message_id, update.callback_query.data)) {
+        await answerTelegramCallbackQuery("admin", update.callback_query.id);
+        return NextResponse.json({ ok: true, debounced: true });
+      }
       await handleAdminCallback(update.callback_query, senderChatId);
+      logEvent("info", "admin_callback_handled", {
+        bot: "admin",
+        update_id: update.update_id,
+        user_hash: hashForLog(senderChatId),
+        latency_ms: Date.now() - startedAt,
+      });
       return NextResponse.json({ ok: true });
     }
 

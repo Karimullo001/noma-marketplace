@@ -26,6 +26,20 @@ export async function POST(request: Request) {
   const adminClient = createAdminSupabaseClient();
   if (!adminClient) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
+  const idempotencyKey = request.headers.get("x-idempotency-key")?.trim();
+  if (idempotencyKey) {
+    const lockKey = `checkout:${guard.ctx.userId}:${idempotencyKey}`;
+    const { data: existingLock } = await adminClient
+      .from("app_settings")
+      .select("value")
+      .eq("key", lockKey)
+      .maybeSingle();
+
+    if (existingLock?.value) {
+      return NextResponse.json(existingLock.value, { status: 200 });
+    }
+  }
+
   const paymentLabel =
     parsed.data.payment_method === "card_on_delivery"
       ? "To'lov: Karta orqali"
@@ -49,6 +63,14 @@ export async function POST(request: Request) {
       { error: result?.message || error?.message || "Buyurtma rasmiylashtirishda xatolik" },
       { status: 400 }
     );
+  }
+
+  if (idempotencyKey) {
+    await adminClient.from("app_settings").upsert({
+      key: `checkout:${guard.ctx.userId}:${idempotencyKey}`,
+      value: result,
+      updated_at: new Date().toISOString(),
+    });
   }
 
   // Trigger non-blocking Telegram notifications for created store orders

@@ -46,6 +46,11 @@ export function CheckoutClient({
   const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
   const [offerAccepted, setOfferAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [idempotencyKey] = useState(() =>
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
   const [error, setError] = useState<string | null>(null);
   const [createdOrders, setCreatedOrders] = useState<CreatedOrderSummary[] | null>(null);
 
@@ -108,7 +113,10 @@ export function CheckoutClient({
 
       const res = await fetch("/api/xaridor/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Idempotency-Key": idempotencyKey,
+        },
         body: JSON.stringify({
           customer_name: customerName,
           customer_phone: customerPhone,

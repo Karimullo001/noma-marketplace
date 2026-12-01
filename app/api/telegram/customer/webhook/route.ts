@@ -1,29 +1,98 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
-import { sendTelegramMessage } from "@/lib/telegram/client";
+import {
+  sendTelegramMessage,
+  answerTelegramCallbackQuery,
+  editTelegramMessageText,
+} from "@/lib/telegram/client";
 import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { logEvent, hashForLog } from "@/lib/logger";
+import { UZ_MESSAGES } from "@/lib/messages/uz";
 import { formatPrice, formatDateTashkent, ORDER_STATUS_UZ } from "@/lib/utils";
-import type { TelegramUpdate } from "@/lib/telegram/types";
+import type { TelegramUpdate, InlineKeyboardMarkup } from "@/lib/telegram/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+function buildStartKeyboard(siteUrl: string, isLoggedIn: boolean): InlineKeyboardMarkup {
+  return {
+    inline_keyboard: [
+      [
+        {
+          text: "🛍️ Do'konni ochish",
+          web_app: { url: `${siteUrl}/xaridor/tg` },
+        },
+      ],
+      [
+        { text: "📦 Buyurtmalarim", callback_data: "my_orders" },
+        { text: "ℹ️ Yordam", callback_data: "help" },
+      ],
+      [
+        isLoggedIn
+          ? { text: "🚪 Chiqish", callback_data: "auth_logout" }
+          : { text: "🔑 Kirish", callback_data: "auth_login" },
+      ],
+    ],
+  };
+}
+
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
+  let updateId: number | undefined;
+  let userHash: string | undefined;
+
   try {
     if (!verifyBotWebhookSecret("customer", req.headers.get("x-telegram-bot-api-secret-token"))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
+
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("customer", update.update_id);
       if (!claimed) {
         return NextResponse.json({ ok: true, duplicate: true });
       }
     }
-    const message = update.message;
 
+    // 1. Handle Callback Queries immediately (< 1s)
+    if (update.callback_query) {
+      const cb = update.callback_query;
+      const chatId = cb.message?.chat.id ?? cb.from.id;
+      userHash = hashForLog(cb.from.id);
+
+      if (!claimCallbackTap(chatId, cb.message?.message_id, cb.data)) {
+        await answerTelegramCallbackQuery("customer", cb.id);
+        return NextResponse.json({ ok: true, debounced: true });
+      }
+
+      // Answer callback immediately to stop Telegram spinner
+      await answerTelegramCallbackQuery("customer", cb.id);
+
+      if (cb.data === "my_orders") {
+        await sendCustomerOrders(chatId, cb.from.id);
+      } else if (cb.data === "help") {
+        await sendCustomerHelp(chatId);
+      } else if (cb.data === "auth_login") {
+        await handleCustomerBotLogin(chatId, cb.from, cb.message?.message_id);
+      } else if (cb.data === "auth_logout") {
+        await handleCustomerBotLogout(chatId, cb.from.id, cb.message?.message_id);
+      }
+
+      logEvent("info", "customer_callback_handled", {
+        bot: "customer",
+        update_id: updateId,
+        user_hash: userHash,
+        latency_ms: Date.now() - startedAt,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // 2. Handle Text Messages
+    const message = update.message;
     if (!message || !message.text) {
       return NextResponse.json({ ok: true });
     }
@@ -32,56 +101,40 @@ export async function POST(req: NextRequest) {
     const from = message.from;
     const text = message.text.trim();
     const siteUrl = TELEGRAM_CONFIG.siteUrl;
+    if (from?.id) userHash = hashForLog(from.id);
 
     if (text.startsWith("/start")) {
       const firstName = from?.first_name || "Hurmatli mijoz";
+      const isLoggedIn = await checkCustomerLoggedIn(from?.id);
 
       await sendTelegramMessage("customer", chatId, {
-        text: `👋 <b>Xush kelibsiz, hurmatli ${firstName}!</b>\n\n🛍️ <b>NOMA</b> — Namangan shahrining eng zamonaviy kiyim-kechak va moda bozoriga xush kelibsiz!\n\nBu yerda siz:\n✨ Shahrimizdagi barcha do'konlarning real ombordagi mahsulotlarini ko'rishingiz\n📏 O'lchamlar va narxlarni solishtirishingiz\n🚚 Uyingizdan chiqmasdan buyurtma berishingiz mumkin\n\n<i>Quyidagi tugmani bosib, do'konni oching:</i>`,
-        reply_markup: {
-          inline_keyboard: [
-            [
-              {
-                text: "🛍️ Do'konni ochish",
-                web_app: { url: `${siteUrl}/xaridor/tg` },
-              },
-            ],
-            [
-              {
-                text: "✨ AI Stilist — Look tayyor!",
-                web_app: { url: `${siteUrl}/xaridor/ai-stilist` },
-              },
-            ],
-            [
-              {
-                text: "📦 Buyurtmalarim",
-                callback_data: "my_orders",
-              },
-              {
-                text: "ℹ️ Yordam",
-                callback_data: "help",
-              },
-            ],
-          ],
-        },
+        text: `👋 <b>Xush kelibsiz, hurmatli ${firstName}!</b>\n\n🛍️ <b>NOMA</b> — zamonaviy kiyim-kechak va moda bozori!\n\n<i>Quyidagi tugmani bosib, do'konni oching:</i>`,
+        reply_markup: buildStartKeyboard(siteUrl, isLoggedIn),
       });
-
-      return NextResponse.json({ ok: true });
-    }
-
-    if (text === "/buyurtmalar") {
+    } else if (text === "/buyurtmalar") {
       await sendCustomerOrders(chatId, from?.id);
-      return NextResponse.json({ ok: true });
-    }
-
-    if (text === "/yordam") {
+    } else if (text === "/yordam") {
       await sendCustomerHelp(chatId);
-      return NextResponse.json({ ok: true });
+    } else if (text === "/kirish") {
+      await handleCustomerBotLogin(chatId, from);
+    } else if (text === "/chiqish" && from?.id) {
+      await handleCustomerBotLogout(chatId, from.id);
     }
 
+    logEvent("info", "customer_message_handled", {
+      bot: "customer",
+      update_id: updateId,
+      user_hash: userHash,
+      latency_ms: Date.now() - startedAt,
+    });
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
-    console.error("[Telegram Customer Webhook] Error:", err);
+    logEvent("error", "customer_webhook_error", {
+      bot: "customer",
+      update_id: updateId,
+      latency_ms: Date.now() - startedAt,
+      error: err instanceof Error ? err.message : "Unknown error",
+    });
     return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
   }
 }
@@ -97,41 +150,135 @@ export async function GET(req: NextRequest) {
   });
 }
 
+async function checkCustomerLoggedIn(telegramId?: number): Promise<boolean> {
+  if (!telegramId) return false;
+  const admin = createAdminSupabaseClient();
+  if (!admin) return false;
+  const { data } = await admin
+    .from("profiles")
+    .select("id, telegram_chat_id")
+    .eq("telegram_id", telegramId.toString())
+    .maybeSingle();
+  return Boolean(data?.id && data?.telegram_chat_id);
+}
+
+async function handleCustomerBotLogin(
+  chatId: string | number,
+  from: { id: number; first_name?: string; last_name?: string; username?: string } | undefined,
+  messageId?: number
+) {
+  if (!from?.id) return;
+  const admin = createAdminSupabaseClient();
+  if (!admin) {
+    await sendTelegramMessage("customer", chatId, { text: UZ_MESSAGES.common.tempError });
+    return;
+  }
+
+  const tgId = from.id.toString();
+  const fullName = [from.first_name, from.last_name].filter(Boolean).join(" ") || "Xaridor";
+
+  const { data: existing } = await admin
+    .from("profiles")
+    .select("id, is_suspended")
+    .eq("telegram_id", tgId)
+    .maybeSingle();
+
+  if (existing?.is_suspended) {
+    await sendTelegramMessage("customer", chatId, { text: UZ_MESSAGES.auth.suspended });
+    return;
+  }
+
+  if (existing) {
+    await admin
+      .from("profiles")
+      .update({
+        telegram_chat_id: chatId.toString(),
+        telegram_username: from.username || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id);
+  } else {
+    const dummyEmail = `tg_${tgId}@telegram.noma.uz`;
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email: dummyEmail,
+      email_confirm: true,
+      user_metadata: { full_name: fullName, telegram_id: tgId },
+    });
+    if (!createErr && created.user) {
+      await admin.from("profiles").upsert({
+        id: created.user.id,
+        email: dummyEmail,
+        full_name: fullName,
+        role: "customer",
+        telegram_id: tgId,
+        telegram_chat_id: chatId.toString(),
+        telegram_username: from.username || null,
+        is_suspended: false,
+      });
+    }
+  }
+
+  const keyboard = buildStartKeyboard(TELEGRAM_CONFIG.siteUrl, true);
+  if (messageId) {
+    await editTelegramMessageText("customer", chatId, messageId, UZ_MESSAGES.auth.loginSuccess, keyboard);
+  } else {
+    await sendTelegramMessage("customer", chatId, { text: UZ_MESSAGES.auth.loginSuccess, reply_markup: keyboard });
+  }
+}
+
+async function handleCustomerBotLogout(
+  chatId: string | number,
+  telegramId: number,
+  messageId?: number
+) {
+  const admin = createAdminSupabaseClient();
+  if (!admin) return;
+
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("telegram_id", telegramId.toString())
+    .maybeSingle();
+
+  if (profile) {
+    await admin
+      .from("profiles")
+      .update({ telegram_chat_id: null, updated_at: new Date().toISOString() })
+      .eq("id", profile.id);
+    await admin.auth.admin.signOut(profile.id).catch(() => {});
+  }
+
+  const keyboard = buildStartKeyboard(TELEGRAM_CONFIG.siteUrl, false);
+  if (messageId) {
+    await editTelegramMessageText("customer", chatId, messageId, UZ_MESSAGES.auth.logoutSuccess, keyboard);
+  } else {
+    await sendTelegramMessage("customer", chatId, { text: UZ_MESSAGES.auth.logoutSuccess, reply_markup: keyboard });
+  }
+}
+
 async function sendCustomerOrders(chatId: string | number, telegramId?: number) {
   if (!telegramId) {
-    await sendTelegramMessage("customer", chatId, {
-      text: "Foydalanuvchi aniqlanmadi.",
-    });
+    await sendTelegramMessage("customer", chatId, { text: "Foydalanuvchi aniqlanmadi." });
     return;
   }
 
   const admin = createAdminSupabaseClient();
   if (!admin) {
-    await sendTelegramMessage("customer", chatId, {
-      text: "Tizim ma'lumotlar bazasi vaqtincha mavjud emas.",
-    });
+    await sendTelegramMessage("customer", chatId, { text: UZ_MESSAGES.common.tempError });
     return;
   }
 
-  // Find linked customer profile
   const { data: profile } = await admin
     .from("profiles")
     .select("id, full_name")
     .eq("telegram_id", telegramId.toString())
-    .single();
+    .maybeSingle();
 
   if (!profile) {
     await sendTelegramMessage("customer", chatId, {
-      text: "Siz hali NOMA akkauntingizni ulamagansiz. Iltimos, do'konni ochish tugmasi orqali kiring.",
+      text: "Siz hali tizimga kirmagansiz. Kirish uchun tugmani bosing.",
       reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: "🛍️ Do'konni ochish",
-              web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/xaridor/tg` },
-            },
-          ],
-        ],
+        inline_keyboard: [[{ text: "🔑 Kirish", callback_data: "auth_login" }]],
       },
     });
     return;
@@ -146,15 +293,10 @@ async function sendCustomerOrders(chatId: string | number, telegramId?: number) 
 
   if (!orders || orders.length === 0) {
     await sendTelegramMessage("customer", chatId, {
-      text: `Hurmatli <b>${profile.full_name || "mijoz"}</b>, sizda hali buyurtmalar mavjud emas.\n\nKiyim-kechaklarni ko'rish va xarid qilish uchun quyidagi tugmani bosing:`,
+      text: `Hurmatli <b>${profile.full_name || "mijoz"}</b>, sizda hali buyurtmalar mavjud emas.`,
       reply_markup: {
         inline_keyboard: [
-          [
-            {
-              text: "🛍️ Do'konni ochish",
-              web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/xaridor/tg` },
-            },
-          ],
+          [{ text: "🛍️ Do'konni ochish", web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/xaridor/tg` } }],
         ],
       },
     });
@@ -176,12 +318,7 @@ async function sendCustomerOrders(chatId: string | number, telegramId?: number) 
     text,
     reply_markup: {
       inline_keyboard: [
-        [
-          {
-            text: "🛍️ Barcha buyurtmalarni ko'rish",
-            web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/xaridor/buyurtmalar` },
-          },
-        ],
+        [{ text: "🛍️ Barcha buyurtmalarni ko'rish", web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/xaridor/buyurtmalar` } }],
       ],
     },
   });
@@ -189,9 +326,8 @@ async function sendCustomerOrders(chatId: string | number, telegramId?: number) 
 
 async function sendCustomerHelp(chatId: string | number) {
   const text = `ℹ️ <b>NOMA Marketplace Yordam Markazi</b>\n\n` +
-    `• <b>NOMA nima?</b> — Namangan shahridagi barcha kiyim-kechak, poyabzal va aksessuar do'konlarini birlashtirgan birinchi moda marketpleysi.\n` +
-    `• <b>Yetkazib berish:</b> Har bir do'kon o'z kuryeri orqali mahsulotni eshigingizgacha yetkazib beradi.\n` +
-    `• <b>To'lov:</b> Buyurtmani qabul qilib olganingizdan keyin naqd yoki karta orqali to'lanadi.\n` +
+    `• <b>NOMA nima?</b> — kiyim-kechak, poyabzal va aksessuar do'konlarini birlashtirgan moda marketpleysi.\n` +
+    `• <b>Yetkazib berish:</b> Har bir do'kon o'z kuryeri orqali yetkazib beradi yoki do'kondan olib ketish mumkin.\n` +
     `• <b>Murojaat uchun:</b> @nomaadmin_bot`;
 
   await sendTelegramMessage("customer", chatId, { text });

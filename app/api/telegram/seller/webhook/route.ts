@@ -3,8 +3,10 @@ import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
 import { hashTelegramLinkCode } from "@/lib/telegram/crypto";
 import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { enqueueTelegramNotification } from "@/lib/telegram/outbox";
+import { logEvent, hashForLog } from "@/lib/logger";
 import { formatPrice, formatDateTashkent, ORDER_STATUS_UZ } from "@/lib/utils";
 import type { TelegramUpdate, InlineKeyboardMarkup } from "@/lib/telegram/types";
 
@@ -12,6 +14,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now();
   try {
     if (!verifyBotWebhookSecret("seller", req.headers.get("x-telegram-bot-api-secret-token"))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -27,7 +30,19 @@ export async function POST(req: NextRequest) {
 
     // 1. Handle Callback Queries (e.g., Qabul qilish, Rad etish, Status o'zgartirish)
     if (update.callback_query) {
-      await handleSellerCallback(update.callback_query);
+      const cb = update.callback_query;
+      const chatId = cb.message?.chat.id || cb.from.id;
+      if (!claimCallbackTap(chatId, cb.message?.message_id, cb.data)) {
+        await answerTelegramCallbackQuery("seller", cb.id);
+        return NextResponse.json({ ok: true, debounced: true });
+      }
+      await handleSellerCallback(cb);
+      logEvent("info", "seller_callback_handled", {
+        bot: "seller",
+        update_id: update.update_id,
+        user_hash: hashForLog(cb.from.id),
+        latency_ms: Date.now() - startedAt,
+      });
       return NextResponse.json({ ok: true });
     }
 
@@ -276,12 +291,19 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
   if (data.startsWith("order_status:")) {
     const [, orderId, newStatus] = data.split(":");
 
-    // Verify seller ownership of this order
-    const { data: order } = await admin
-      .from("orders")
-      .select("id, order_number, status, total_amount, customer_id, store:stores!inner(seller_id, name)")
-      .eq("id", orderId)
-      .single();
+    // Parallel fetch order and seller profile for low latency
+    const [{ data: order }, { data: sellerProfile }] = await Promise.all([
+      admin
+        .from("orders")
+        .select("id, order_number, status, total_amount, customer_id, store:stores!inner(seller_id, name)")
+        .eq("id", orderId)
+        .single(),
+      admin
+        .from("profiles")
+        .select("id")
+        .eq("telegram_id", telegramId)
+        .single(),
+    ]);
 
     if (!order) {
       await answerTelegramCallbackQuery("seller", cb.id, "Buyurtma topilmadi.", true);
@@ -289,13 +311,6 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
     }
 
     const storeObj = order.store as unknown as { seller_id?: string; name?: string };
-
-    // Get seller profile by telegram id
-    const { data: sellerProfile } = await admin
-      .from("profiles")
-      .select("id")
-      .eq("telegram_id", telegramId)
-      .single();
 
     if (!sellerProfile || sellerProfile.id !== storeObj?.seller_id) {
       await answerTelegramCallbackQuery("seller", cb.id, "Siz faqat o'z do'koningiz buyurtmalarini boshqara olasiz!", true);

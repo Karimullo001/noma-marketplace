@@ -158,12 +158,19 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (!sessionEstablished) {
+      return NextResponse.json(
+        { ok: false, error: "Sessiyani o'rnatib bo'lmadi. Qaytadan urinib ko'ring." },
+        { status: 401 }
+      );
+    }
+
     return NextResponse.json({
       ok: true,
       userId,
       role: "customer",
       fullName,
-      sessionEstablished,
+      sessionEstablished: true,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Server error";

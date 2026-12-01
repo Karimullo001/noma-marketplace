@@ -61,31 +61,8 @@ export function XaridorHeader({
     <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b border-border">
       {/* Top utility bar */}
       <div className="bg-primary text-primary-foreground text-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-3.5 h-3.5 text-accent-400" />
-            <span className="text-primary-200">Shahar:</span>
-            <select
-              aria-label="Shahar tanlash"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              className="bg-transparent font-semibold text-white focus:outline-none cursor-pointer"
-            >
-              {APP_CONFIG.supportedCities.map((c) => (
-                <option key={c} value={c} className="text-primary">
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-end">
           <div className="flex items-center gap-3 sm:gap-4">
-            <Link
-              href="/xaridor/ai-stilist"
-              className="text-amber-300 hover:text-white transition inline-flex items-center gap-1 font-bold whitespace-nowrap"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>AI Stilist</span>
-            </Link>
             <Link
               href="/sotuvchi"
               className="hidden sm:inline-flex hover:text-accent-200 transition items-center gap-1 font-medium whitespace-nowrap"
