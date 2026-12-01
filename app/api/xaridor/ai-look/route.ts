@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("telegram_id")
+      .select("telegram_id, phone_hash")
       .eq("id", userId)
       .maybeSingle();
     if (profileError || !profile) {
@@ -166,6 +166,13 @@ export async function POST(req: NextRequest) {
     }
 
     const plan = getActivePlan(subscription);
+    if (plan === "free" && V2_CONFIG.trialRequiresPhone && !profile.phone_hash) {
+      return NextResponse.json({
+        ok: false,
+        requiresPhoneVerification: true,
+        error: "Bepul AI sinovidan foydalanish uchun telefon raqamingizni SMS orqali tasdiqlang.",
+      }, { status: 403 });
+    }
     const planConfig = plan === "free" ? null : V2_CONFIG.aiPlans[plan];
     const monthlyLimit = planConfig?.monthlyLimit ?? 0;
     const dailyCap = planConfig?.dailyCap ?? 0;
