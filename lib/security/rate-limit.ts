@@ -8,61 +8,45 @@ export interface RateLimitResult {
 }
 
 /**
- * DB-backed rate limiting & temporary lockout against brute-force attacks.
- * Works across Vercel serverless invocations.
+ * Database-backed atomic rate limiting.
+ * Increment/lock decision is performed by a single SECURITY DEFINER RPC so
+ * concurrent Vercel instances cannot race between SELECT and UPSERT.
  */
 export async function checkAndIncrementRateLimit(
   adminClient: SupabaseClient,
   key: string,
   options: { maxAttempts: number; windowMinutes: number; lockoutMinutes: number }
 ): Promise<RateLimitResult> {
-  const now = new Date();
-  const { data: existing } = await adminClient
-    .from("auth_rate_limits")
-    .select("*")
-    .eq("key", key)
-    .maybeSingle();
-
-  if (existing?.locked_until && new Date(existing.locked_until) > now) {
-    return {
-      allowed: false,
-      remaining: 0,
-      lockedUntil: existing.locked_until,
-      message: `Juda ko'p noto'g'ri urinish. Iltimos ${options.lockoutMinutes} daqiqadan keyin qayta urinib ko'ring.`,
-    };
-  }
-
-  const windowStart = existing?.window_started_at ? new Date(existing.window_started_at) : now;
-  const windowExpired = now.getTime() - windowStart.getTime() > options.windowMinutes * 60_000;
-
-  const nextAttempts = windowExpired || !existing ? 1 : existing.attempts + 1;
-  const shouldLock = nextAttempts > options.maxAttempts;
-  const lockedUntil = shouldLock
-    ? new Date(now.getTime() + options.lockoutMinutes * 60_000).toISOString()
-    : null;
-
-  await adminClient.from("auth_rate_limits").upsert({
-    key,
-    attempts: nextAttempts,
-    window_started_at: windowExpired || !existing ? now.toISOString() : existing.window_started_at,
-    locked_until: lockedUntil,
+  const { data, error } = await adminClient.rpc("consume_rate_limit", {
+    p_key: key,
+    p_max_attempts: options.maxAttempts,
+    p_window_seconds: options.windowMinutes * 60,
+    p_lockout_seconds: options.lockoutMinutes * 60,
   });
 
-  if (shouldLock) {
+  // Fail closed: a database outage must not disable brute-force protection.
+  if (error || !data || typeof data.allowed !== "boolean") {
+    console.error("[RateLimit] Atomic rate-limit RPC failed:", error?.message || "Invalid RPC response");
     return {
       allowed: false,
       remaining: 0,
-      lockedUntil: lockedUntil ?? undefined,
-      message: `Urinishlar limiti tugadi. Hisob ${options.lockoutMinutes} daqiqaga vaqtincha bloklandi.`,
+      message: "Xavfsizlik tekshiruvi vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring.",
     };
   }
 
   return {
-    allowed: true,
-    remaining: Math.max(0, options.maxAttempts - nextAttempts),
+    allowed: data.allowed,
+    remaining: Number.isFinite(data.remaining) ? Math.max(0, Number(data.remaining)) : 0,
+    lockedUntil: typeof data.locked_until === "string" ? data.locked_until : undefined,
+    message: data.allowed
+      ? undefined
+      : "Urinishlar limiti tugadi. Hisob " + options.lockoutMinutes + " daqiqaga vaqtincha bloklandi.",
   };
 }
 
 export async function resetRateLimit(adminClient: SupabaseClient, key: string): Promise<void> {
-  await adminClient.from("auth_rate_limits").delete().eq("key", key);
+  const { error } = await adminClient.from("auth_rate_limits").delete().eq("key", key);
+  if (error) {
+    console.error("[RateLimit] Failed to reset rate limit:", error.message);
+  }
 }
