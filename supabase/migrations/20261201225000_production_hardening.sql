@@ -16,12 +16,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
 
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+-- The connected migration owner cannot change supabase_admin's defaults:
+-- it is not a member of that role. This must be reviewed by the platform owner
+-- or a role member separately; do not grant role membership just for this migration.
 
 -- Every SECURITY DEFINER routine is server-only by default.
 -- The three tiny identity helpers remain callable because RLS policies use them.
@@ -277,7 +274,7 @@ BEGIN
   LOOP
     v_definition := regexp_replace(
       fn.definition,
-      'timezone\(''Asia/Tashkent'',[[:space:]]*now\(\)\)',
+      'timezone\(''Asia/Tashkent''(::text)?,[[:space:]]*now\(\)\)',
       'now()',
       'gi'
     );
