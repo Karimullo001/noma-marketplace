@@ -59,10 +59,13 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 3. Reservations expiry (skeleton for Faza 2)
+  // 3. Reservations expiry
   if (hasBudget()) {
     summary.reservations = await withAdvisoryLock("cron_worker_reservations", async () => {
-      return { checked: true };
+      const admin = createAdminSupabaseClient();
+      if (!admin) return { released: 0 };
+      const { data: released } = await admin.rpc("release_expired_reservations");
+      return { released: typeof released === "number" ? released : 0 };
     });
   }
 
