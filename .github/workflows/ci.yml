@@ -20,6 +20,31 @@ jobs:
           node-version: "22"
           cache: "npm"
       - run: npm ci
+      - name: Dependency audit summary
+        continue-on-error: true
+        shell: bash
+        run: |
+          npm audit --json > /tmp/noma-npm-audit.json || true
+          node <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("/tmp/noma-npm-audit.json", "utf8"));
+          const vulns = report.vulnerabilities || {};
+          const counts = report.metadata?.vulnerabilities || {};
+          console.log("npm audit totals:", JSON.stringify(counts));
+          for (const [name, v] of Object.entries(vulns)) {
+            const via = (v.via || []).map((entry) =>
+              typeof entry === "string" ? entry : `${entry.name}: ${entry.title}`
+            );
+            console.log([
+              v.severity,
+              name,
+              `direct=${v.isDirect}`,
+              `range=${v.range}`,
+              `fixAvailable=${JSON.stringify(v.fixAvailable)}`,
+              `via=${via.join("; ")}`,
+            ].join("\t"));
+          }
+          NODE
       - run: npm run typecheck
       - run: npm test
       - name: Production build (non-production credentials)
