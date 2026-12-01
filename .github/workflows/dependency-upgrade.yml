@@ -2,6 +2,7 @@ name: Prepare Security Dependency Upgrade
 
 # One-shot, branch-scoped dependency refresh. It runs only when this workflow
 # file changes on the remediation branch; each run starts from the latest branch head.
+# The app's Next 15 async request APIs and dynamic route params are now migrated.
 # file itself is added/changed on the remediation branch, never on main.
 on:
   push:
