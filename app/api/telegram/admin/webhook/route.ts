@@ -32,9 +32,11 @@ export async function POST(req: NextRequest) {
 
     // 1. Strict Admin Chat ID Guard
     // Any incoming message or callback NOT from authorized Admin IDs gets NO response.
-    const senderChatId = update.message?.chat.id || update.callback_query?.message?.chat.id;
+    const senderUserId = update.message?.from?.id || update.callback_query?.from?.id;
+    const senderChatId = update.message?.chat.id || update.callback_query?.message?.chat.id || senderUserId;
 
-    if (!senderChatId || !isAdminChatId(senderChatId)) {
+    // Authorize the actual Telegram user, not the destination group/chat.
+    if (!senderUserId || !senderChatId || !isAdminChatId(senderUserId)) {
       // Silently ignore unauthorized chats
       return NextResponse.json({ ok: true, ignored: true });
     }
@@ -49,7 +51,7 @@ export async function POST(req: NextRequest) {
       logEvent("info", "admin_callback_handled", {
         bot: "admin",
         update_id: update.update_id,
-        user_hash: hashForLog(senderChatId),
+        user_hash: hashForLog(senderUserId),
         latency_ms: Date.now() - startedAt,
       });
       return NextResponse.json({ ok: true });
