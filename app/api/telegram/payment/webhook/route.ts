@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
+import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import {
   sendTelegramMessage,
   answerTelegramCallbackQuery,
