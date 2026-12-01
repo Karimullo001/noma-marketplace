@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import crypto from "node:crypto";
 import {
   validateTelegramWebAppData,
@@ -6,7 +6,7 @@ import {
   hashTelegramLinkCode,
   getTelegramLinkPrefix,
 } from "@/lib/telegram/crypto";
-import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
+import { TELEGRAM_CONFIG, isAdminChatId } from "@/lib/telegram/config";
 
 describe("Telegram WebApp HMAC Validation", () => {
   const testBotToken = process.env.TELEGRAM_CUSTOMER_BOT_TOKEN || "1234567890:ABCdefGHIjklMNOpqrsTUVwxyz1234567";
@@ -75,12 +75,42 @@ describe("Telegram WebApp HMAC Validation", () => {
     expect(result.error).toMatch(/signature/i);
   });
 
-  it("rejects expired auth_date (older than 24 hours)", () => {
+  it("rejects initData older than the five-minute freshness window", () => {
     const expiredTimestamp = Math.floor(Date.now() / 1000) - 25 * 3600;
     const initData = createTestInitData(
       {
         query_id: "test",
         auth_date: expiredTimestamp.toString(),
+      },
+      testBotToken
+    );
+
+    const result = validateTelegramWebAppData(initData, testBotToken);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/expired/i);
+  });
+
+  it("rejects future-dated initData", () => {
+    const futureTimestamp = Math.floor(Date.now() / 1000) + 60;
+    const initData = createTestInitData(
+      {
+        query_id: "future",
+        auth_date: futureTimestamp.toString(),
+      },
+      testBotToken
+    );
+
+    const result = validateTelegramWebAppData(initData, testBotToken);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/future/i);
+  });
+
+  it("rejects initData outside the configured five-minute window", () => {
+    const oldTimestamp = Math.floor(Date.now() / 1000) - 301;
+    const initData = createTestInitData(
+      {
+        query_id: "expired",
+        auth_date: oldTimestamp.toString(),
       },
       testBotToken
     );
@@ -96,7 +126,7 @@ describe("Telegram WebApp HMAC Validation", () => {
   });
 });
 
-describe("Seller Telegram One-Time Link Code", () => {
+describe("Seller Telegram One-Time Link Code", () => {\n  beforeEach(() => {\n    process.env.CODE_HASH_PEPPER = "unit-test-telegram-link-pepper-at-least-32-characters";\n  });
   it("generates unique cryptographically secure link codes with 10-minute expiry", () => {
     const c1 = generateTelegramLinkCode();
     const c2 = generateTelegramLinkCode();
@@ -128,17 +158,22 @@ describe("Seller Telegram One-Time Link Code", () => {
 });
 
 describe("Admin Chat Guard & Config", () => {
-  it("has strictly configured admin chat ID 7121005635", () => {
-    expect(TELEGRAM_CONFIG.adminChatId).toBe("7121005635");
+  it("uses configured admin IDs only and has no source-code fallback", () => {
+    const configured = (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+    expect(TELEGRAM_CONFIG.adminChatIds).toEqual(configured);
+    expect(TELEGRAM_CONFIG.adminChatId).toBe(configured[0] || "");
   });
 
-  it("guards against unauthorized sender chat IDs", () => {
-    const adminChatId = TELEGRAM_CONFIG.adminChatId;
-    const attackerChatId = "9999999999";
-    const randomChatId = "12345678";
-
-    expect(attackerChatId === adminChatId).toBe(false);
-    expect(randomChatId === adminChatId).toBe(false);
-    expect("7121005635" === adminChatId).toBe(true);
+  it("rejects IDs that are not in the configured allow-list", () => {
+    const attackerChatId = "999999999999";
+    expect(isAdminChatId(attackerChatId)).toBe(false);
+    if (TELEGRAM_CONFIG.adminChatIds.length > 0) {
+      expect(isAdminChatId(TELEGRAM_CONFIG.adminChatIds[0])).toBe(true);
+    } else {
+      expect(isAdminChatId("7121005635")).toBe(false);
+    }
   });
 });
