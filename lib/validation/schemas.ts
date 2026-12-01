@@ -37,7 +37,7 @@ export const storeCreateSchema = z.object({
   phone: uzPhoneSchema,
   logo_url: z.string().url().optional().nullable().or(z.literal("")),
   banner_url: z.string().url().optional().nullable().or(z.literal("")),
-  working_hours: z.string().trim().max(100).optional(),
+  working_hours: z.string().trim().max(2000).optional(),
   telegram: z.string().trim().max(80).optional(),
   instagram: z.string().trim().max(80).optional(),
 });
