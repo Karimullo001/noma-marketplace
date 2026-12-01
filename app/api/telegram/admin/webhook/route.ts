@@ -333,11 +333,17 @@ async function handleAdmin2FASetup(chatId: string | number) {
   if (!admin) return;
 
   const tgId = chatId.toString();
-  const { data: existing } = await admin
+  const { data: existing, error: lookupError } = await admin
     .from("admin_users")
     .select("id, totp_secret_encrypted, totp_enabled")
     .eq("telegram_id", tgId)
     .maybeSingle();
+
+  if (lookupError) {
+    console.error("[Admin 2FA] Failed to load admin record:", lookupError.message);
+    await sendTelegramMessage("admin", chatId, { text: "Admin yozuvini tekshirib bo'lmadi. Keyinroq qayta urinib ko'ring." });
+    return;
+  }
 
   // Security rule: /2fa_sozlash only works when totp_secret IS NULL / not enabled
   if (existing?.totp_enabled || existing?.totp_secret_encrypted) {
@@ -349,7 +355,7 @@ async function handleAdmin2FASetup(chatId: string | number) {
   const encrypted = encryptSensitive(secret);
   const uri = buildTotpUri(secret, tgId);
 
-  await admin.from("admin_users").upsert(
+  const { error: setupWriteError } = await admin.from("admin_users").upsert(
     {
       telegram_id: tgId,
       role: "superadmin",
@@ -360,6 +366,12 @@ async function handleAdmin2FASetup(chatId: string | number) {
     },
     { onConflict: "telegram_id" }
   );
+
+  if (setupWriteError) {
+    console.error("[Admin 2FA] Failed to persist TOTP secret:", setupWriteError.message);
+    await sendTelegramMessage("admin", chatId, { text: "2FA kalitini saqlab bo'lmadi. Yangi urinish qiling." });
+    return;
+  }
 
   await sendTelegramMessage("admin", chatId, {
     text: `🔐 <b>2FA (TOTP) Sozlash</b>\n\n` +
@@ -380,13 +392,19 @@ async function handleAdmin2FAVerify(chatId: string | number, code: string) {
     return;
   }
 
-  const { data: adminRow } = await admin
+  const { data: adminRow, error: adminLookupError } = await admin
     .from("admin_users")
-    .select("id, totp_secret_encrypted, totp_key_version, totp_enabled")
+    .select("id, totp_secret_encrypted, totp_key_version, totp_enabled, is_active")
     .eq("telegram_id", tgId)
     .maybeSingle();
 
-  if (!adminRow?.totp_secret_encrypted || !adminRow.totp_key_version) {
+  if (adminLookupError) {
+    console.error("[Admin 2FA] Failed to load TOTP record:", adminLookupError.message);
+    await sendTelegramMessage("admin", chatId, { text: "2FA yozuvini tekshirib bo'lmadi. Keyinroq qayta urinib ko'ring." });
+    return;
+  }
+
+  if (!adminRow?.is_active || !adminRow?.totp_secret_encrypted || !adminRow.totp_key_version) {
     await sendTelegramMessage("admin", chatId, { text: "Avval /2fa_sozlash buyrug'ini bering." });
     return;
   }
@@ -398,10 +416,16 @@ async function handleAdmin2FAVerify(chatId: string | number, code: string) {
   }
 
   if (!adminRow.totp_enabled) {
-    await admin
+    const { error: enableError } = await admin
       .from("admin_users")
       .update({ totp_enabled: true, updated_at: new Date().toISOString() })
       .eq("id", adminRow.id);
+
+    if (enableError) {
+      console.error("[Admin 2FA] Failed to enable TOTP:", enableError.message);
+      await sendTelegramMessage("admin", chatId, { text: "2FA ni faollashtirib bo'lmadi. Keyinroq qayta urinib ko'ring." });
+      return;
+    }
 
     for (const superId of TELEGRAM_CONFIG.adminChatIds) {
       await sendTelegramMessage("admin", superId, {
@@ -410,11 +434,17 @@ async function handleAdmin2FAVerify(chatId: string | number, code: string) {
     }
   }
 
-  await admin.from("app_settings").upsert({
+  const { error: sessionWriteError } = await admin.from("app_settings").upsert({
     key: `totp_session_${tgId}`,
     value: { verified_at: new Date().toISOString(), expires_at: new Date(Date.now() + 15 * 60_000).toISOString() },
     updated_at: new Date().toISOString(),
   });
+
+  if (sessionWriteError) {
+    console.error("[Admin 2FA] Failed to persist verified session:", sessionWriteError.message);
+    await sendTelegramMessage("admin", chatId, { text: "2FA tekshirildi, ammo sessiya saqlanmadi. Qayta /tasdiq qiling." });
+    return;
+  }
 
   await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpSetupSuccess });
 }
