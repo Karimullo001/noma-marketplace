@@ -18,7 +18,7 @@ export async function PATCH(
 
   const { data: existing, error: existingError } = await supabase
     .from("products")
-    .select("id, store_id")
+    .select("id, store_id, moderation_status")
     .eq("id", id)
     .eq("store_id", guard.ctx.store.id)
     .maybeSingle();
@@ -46,7 +46,7 @@ export async function PATCH(
         is_archived: body.is_archived,
         // Restoring an archived listing requires a fresh moderation pass.
         is_active: false,
-        moderation_status: body.is_archived ? "pending" : "pending",
+        moderation_status: body.is_archived ? existing.moderation_status : "pending",
       })
       .eq("id", id)
       .eq("store_id", guard.ctx.store.id)
