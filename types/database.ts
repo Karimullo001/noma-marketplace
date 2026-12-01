@@ -127,6 +127,10 @@ export interface Product {
   images: string[];
   is_active: boolean;
   is_archived: boolean;
+  moderation_status: 'pending' | 'approved' | 'rejected';
+  moderation_reason: string | null;
+  report_count: number;
+  hidden_due_to_reports: boolean;
   rating: number;
   review_count: number;
   sales_count: number;
