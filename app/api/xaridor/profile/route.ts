@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/guards";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { uzPhoneSchema } from "@/lib/validation/schemas";
+import { computeBlindIndex, encryptSensitive } from "@/lib/crypto";
 
 const profileUpdateSchema = z.object({
   full_name: z.string().trim().min(2).max(100),
@@ -41,17 +42,61 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase!
+  const admin = createAdminSupabaseClient();
+  if (!admin) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
+
+  const phone = parsed.data.phone?.trim() || null;
+  const patch: Record<string, unknown> = {
+    full_name: parsed.data.full_name,
+    phone,
+  };
+
+  if (phone) {
+    let encrypted: ReturnType<typeof encryptSensitive>;
+    let phoneHash: string;
+    try {
+      encrypted = encryptSensitive(phone);
+      phoneHash = computeBlindIndex(phone);
+    } catch (err) {
+      console.error("[Customer Profile] Phone encryption is not configured:", err);
+      return NextResponse.json({ error: "Telefon ma'lumotlarini xavfsiz saqlash sozlanmagan." }, { status: 503 });
+    }
+
+    const { data: duplicate, error: duplicateError } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("phone_hash", phoneHash)
+      .neq("id", guard.ctx.userId)
+      .maybeSingle();
+
+    if (duplicateError) {
+      console.error("[Customer Profile] Phone duplicate check failed:", duplicateError.message);
+      return NextResponse.json({ error: "Telefon raqamini tekshirib bo'lmadi." }, { status: 500 });
+    }
+    if (duplicate) {
+      return NextResponse.json({ error: "Bu telefon raqami boshqa akkauntga biriktirilgan." }, { status: 409 });
+    }
+
+    patch.phone_encrypted = encrypted.ciphertext;
+    patch.phone_key_version = encrypted.keyVersion;
+    patch.phone_hash = phoneHash;
+  } else {
+    patch.phone_encrypted = null;
+    patch.phone_key_version = null;
+    patch.phone_hash = null;
+  }
+
+  const { data, error } = await admin
     .from("profiles")
-    .update({
-      full_name: parsed.data.full_name,
-      phone: parsed.data.phone || null,
-    })
+    .update(patch)
     .eq("id", guard.ctx.userId)
-    .select("*")
+    .select("id, full_name, phone, role")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error || !data) {
+    console.error("[Customer Profile] Update failed:", error?.message || "Profile missing");
+    return NextResponse.json({ error: "Profil ma'lumotlarini saqlab bo'lmadi." }, { status: 400 });
+  }
+
   return NextResponse.json({ profile: data });
 }
