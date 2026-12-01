@@ -12,7 +12,7 @@ export interface EnqueueOptions {
 }
 
 /**
- * Enqueues a Telegram notification in notifications_outbox and triggers immediate dispatch.
+ * Enqueues a Telegram notification. A scheduled worker claims and dispatches it exactly once per lease.
  */
 export async function enqueueTelegramNotification({
   botType,
@@ -31,9 +31,7 @@ export async function enqueueTelegramNotification({
   const nextAttemptAt = new Date(Date.now() + delaySeconds * 1000).toISOString();
 
   if (!admin) {
-    // If Supabase admin is not configured, fall back to direct send
-    const res = await sendTelegramMessage(botType, chatIdStr, payload);
-    return { success: res.ok, error: res.description };
+    return { success: false, error: "Supabase service-role client is not configured; notification was not sent." };
   }
 
   try {
@@ -63,20 +61,12 @@ export async function enqueueTelegramNotification({
         return { success: true };
       }
       console.error("[Outbox] Failed to enqueue notification:", error);
-      // Fallback: try immediate direct send
-      const directRes = await sendTelegramMessage(botType, chatIdStr, payload);
-      return { success: directRes.ok, error: directRes.description };
+      return { success: false, error: "Notification could not be queued." };
     }
 
     const outboxId = data.id;
 
-    // Trigger non-blocking asynchronous dispatch
-    if (delaySeconds <= 0) {
-      dispatchOutboxItem(outboxId).catch((err) => {
-        console.error(`[Outbox] Background dispatch failed for ${outboxId}:`, err);
-      });
-    }
-
+    // Do not dispatch an unclaimed row directly: the cron worker owns the lease.
     return { success: true, outboxId };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Enqueue error";
@@ -97,7 +87,7 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     .eq("id", outboxId)
     .single();
 
-  if (fetchErr || !item || item.status === "sent" || item.status === "dead") {
+  if (fetchErr || !item || item.status !== "processing") {
     return false;
   }
 
@@ -112,6 +102,7 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
       .update({
         status: "sent",
         attempts,
+        locked_until: null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
@@ -132,6 +123,7 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
         status: "dead",
         attempts,
         last_error: desc,
+        locked_until: null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
