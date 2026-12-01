@@ -1,5 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { sendTelegramMessage } from "./client";
+import { logEvent } from "@/lib/logger";
 import type { BotType } from "./config";
 import type { OutboxPayload } from "./types";
 
@@ -140,10 +141,17 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     }
 
     // Unlink invalid chat id from profile so we don't attempt in future
-    await admin
+    const { error: unlinkError } = await admin
       .from("profiles")
       .update({ telegram_chat_id: null })
       .eq("telegram_chat_id", item.chat_id);
+
+    if (unlinkError) {
+      logEvent("error", "outbox_blocked_chat_unlink_failed", {
+        outbox_id: outboxId,
+        message: unlinkError.message,
+      });
+    }
 
     return false;
   }
@@ -180,27 +188,49 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
 /**
  * Claims and dispatches a batch of due outbox items using FOR UPDATE SKIP LOCKED.
  */
-export async function processOutboxBatch(limit = 20): Promise<{ claimed: number; sent: number; failed: number }> {
+export async function processOutboxBatch(
+  limit = 20
+): Promise<{ claimed: number; sent: number; failed: number; error?: string }> {
   const admin = createAdminSupabaseClient();
-  if (!admin) return { claimed: 0, sent: 0, failed: 0 };
+  if (!admin) {
+    logEvent("error", "outbox_admin_client_unavailable");
+    return { claimed: 0, sent: 0, failed: 0, error: "Supabase service-role client is unavailable." };
+  }
 
   const { data: items, error } = await admin.rpc("claim_outbox_batch", {
-    p_limit: limit,
+    p_limit: Math.max(1, Math.min(100, limit)),
     p_lease_seconds: 60,
   });
 
-  if (error || !Array.isArray(items) || items.length === 0) {
-    return { claimed: 0, sent: 0, failed: 0 };
+  if (error) {
+    logEvent("error", "outbox_claim_failed", { error_code: error.code, message: error.message });
+    return { claimed: 0, sent: 0, failed: 0, error: "Outbox claim failed." };
   }
+  if (!Array.isArray(items)) {
+    logEvent("error", "outbox_claim_invalid_response");
+    return { claimed: 0, sent: 0, failed: 0, error: "Outbox claim returned an invalid response." };
+  }
+  if (items.length === 0) return { claimed: 0, sent: 0, failed: 0 };
 
   let sent = 0;
   let failed = 0;
   for (const item of items) {
-    const ok = await dispatchOutboxItem(item.id);
-    if (ok) sent++;
-    else failed++;
-    // Respect Telegram ~30 msg/s global rate limit
-    await new Promise((r) => setTimeout(r, 35));
+    try {
+      const ok = await dispatchOutboxItem(item.id);
+      if (ok) sent++;
+      else failed++;
+    } catch (err) {
+      failed++;
+      logEvent("error", "outbox_item_dispatch_exception", {
+        outbox_id: item.id,
+        message: err instanceof Error ? err.message : "Unknown dispatch exception",
+      });
+      // Leave the lease in place. It will expire and the database claim function
+      // will safely make the item eligible for a retry.
+    }
+
+    // Respect Telegram's approximate global throughput limit.
+    await new Promise((resolve) => setTimeout(resolve, 35));
   }
 
   return { claimed: items.length, sent, failed };
