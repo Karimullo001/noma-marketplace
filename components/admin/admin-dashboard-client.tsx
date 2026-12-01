@@ -137,6 +137,9 @@ export function AdminDashboardClient({
             </span>
           </div>
           <div className="flex items-center gap-3">
+            <Link href="/admin/telegram-link" className="text-xs text-primary-200 hover:text-white">
+              Telegram / 2FA
+            </Link>
             <Link href="/xaridor" className="text-xs text-primary-200 hover:text-white">
               Bozorga o&apos;tish
             </Link>
