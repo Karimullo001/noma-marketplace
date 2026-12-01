@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { storeCreateSchema } from "@/lib/validation/schemas";
 import { slugify } from "@/lib/utils";
 
@@ -29,8 +29,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return NextResponse.json({ error: "Supabase ulanmagan" }, { status: 503 });
+  const supabase = createAdminSupabaseClient();
+  if (!supabase) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
   const socialLinks: Record<string, string> = {};
   if (parsed.data.telegram) socialLinks.telegram = parsed.data.telegram;
@@ -52,6 +52,7 @@ export async function POST(request: Request) {
         social_links: socialLinks,
       })
       .eq("id", guard.ctx.store.id)
+      .eq("seller_id", guard.ctx.userId)
       .select("*")
       .single();
 
@@ -76,7 +77,8 @@ export async function POST(request: Request) {
       phone: parsed.data.phone,
       logo_url: parsed.data.logo_url ?? null,
       social_links: socialLinks,
-      status: "active", // Store goes live in the marketplace immediately
+      status: "active",
+      verification_status: "pending",
     })
     .select("*")
     .single();
@@ -92,5 +94,5 @@ export async function POST(request: Request) {
     });
   });
 
-  return NextResponse.json({ store: data }, { status: 201 });
+  return NextResponse.json({ store: data, requiresVerification: true }, { status: 201 });
 }
