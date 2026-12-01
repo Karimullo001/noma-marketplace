@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const validation = validateTelegramWebAppDataMultiToken(
       initData,
       TELEGRAM_CONFIG.adminBotToken,
-      86400
+      300
     );
 
     if (!validation.valid || !validation.user) {
@@ -45,12 +45,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Find an existing admin profile to bind the session
-    const { data: adminProfile } = await admin
+    const { data: adminProfile, error: profileErr } = await admin
       .from("profiles")
       .select("id, email, full_name")
       .eq("role", "admin")
-      .limit(1)
+      .eq("telegram_id", tgUser.id.toString())
+      .eq("is_suspended", false)
       .maybeSingle();
+
+    if (profileErr) {
+      return NextResponse.json({ ok: false, error: "Admin profili tekshirilmadi." }, { status: 500 });
+    }
 
     if (!adminProfile?.email) {
       return NextResponse.json(
