@@ -270,7 +270,10 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
       AND p.prokind = 'f'
-      AND pg_get_functiondef(p.oid) ILIKE '%timezone(''Asia/Tashkent'',%'
+      AND (
+        pg_get_functiondef(p.oid) ILIKE '%timezone(''Asia/Tashkent'',%'
+        OR pg_get_functiondef(p.oid) ILIKE '%timezone(''Asia/Tashkent''::text,%'
+      )
   LOOP
     v_definition := regexp_replace(
       fn.definition,
