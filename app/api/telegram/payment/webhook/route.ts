@@ -40,31 +40,109 @@ export async function POST(req: NextRequest) {
       }
 
       if (cb.data?.startsWith("pay_approve:")) {
-        const reqId = cb.data.replace("pay_approve:", "");
-        const admin = createAdminSupabaseClient();
-        if (admin) {
-          const { data: rpcRes } = await admin.rpc("approve_payment_request", {
-            p_request_id: reqId,
-            p_admin_tg_id: actorId,
+        // Telegram's webhook secret authenticates the bot update, not the human actor.
+        const actorId = cb.from.id.toString();
+        if (!isAdminChatId(actorId)) {
+          await answerTelegramCallbackQuery("payment", cb.id, "Sizda bu amal uchun ruxsat yo'q.", true);
+          logEvent("warning", "payment_approval_unauthorized", {
+            bot: "payment",
+            user_hash: hashForLog(actorId),
+            update_id: update.update_id,
           });
-          if (rpcRes?.already_decided) {
-            await answerTelegramCallbackQuery(
-              "payment",
-              cb.id,
-              `Allaqachon ko'rib chiqilgan (${rpcRes.decided_by})`,
-              true
-            );
-            return NextResponse.json({ ok: true });
-          }
-          await answerTelegramCallbackQuery("payment", cb.id, "To'lov tasdiqlandi!");
-          if (cb.message?.message_id && cb.message?.text) {
-            await editTelegramMessageText(
-              "payment",
-              chatId,
-              cb.message.message_id,
-              cb.message.text + `\n\n✅ <b>TASDIQLANDI</b> (${cb.from.id})`
-            );
-          }
+          return NextResponse.json({ ok: true, ignored: true });
+        }
+
+        const admin = createAdminSupabaseClient();
+        if (!admin) {
+          await answerTelegramCallbackQuery("payment", cb.id, "Server bazasi ulanmagan.", true);
+          return NextResponse.json({ ok: false }, { status: 503 });
+        }
+
+        // Only an enabled superadmin/payment reviewer with a fresh TOTP session may approve.
+        const { data: adminRow, error: adminLookupError } = await admin
+          .from("admin_users")
+          .select("role, is_active, totp_enabled")
+          .eq("telegram_id", actorId)
+          .maybeSingle();
+
+        if (
+          adminLookupError ||
+          !adminRow ||
+          adminRow.is_active !== true ||
+          adminRow.totp_enabled !== true ||
+          !["superadmin", "payment_reviewer"].includes(adminRow.role)
+        ) {
+          await answerTelegramCallbackQuery(
+            "payment",
+            cb.id,
+            "Admin ruxsati yoki 2FA sozlanmagan. Admin botda /2fa_sozlash va /tasdiq jarayonini bajaring.",
+            true
+          );
+          return NextResponse.json({ ok: true, ignored: true });
+        }
+
+        const { data: totpSession, error: sessionError } = await admin
+          .from("app_settings")
+          .select("value")
+          .eq("key", `totp_session_${actorId}`)
+          .maybeSingle();
+
+        const expiresAt = totpSession?.value?.expires_at;
+        if (
+          sessionError ||
+          typeof expiresAt !== "string" ||
+          !Number.isFinite(Date.parse(expiresAt)) ||
+          Date.parse(expiresAt) <= Date.now()
+        ) {
+          await answerTelegramCallbackQuery(
+            "payment",
+            cb.id,
+            "2FA sessiyasi tugagan. Admin botda qayta /tasdiq qiling.",
+            true
+          );
+          return NextResponse.json({ ok: true, requires_totp: true });
+        }
+
+        const reqId = cb.data.slice("pay_approve:".length);
+        const { data: rpcRes, error: rpcError } = await admin.rpc("approve_payment_request", {
+          p_request_id: reqId,
+          p_admin_tg_id: actorId,
+        });
+
+        if (rpcError) {
+          logEvent("error", "payment_approval_rpc_failed", {
+            bot: "payment",
+            update_id: update.update_id,
+            user_hash: hashForLog(actorId),
+            error: rpcError.message,
+          });
+          await answerTelegramCallbackQuery("payment", cb.id, "To'lovni tasdiqlab bo'lmadi. Qayta urinib ko'ring.", true);
+          return NextResponse.json({ ok: true, approval_failed: true });
+        }
+
+        if (rpcRes?.already_decided) {
+          await answerTelegramCallbackQuery(
+            "payment",
+            cb.id,
+            `Allaqachon ko'rib chiqilgan (${rpcRes.decided_by})`,
+            true
+          );
+          return NextResponse.json({ ok: true });
+        }
+
+        if (rpcRes?.success !== true) {
+          await answerTelegramCallbackQuery("payment", cb.id, rpcRes?.message || "To'lov tasdiqlanmadi.", true);
+          return NextResponse.json({ ok: true, approval_failed: true });
+        }
+
+        await answerTelegramCallbackQuery("payment", cb.id, "To'lov tasdiqlandi!");
+        if (cb.message?.message_id && cb.message?.text) {
+          await editTelegramMessageText(
+            "payment",
+            chatId,
+            cb.message.message_id,
+            cb.message.text + `\\n\\n✅ <b>TASDIQLANDI</b> (${actorId})`
+          );
         }
       } else {
         await answerTelegramCallbackQuery("payment", cb.id);
