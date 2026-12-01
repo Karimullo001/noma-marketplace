@@ -319,4 +319,73 @@ REVOKE EXECUTE ON FUNCTION public.consume_rate_limit(TEXT, INT, INT, INT)
 GRANT EXECUTE ON FUNCTION public.consume_rate_limit(TEXT, INT, INT, INT)
   TO service_role;
 
+
+-- Admin Telegram linking is separate from seller/customer linking and is only
+-- invoked by the allow-listed admin bot webhook using the service-role client.
+CREATE OR REPLACE FUNCTION public.redeem_admin_telegram_link_code(
+  p_code_hash TEXT,
+  p_chat_id TEXT,
+  p_telegram_id TEXT,
+  p_telegram_username TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_link RECORD;
+  v_profile RECORD;
+BEGIN
+  IF p_telegram_id IS NULL OR p_chat_id IS NULL OR p_telegram_id <> p_chat_id THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Admin botni private chat orqali ulang.');
+  END IF;
+
+  SELECT * INTO v_link
+  FROM public.telegram_link_codes
+  WHERE code_hash = p_code_hash AND role = 'admin'
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_link.is_used OR v_link.expires_at <= NOW() THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Ulash kodi noto''g''ri, ishlatilgan yoki muddati tugagan.');
+  END IF;
+
+  SELECT id, role, is_suspended, full_name, telegram_id
+  INTO v_profile
+  FROM public.profiles
+  WHERE id = v_link.user_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_profile.role <> 'admin' OR v_profile.is_suspended THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Admin profili faol emas.');
+  END IF;
+
+  IF v_profile.telegram_id IS NOT NULL AND v_profile.telegram_id <> p_telegram_id THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Admin profili boshqa Telegram akkauntga ulangan.');
+  END IF;
+
+  UPDATE public.telegram_link_codes
+  SET is_used = TRUE, used_at = NOW()
+  WHERE id = v_link.id;
+
+  UPDATE public.profiles
+  SET telegram_id = p_telegram_id,
+      telegram_chat_id = p_chat_id,
+      telegram_username = COALESCE(p_telegram_username, telegram_username),
+      updated_at = NOW()
+  WHERE id = v_profile.id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'full_name', v_profile.full_name,
+    'message', 'Admin Telegram akkaunti muvaffaqiyatli ulandi.'
+  );
+END;
+$;
+
+REVOKE EXECUTE ON FUNCTION public.redeem_admin_telegram_link_code(TEXT, TEXT, TEXT, TEXT)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.redeem_admin_telegram_link_code(TEXT, TEXT, TEXT, TEXT)
+  TO service_role;
+
 COMMIT;
