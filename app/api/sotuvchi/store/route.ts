@@ -86,9 +86,18 @@ export async function POST(request: Request) {
     ...(guard.ctx.store?.social_links ?? {}),
   };
   delete socialLinks.working_hours;
-  if (parsed.data.telegram !== undefined) socialLinks.telegram = parsed.data.telegram;
-  if (parsed.data.instagram !== undefined) socialLinks.instagram = parsed.data.instagram;
-  if (parsed.data.banner_url !== undefined) socialLinks.banner_url = parsed.data.banner_url;
+  if (parsed.data.telegram !== undefined) {
+    if (parsed.data.telegram) socialLinks.telegram = parsed.data.telegram;
+    else delete socialLinks.telegram;
+  }
+  if (parsed.data.instagram !== undefined) {
+    if (parsed.data.instagram) socialLinks.instagram = parsed.data.instagram;
+    else delete socialLinks.instagram;
+  }
+  if (parsed.data.banner_url !== undefined) {
+    if (parsed.data.banner_url) socialLinks.banner_url = parsed.data.banner_url;
+    else delete socialLinks.banner_url;
+  }
 
   if (guard.ctx.store) {
     const updatePayload = {
