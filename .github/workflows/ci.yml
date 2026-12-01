@@ -4,17 +4,34 @@ on:
   pull_request:
     branches: [main, staging]
   push:
-    branches: [main, staging]
+    branches: [main, staging, "security/**"]
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx vitest run
+      - run: npm run typecheck
+      - run: npm test
+      - name: Production build (non-production credentials)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: build-check-service-role-key
+          NEXT_PUBLIC_SITE_URL: https://example.invalid
+          CODE_HASH_PEPPER: build-only-test-pepper-not-for-production-0001
+          INVITATION_PEPPER: build-only-test-invitation-pepper-0001
+          ENCRYPTION_KEYS: '{"v1":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}'
+          BLIND_INDEX_KEY: build-only-test-blind-index-key-0001
+          CRON_SECRET: build-only-test-cron-secret-0001
+          NODE_ENV: production
+        run: npm run build
