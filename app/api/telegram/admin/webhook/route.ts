@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     const text = message.text.trim();
 
     if (text.startsWith("/start ")) {
-      const startPayload = text.split(/\\s+/)[1] || "";
+      const startPayload = text.split(/\s+/)[1] || "";
       if (startPayload.startsWith("LINK-")) {
         const admin = createAdminSupabaseClient();
         if (!admin) {
