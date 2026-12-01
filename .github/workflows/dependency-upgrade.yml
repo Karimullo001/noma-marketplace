@@ -39,7 +39,7 @@ jobs:
         run: npm install --save-exact zod@4.6.7 @hookform/resolvers@latest react-hook-form@latest
 
       - name: Upgrade test tooling and React types
-        run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.0 @types/node@22 @types/react@latest @types/react-dom@latest
+        run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.0 postcss@8.5.34 @types/node@22 @types/react@latest @types/react-dom@latest
 
       - name: Migrate Zod 3 errorMap option to Zod 4 error option
         run: |
@@ -109,6 +109,8 @@ jobs:
             exit 0
           fi
           git commit -m "security: upgrade framework, test runner and validator dependencies"
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Trigger standard CI for the generated commit
