@@ -30,10 +30,14 @@ jobs:
       - name: Install current lockfile
         run: npm ci
 
-      - name: Upgrade vulnerable direct dependencies
-        run: |
-          npm install --save-exact next@15.5.29 react@19.3.1 react-dom@19.3.1 zod@4.6.7 vitest@5.1.2 @hookform/resolvers@latest
-          npm install --save-dev --save-exact @types/react@latest @types/react-dom@latest
+      - name: Upgrade framework runtime
+        run: npm install --save-exact next@15.5.29 react@19.3.1 react-dom@19.3.1
+
+      - name: Upgrade Zod and React Hook Form adapter
+        run: npm install --save-exact zod@4.6.7 @hookform/resolvers@latest react-hook-form@latest
+
+      - name: Upgrade test tooling and React types
+        run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.0 @types/react@latest @types/react-dom@latest
 
       - name: Migrate Zod 3 errorMap option to Zod 4 error option
         run: |
