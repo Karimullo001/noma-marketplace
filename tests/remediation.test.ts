@@ -60,6 +60,18 @@ describe("Phase 1 production remediation", () => {
   });
 
 
+  it("does not hide worker or outbox database failures", () => {
+    const worker = read("app/api/cron/worker/route.ts");
+    const outbox = read("lib/telegram/outbox.ts");
+    expect(worker).toContain('status: ok ? 200 : 503');
+    expect(worker).toContain('cron_worker_lock_acquire_failed');
+    expect(worker).toContain('cron_worker_lock_release_failed');
+    expect(worker).toContain('reservation_cleanup_failed');
+    expect(outbox).toContain('outbox_claim_failed');
+    expect(outbox).toContain('outbox_item_dispatch_exception');
+    expect(outbox).toContain('outbox_blocked_chat_unlink_failed');
+  });
+
   it("routes seller catalog writes through server-side authorization and queues moderation", () => {
     const createRoute = read("app/api/sotuvchi/products/route.ts");
     const updateRoute = read("app/api/sotuvchi/products/[id]/route.ts");
