@@ -1,0 +1,35 @@
+name: Daily Encrypted DB Backup
+
+on:
+  schedule:
+    - cron: "0 2 * * *" # 02:00 UTC (07:00 Asia/Tashkent)
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Dump and Encrypt Database
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_ENCRYPTION_PASSPHRASE" ]; then
+            echo "Secrets not configured yet"
+            exit 0
+          fi
+          DATE=$(date -u +%Y-%m-%d_%H%M)
+          pg_dump "$DATABASE_URL" --no-owner --no-acl -Fc -f "noma_${DATE}.dump"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in "noma_${DATE}.dump" -out "noma_${DATE}.dump.enc" -pass env:BACKUP_ENCRYPTION_PASSPHRASE
+          rm -f "noma_${DATE}.dump"
+
+      - name: Upload Encrypted Backup Artifact (28-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: noma-db-backup-${{ github.run_id }}
+          path: "*.dump.enc"
+          retention-days: 28
+          if-no-files-found: ignore
