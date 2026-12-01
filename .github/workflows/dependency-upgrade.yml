@@ -41,6 +41,12 @@ jobs:
       - name: Upgrade test tooling and React types
         run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.0 postcss@8.5.34 @types/node@22 @types/react@latest @types/react-dom@latest
 
+      - name: Override vulnerable transitive PostCSS bundled by Next.js 15
+        run: |
+          npm pkg set 'overrides.postcss=8.5.34'
+          npm install --package-lock-only --ignore-scripts
+          npm ls postcss
+
       - name: Migrate Zod 3 errorMap option to Zod 4 error option
         run: |
           node <<'NODE'
@@ -80,20 +86,24 @@ jobs:
         run: npm run build
 
       - name: Security audit after upgrades
-        continue-on-error: true
         shell: bash
         run: |
           npm audit --json > /tmp/noma-audit-after.json || true
           node <<'NODE'
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync("/tmp/noma-audit-after.json", "utf8"));
-          console.log("npm audit after upgrade:", JSON.stringify(report.metadata?.vulnerabilities || {}));
+          const totals = report.metadata?.vulnerabilities || {};
+          console.log("npm audit after upgrade:", JSON.stringify(totals));
           for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
             const via = (item.via || []).map((entry) =>
               typeof entry === "string" ? entry : `${entry.name}: ${entry.title}`
             );
             console.log(item.severity, name, "direct=" + item.isDirect, "range=" + item.range,
               "fixAvailable=" + JSON.stringify(item.fixAvailable), "via=" + via.join("; "));
+          }
+          if ((totals.total || 0) > 0) {
+            console.error("Dependency audit still reports vulnerabilities; refusing to commit the upgrade.");
+            process.exit(1);
           }
           NODE
 
