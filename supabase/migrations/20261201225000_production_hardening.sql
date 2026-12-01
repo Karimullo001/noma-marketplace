@@ -166,7 +166,7 @@ BEGIN
         WHEN 'preparing' THEN 'preparing'
         WHEN 'ready' THEN 'ready_for_pickup'
         WHEN 'shipped' THEN 'out_for_delivery'
-        WHEN 'delivered' THEN 'delivered'
+        WHEN 'delivered' THEN 'completed'
         WHEN 'cancelled' THEN 'cancelled'
         ELSE NEW.order_status
       END;
@@ -179,7 +179,7 @@ BEGIN
       WHEN 'preparing' THEN 'preparing'
       WHEN 'ready' THEN 'ready_for_pickup'
       WHEN 'shipped' THEN 'out_for_delivery'
-      WHEN 'delivered' THEN 'delivered'
+      WHEN 'delivered' THEN 'completed'
       WHEN 'cancelled' THEN 'cancelled'
       ELSE NEW.order_status
     END;
