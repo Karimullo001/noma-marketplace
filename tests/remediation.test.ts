@@ -136,6 +136,16 @@ describe("Phase 1 production remediation", () => {
     expect(client).toContain("to'lovni amalga oshirmang");
   });
 
+  it("requires SMS-verified phone for free AI trials and blocks direct phone edits", () => {
+    const aiRoute = read("app/api/xaridor/ai-look/route.ts");
+    const profileApi = read("app/api/xaridor/profile/route.ts");
+    expect(aiRoute).toContain("V2_CONFIG.trialRequiresPhone");
+    expect(aiRoute).toContain("!profile.phone_hash");
+    expect(profileApi).toContain("Telefon raqamini o'zgartirish uchun avval SMS OTP orqali tasdiqlang");
+    expect(profileApi).not.toContain("encryptSensitive(phone)");
+    expect(profileApi).not.toContain("computeBlindIndex(phone)");
+  });
+
   it("fails backup when secrets or encrypted artifacts are missing", () => {
     const workflow = read(".github/workflows/backup.yml");
     expect(workflow).toContain("exit 1");
