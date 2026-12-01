@@ -9,7 +9,7 @@ import { TELEGRAM_CONFIG } from "./config";
 export function validateTelegramWebAppData(
   initData: string,
   botToken: string,
-  maxAgeSeconds: number = 86400 // Default: 24 hours freshness
+  maxAgeSeconds: number = 300 // Five-minute initData freshness window
 ): {
   valid: boolean;
   user?: TelegramUser;
@@ -61,10 +61,16 @@ export function validateTelegramWebAppData(
 
     // Check auth_date freshness
     const authDateStr = params.get("auth_date");
-    const authDate = authDateStr ? parseInt(authDateStr, 10) : 0;
+    const authDate = authDateStr ? Number(authDateStr) : 0;
     const now = Math.floor(Date.now() / 1000);
 
-    if (!authDate || now - authDate > maxAgeSeconds) {
+    if (!Number.isSafeInteger(authDate) || authDate <= 0) {
+      return { valid: false, error: "Invalid auth_date" };
+    }
+    if (authDate > now + 30) {
+      return { valid: false, error: "Authentication data is from the future" };
+    }
+    if (now - authDate > maxAgeSeconds) {
       return { valid: false, error: "Authentication data expired" };
     }
 
@@ -95,7 +101,7 @@ export function validateTelegramWebAppData(
 export function validateTelegramWebAppDataMultiToken(
   initData: string,
   preferredBotToken?: string,
-  maxAgeSeconds: number = 86400
+  maxAgeSeconds: number = 300
 ): {
   valid: boolean;
   user?: TelegramUser;
@@ -147,6 +153,14 @@ export function validateTelegramWebAppDataMultiToken(
   return { valid: false, error: lastError };
 }
 
+function getTelegramLinkPepper(): string {
+  const pepper = process.env.CODE_HASH_PEPPER || process.env.INVITATION_PEPPER || "";
+  if (pepper.length < 32) {
+    throw new Error("CODE_HASH_PEPPER must be configured with at least 32 characters");
+  }
+  return pepper;
+}
+
 /**
  * Generates a one-time 10-minute linking code for connecting a Telegram account.
  * Plaintext code is shown to the user once; only HMAC-SHA256 hash is saved.
@@ -165,11 +179,7 @@ export function generateTelegramLinkCode(): {
   }
   const plaintextCode = `LINK-${codePart.slice(0, 4)}-${codePart.slice(4, 8)}`;
 
-  const pepper =
-    process.env.CODE_HASH_PEPPER ||
-    process.env.INVITATION_PEPPER ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "noma-telegram-link-pepper";
+  const pepper = getTelegramLinkPepper();
 
   const codeHash = crypto
     .createHmac("sha256", pepper)
@@ -188,11 +198,7 @@ export function generateTelegramLinkCode(): {
 }
 
 export function hashTelegramLinkCode(plaintextCode: string): string {
-  const pepper =
-    process.env.CODE_HASH_PEPPER ||
-    process.env.INVITATION_PEPPER ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "noma-telegram-link-pepper";
+  const pepper = getTelegramLinkPepper();
 
   return crypto
     .createHmac("sha256", pepper)
