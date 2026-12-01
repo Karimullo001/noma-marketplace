@@ -45,13 +45,16 @@ export async function PATCH(request: Request) {
   const admin = createAdminSupabaseClient();
   if (!admin) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
-  const phone = parsed.data.phone?.trim() || null;
+  const phoneProvided = parsed.data.phone !== undefined;
+  const phone = phoneProvided ? (parsed.data.phone?.trim() || null) : undefined;
   const patch: Record<string, unknown> = {
     full_name: parsed.data.full_name,
-    phone,
   };
 
-  if (phone) {
+  if (!phoneProvided) {
+    // Preserve the existing phone and encrypted metadata when the field is omitted.
+  } else if (phone) {
+    patch.phone = phone;
     let encrypted: ReturnType<typeof encryptSensitive>;
     let phoneHash: string;
     try {
@@ -67,6 +70,7 @@ export async function PATCH(request: Request) {
       .select("id")
       .eq("phone_hash", phoneHash)
       .neq("id", guard.ctx.userId)
+      .limit(1)
       .maybeSingle();
 
     if (duplicateError) {
@@ -80,7 +84,8 @@ export async function PATCH(request: Request) {
     patch.phone_encrypted = encrypted.ciphertext;
     patch.phone_key_version = encrypted.keyVersion;
     patch.phone_hash = phoneHash;
-  } else {
+  } else if (phoneProvided) {
+    patch.phone = null;
     patch.phone_encrypted = null;
     patch.phone_key_version = null;
     patch.phone_hash = null;
