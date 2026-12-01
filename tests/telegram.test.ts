@@ -126,7 +126,10 @@ describe("Telegram WebApp HMAC Validation", () => {
   });
 });
 
-describe("Seller Telegram One-Time Link Code", () => {\n  beforeEach(() => {\n    process.env.CODE_HASH_PEPPER = "unit-test-telegram-link-pepper-at-least-32-characters";\n  });
+describe("Seller Telegram One-Time Link Code", () => {
+  beforeEach(() => {
+    process.env.CODE_HASH_PEPPER = "unit-test-telegram-link-pepper-at-least-32-characters";
+  });
   it("generates unique cryptographically secure link codes with 10-minute expiry", () => {
     const c1 = generateTelegramLinkCode();
     const c2 = generateTelegramLinkCode();
