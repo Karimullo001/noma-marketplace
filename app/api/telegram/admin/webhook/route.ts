@@ -36,7 +36,12 @@ export async function POST(req: NextRequest) {
     const senderChatId = update.message?.chat.id || update.callback_query?.message?.chat.id || senderUserId;
 
     // Authorize the actual Telegram user, not the destination group/chat.
-    if (!senderUserId || !senderChatId || !isAdminChatId(senderUserId)) {
+    if (
+      !senderUserId ||
+      !senderChatId ||
+      !isAdminChatId(senderUserId) ||
+      senderChatId.toString() !== senderUserId.toString()
+    ) {
       // Silently ignore unauthorized chats
       return NextResponse.json({ ok: true, ignored: true });
     }
