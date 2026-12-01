@@ -133,7 +133,8 @@ export async function POST(req: NextRequest) {
       latency_ms: Date.now() - startedAt,
       error: err instanceof Error ? err.message : UZ_MESSAGES.common.tempError,
     });
-    return NextResponse.json({ ok: false }, { status: 200 });
+    const retryable = err instanceof Error && err.message === "TELEGRAM_IDEMPOTENCY_UNAVAILABLE";
+    return NextResponse.json({ ok: false }, { status: retryable ? 503 : 200 });
   }
 }
 
