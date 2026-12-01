@@ -135,7 +135,8 @@ export async function POST(req: NextRequest) {
       latency_ms: Date.now() - startedAt,
       error: err instanceof Error ? err.message : "Unknown error",
     });
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
+    const retryable = err instanceof Error && err.message === "TELEGRAM_IDEMPOTENCY_UNAVAILABLE";
+    return NextResponse.json({ ok: false, error: "Internal error" }, { status: retryable ? 503 : 200 });
   }
 }
 
