@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { getAuthProviderStatus } from "@/lib/config";
 import { smsVerifySchema } from "@/lib/validation/schemas";
 import { checkAndIncrementRateLimit, resetRateLimit } from "@/lib/security/rate-limit";
+import { encryptSensitive, computeBlindIndex } from "@/lib/crypto";
 
 export async function POST(request: Request) {
   const authStatus = getAuthProviderStatus();
@@ -66,15 +67,49 @@ export async function POST(request: Request) {
   }
 
   await resetRateLimit(adminClient, rlKey);
-  if (parsed.data.fullName) {
-    const { error: profileUpdateError } = await adminClient
-      .from("profiles")
-      .update({ full_name: parsed.data.fullName })
-      .eq("id", data.user.id);
-    if (profileUpdateError) {
-      console.error("[SMS Verify] Profile name update failed:", profileUpdateError.message);
-      return NextResponse.json({ error: "Telefon tasdiqlandi, ammo ismni saqlashda xatolik yuz berdi." }, { status: 500 });
-    }
+
+  let encryptedPhone: ReturnType<typeof encryptSensitive>;
+  let phoneHash: string;
+  try {
+    encryptedPhone = encryptSensitive(parsed.data.phone);
+    phoneHash = computeBlindIndex(parsed.data.phone);
+  } catch (err) {
+    console.error("[SMS Verify] Phone encryption is not configured:", err);
+    return NextResponse.json({ error: "Telefon ma'lumotlarini xavfsiz saqlash sozlanmagan." }, { status: 503 });
+  }
+
+  const { data: duplicatePhone, error: duplicatePhoneError } = await adminClient
+    .from("profiles")
+    .select("id")
+    .eq("phone_hash", phoneHash)
+    .neq("id", data.user.id)
+    .limit(1)
+    .maybeSingle();
+
+  if (duplicatePhoneError) {
+    console.error("[SMS Verify] Duplicate phone lookup failed:", duplicatePhoneError.message);
+    return NextResponse.json({ error: "Telefon raqamini tekshirib bo'lmadi." }, { status: 500 });
+  }
+  if (duplicatePhone) {
+    return NextResponse.json({ error: "Bu telefon raqami boshqa akkauntga biriktirilgan." }, { status: 409 });
+  }
+
+  const profilePatch: Record<string, unknown> = {
+    phone: parsed.data.phone,
+    phone_encrypted: encryptedPhone.ciphertext,
+    phone_key_version: encryptedPhone.keyVersion,
+    phone_hash: phoneHash,
+  };
+  if (parsed.data.fullName) profilePatch.full_name = parsed.data.fullName;
+
+  const { error: profileUpdateError } = await adminClient
+    .from("profiles")
+    .update(profilePatch)
+    .eq("id", data.user.id);
+
+  if (profileUpdateError) {
+    console.error("[SMS Verify] Profile update failed:", profileUpdateError.message);
+    return NextResponse.json({ error: "Telefon tasdiqlandi, ammo profil ma'lumotlarini saqlashda xatolik yuz berdi." }, { status: 500 });
   }
 
   return NextResponse.json({ success: true, redirectTo: "/xaridor" });
