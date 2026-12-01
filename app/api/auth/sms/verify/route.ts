@@ -32,8 +32,11 @@ export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const rlKey = `sms_verify:${parsed.data.phone}:${ip}`;
   const adminClient = createAdminSupabaseClient();
+  if (!adminClient) {
+    return NextResponse.json({ error: "Xavfsizlik tekshiruvi vaqtincha mavjud emas." }, { status: 503 });
+  }
 
-  if (adminClient) {
+  {
     const rl = await checkAndIncrementRateLimit(adminClient, rlKey, {
       maxAttempts: 5,
       windowMinutes: 15,
@@ -62,13 +65,15 @@ export async function POST(request: Request) {
     );
   }
 
-  if (adminClient) {
-    await resetRateLimit(adminClient, rlKey);
-    if (parsed.data.fullName) {
-      await adminClient
-        .from("profiles")
-        .update({ full_name: parsed.data.fullName })
-        .eq("id", data.user.id);
+  await resetRateLimit(adminClient, rlKey);
+  if (parsed.data.fullName) {
+    const { error: profileUpdateError } = await adminClient
+      .from("profiles")
+      .update({ full_name: parsed.data.fullName })
+      .eq("id", data.user.id);
+    if (profileUpdateError) {
+      console.error("[SMS Verify] Profile name update failed:", profileUpdateError.message);
+      return NextResponse.json({ error: "Telefon tasdiqlandi, ammo ismni saqlashda xatolik yuz berdi." }, { status: 500 });
     }
   }
 
