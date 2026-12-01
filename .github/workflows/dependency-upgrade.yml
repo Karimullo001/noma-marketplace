@@ -48,7 +48,7 @@ jobs:
           npm ci
           npm ls postcss
 
-      - name: Migrate Zod 3 errorMap option to Zod 4 error option
+      - name: Ensure Zod 4 literal error configuration
         run: |
           node <<'NODE'
           const fs = require("node:fs");
@@ -60,10 +60,13 @@ jobs:
           const newBlock = `z.literal(true, {
               error: "Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring",
             })`;
-          if (!source.includes(oldBlock)) {
-            throw new Error("Expected Zod 3 literal errorMap was not found; stop and inspect the schema.");
+          if (source.includes(oldBlock)) {
+            fs.writeFileSync(path, source.replace(oldBlock, newBlock));
+          } else if (!source.includes(newBlock)) {
+            throw new Error("Neither expected Zod 3 nor Zod 4 literal configuration exists; inspect schema manually.");
+          } else {
+            console.log("Zod 4 literal configuration is already applied.");
           }
-          fs.writeFileSync(path, source.replace(oldBlock, newBlock));
           NODE
 
       - name: Typecheck
