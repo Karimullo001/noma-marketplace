@@ -1,3 +1,10 @@
+import crypto from "crypto";
+
+const adminChatIds = (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
+  .split(",")
+  .map((id) => id.trim())
+  .filter(Boolean);
+
 /**
  * NOMA Telegram Bots Configuration
  * Read credentials strictly from environment variables.
@@ -17,8 +24,8 @@ export const TELEGRAM_CONFIG = {
   paymentBotUsername: process.env.TELEGRAM_PAYMENT_BOT_USERNAME || "noma_tolovbot",
 
   // Admin Chat IDs (strictly protected, supports multiple admins)
-  adminChatId: (process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163").split(",")[0].trim(),
-  adminChatIds: (process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163").split(",").map(id => id.trim()).filter(Boolean),
+  adminChatId: adminChatIds[0] || "",
+  adminChatIds,
 
   // Webhook secrets for request verification (per-bot with shared fallback)
   webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "",
@@ -85,7 +92,10 @@ export function verifyBotWebhookSecret(botType: BotType, headerValue: string | n
     // Require secret in production; allow only if explicitly unset in non-production
     return process.env.NODE_ENV !== "production";
   }
-  return Boolean(headerValue && headerValue === expected);
+  if (!headerValue) return false;
+  const actualBuffer = Buffer.from(headerValue, "utf8");
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
 }
 
 export function verifyCronSecret(authHeader: string | null): boolean {
