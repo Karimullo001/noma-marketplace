@@ -59,6 +59,49 @@ describe("Phase 1 production remediation", () => {
     expect(worker).not.toContain('rpc("claim_jobs_batch"');
   });
 
+
+  it("routes seller catalog writes through server-side authorization and queues moderation", () => {
+    const createRoute = read("app/api/sotuvchi/products/route.ts");
+    const updateRoute = read("app/api/sotuvchi/products/[id]/route.ts");
+    const storeRoute = read("app/api/sotuvchi/store/route.ts");
+    const stockRoute = read("app/api/sotuvchi/stock/route.ts");
+
+    expect(createRoute).toContain("createAdminSupabaseClient()");
+    expect(createRoute).toContain('moderation_status: "pending"');
+    expect(createRoute).toContain("is_active: false");
+    expect(updateRoute).toContain("createAdminSupabaseClient()");
+    expect(updateRoute).toContain('moderation_status: "pending"');
+    expect(stockRoute).toContain("variant.reserved");
+    expect(storeRoute).toContain("verification_status: \"pending\"");
+    expect(storeRoute).toContain("working_hours: hours.value");
+    expect(storeRoute).not.toContain("socialLinks.working_hours =");
+  });
+
+  it("exposes explicit admin approval and rejection workflows", () => {
+    const storeApi = read("app/api/admin/stores/route.ts");
+    const productApi = read("app/api/admin/products/route.ts");
+    const dashboard = read("components/admin/admin-dashboard-client.tsx");
+
+    expect(storeApi).toContain('verification_status: z.enum(["approved", "rejected", "pending", "suspended"])');
+    expect(storeApi).toContain("rejection_reason");
+    expect(productApi).toContain('action: z.enum(["deactivate", "activate", "approve", "reject", "delete"])');
+    expect(productApi).toContain('moderation_status: "approved"');
+    expect(productApi).toContain('moderation_status: "rejected"');
+    expect(dashboard).toContain('verification_status: "approved"');
+    expect(dashboard).toContain('action: "approve"');
+    expect(dashboard).toContain('action: "reject"');
+  });
+
+  it("stores customer phone updates with encryption and a blind index", () => {
+    const profileApi = read("app/api/xaridor/profile/route.ts");
+    expect(profileApi).toContain("encryptSensitive(phone)");
+    expect(profileApi).toContain("computeBlindIndex(phone)");
+    expect(profileApi).toContain("phone_encrypted");
+    expect(profileApi).toContain("phone_key_version");
+    expect(profileApi).toContain("phone_hash");
+    expect(profileApi).toContain("eq(\"id\", guard.ctx.userId)");
+  });
+
   it("fails backup when secrets or encrypted artifacts are missing", () => {
     const workflow = read(".github/workflows/backup.yml");
     expect(workflow).toContain("exit 1");
