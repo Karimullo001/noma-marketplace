@@ -22,7 +22,7 @@ Bu fayl loyiha repozitoriysida `docs/NOMA_RULES.md` nomi bilan saqlanadi. Har fa
 
 ## 2. LOYIHA KONTEKSTI VA QAT'IY QARORLAR
 
-**NOMA** — Namangan uchun ko'p sotuvchili kiyim marketplace. Stack: Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, Storage, Realtime), Vercel, GitHub (`Karimullo001/noma-marketplace`, private). Rollar: xaridor, sotuvchi (admin bergan taklif kodi), admin. Botlar: Xaridor, Sotuvchi, Admin (mavjud) va To'lov boti (Faza 3 da yaratiladi).
+**NOMA** — Namangan uchun ko'p sotuvchili kiyim marketplace. Stack: Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, Storage, Realtime), Vercel, GitHub (`Karimullo001/noma-marketplace`, public repository — maxfiy qiymatlar hech qachon commit qilinmasin). Rollar: xaridor, sotuvchi (admin bergan taklif kodi), admin. Botlar: Xaridor, Sotuvchi, Admin (mavjud) va To'lov boti (Faza 3 da yaratiladi).
 
 **Pul qoidalari**
 - Sotuvchidan **komissiya yo'q** (`PLATFORM_COMMISSION_PCT=0`, kelajak uchun konfigda).
@@ -30,7 +30,7 @@ Bu fayl loyiha repozitoriysida `docs/NOMA_RULES.md` nomi bilan saqlanadi. Har fa
 - NOMA daromadi (AI obunalari, sotuvchi obunalari, boost) hozircha egasining kartasiga to'g'ridan-to'g'ri tushadi. Webhook yo'q, shuning uchun to'lovni **admin chek orqali qo'lda tasdiqlaydi**. Kod kelajakda Payme/Click ga o'tishga tayyor (`PaymentProvider` adapteri).
 
 **Qabul qilingan qarorlar (ziddiyatlarni yopish)**
-- **D1. Identifikatsiya:** Free trial, limit va suiiste'molga qarshi nazoratning yagona kaliti = **`telegram_id`** (`users.telegram_id` unique). `user_id` shunga 1:1 bog'liq.
+- **D1. Identifikatsiya:** Free trial, limit va suiiste'molga qarshi nazoratning yagona kaliti = **`telegram_id`** (`profiles.telegram_id` unique). `profiles.id` unga 1:1 bog'liq.
 - **D2. Free va Trial:** "Free" = hech qanday tarifi yo'q foydalanuvchi. Unga umr bo'yi **jami 3 ta Trial look** beriladi. Trial tugagach Free'da look 0; look olish uchun tarif yoki paket kerak.
 - **D3. Buyurtma holati va to'lov holati alohida mashinalar** (8-bo'lim).
 - **D4. Yetkazishni sotuvchi bajaradi** (NOMA'ning kuryeri yo'q). Har do'konda yetkazish sozlamasi bor (Faza 2).
@@ -69,9 +69,9 @@ Telegram foydalanuvchilari `initData` orqali kiradi, ular Supabase Auth (`auth.u
 - **`after()` faqat yengil ishlar uchun** (qisqa xabar yuborish). Fayl yuklab olish, rasm qayta ishlash, Storage'ga yozish, OpenAI so'rovi kabi og'ir ishlar `jobs` navbatiga qo'yiladi (Vercel `maxDuration` ichida tugamasligi mumkin). Haqiqiy `maxDuration` limitini Faza 0 da tekshirib hisobotga yoz.
 - **callback_query:** birinchi qadam `answerCallbackQuery`. Ikki bosishdan himoya (`chat_id+message_id+data` 3 s ichida dublikat e'tiborsiz, lekin javob beriladi).
 - **Idempotentlik:** `processed_updates (bot, update_id)` unique; 7 kundan keyin tozalanadi.
-- **Outbox (xabar yetkazish):** `notifications_outbox` (id, bot, chat_id, payload, dedupe_key unique, status, attempts, next_attempt_at, **deliver_after**, **locked_until**, last_error). Tranzaksiyada yoziladi → darhol bir marta yuborishga urinish → cron qayta urinadi (eksponensial kutish, ≤ 8 urinish, so'ng `dead` + admin ogohlantirishi). `403` → foydalanuvchi `inactive`; `429` → `retry_after`. Telegram tezlik chegarasiga rioya (global ~30/s, bir chatga ~1/s).
+- **Outbox (xabar yetkazish):** `notifications_outbox` (id, bot, chat_id, payload, dedupe_key unique, status, attempts, next_attempt_at, **deliver_after**, **locked_until**, last_error). Tranzaksiyada yoziladi → cron worker `FOR UPDATE SKIP LOCKED` bilan lease olib yuboradi → xato bo'lsa cron qayta urinadi (eksponensial kutish, ≤ 8 urinish, so'ng `dead` + admin ogohlantirishi). `403` → foydalanuvchi `inactive`; `429` → `retry_after`. Telegram tezlik chegarasiga rioya (global ~30/s, bir chatga ~1/s).
 - **Jobs navbati:** `jobs` (id, type, payload, run_at, status, attempts, locked_until, last_error). Og'ir ishlar shu yerda.
-- **Ustma-ust ishlashdan himoya:** outbox/jobs qatorlari `FOR UPDATE SKIP LOCKED` + `locked_until` (lease) bilan olinadi; har cron endpoint boshida `pg_try_advisory_lock` olinadi (olinmasa darhol chiqadi). Cron'lar idempotent.
+- **Ustma-ust ishlashdan himoya:** outbox/jobs qatorlari `FOR UPDATE SKIP LOCKED` + `locked_until` (lease) bilan olinadi; har cron endpoint o'z lock mexanizmidan foydalanadi (olinmasa darhol chiqadi). Cron'lar idempotent. `jobs` handlerlari ro'yxatdan o'tmaguncha joblar claim qilinmaydi.
 - **Telegram klienti** (bitta joyda): timeout 8 s, xavfsiz qayta urinish, `parse_mode` xatosida oddiy matnga qaytish, HTML escape.
 - **Cron:** Vercel Hobby'da cron cheklangan. Tez-tez ishlar uchun **Supabase `pg_cron` + `pg_net`** → `POST /api/cron/<job>` (`CRON_SECRET` sarlavhasi). Joblar: **bitta `worker` endpoint** (`/api/cron/worker`, har 1 min: ketma-ket `outbox`, `jobs`, `reservations`, `payments-sla`; har bir qism o'z advisory lock'i bilan, chaqiruvlar soni kamayadi), `warm` (4 min, faqat 4 bot webhook route'ining yengil GET'ini chaqiradi, chunki Vercel'da har route alohida funksiya va bittasini isitish boshqasiga yordam bermaydi; har bir webhook route'idagi GET handler `CRON_SECRET` sarlavhasini tekshiradi (yo'q bo'lsa `401`), bor bo'lsa DB'ga tegmasdan darhol `200` qaytaradi, shunda tashqi skanerlar kvotani yemaydi; Telegram faqat POST yuboradi), `subscriptions` (kuniga bir marta, Toshkent 09:00), `cleanup` (kunlik), `reports` (haftalik). Faza 0 da Vercel'ning haqiqiy oylik chaqiruv kvotasini tekshirib hisobotga yoz.
 - **`pg_net` va worker vaqti:** `pg_net` sukut bo'yicha 5 soniyada ulanishni uzadi, shuning uchun `supabase/cron.sql` da har `net.http_post` ga `timeout_milliseconds := 15000` beriladi. Worker **vaqt byudjeti** bilan ishlaydi (~8 s: yangi qism boshlashdan oldin qolgan vaqtni tekshiradi, yetmasa to'xtab keyingi daqiqaga qoldiradi; og'ir ishlar `jobs` da bo'laklarga bo'linadi). `net._http_response` jadvali hajmi nazorat qilinadi: odatda avtomatik tozalanadi, lekin kunlik `cleanup` da xavfsizlik uchun `DELETE FROM net._http_response WHERE created < now() - interval '3 days'` qatori ham bo'lsin (jadval mavjud bo'lsa).
@@ -84,7 +84,7 @@ Telegram foydalanuvchilari `initData` orqali kiradi, ular Supabase Auth (`auth.u
 ## 6. XAVFSIZLIK
 
 - **Maxfiy ma'lumot:** token, kalit, karta raqami, parol logga, xatoga, git'ga, hisobotga tushmasin. CVV/PIN hech qachon so'ralmasin.
-- **Webhook:** har bot uchun alohida `X-Telegram-Bot-Api-Secret-Token`; mos kelmasa `401`. `allowed_updates` cheklangan. Mini App `initData` HMAC va `auth_date` (≤ 1 soat) serverda tekshiriladi.
+- **Webhook:** har bot uchun alohida `X-Telegram-Bot-Api-Secret-Token`; mos kelmasa `401`. `allowed_updates` cheklangan. Mini App `initData` HMAC va `auth_date` (≤ 5 daqiqa; kelajakdagi vaqt rad etiladi) serverda tekshiriladi.
 - **Shifrlash:** sezgir maydonlar (sotuvchi kartasi, telefon) **AES-256-GCM** bilan; kalitlar **versiyalangan** (`ENCRYPTION_KEYS` = {v1:..., v2:...}, qatorda `key_version`). Kalitni almashtirish skripti (`scripts/rotate-key.mjs`): eski kalit bilan ochib, yangisi bilan qayta shifrlaydi, to'xtovsiz.
 - **Dublikat tekshiruvi uchun blind index:** AES har safar boshqa natija beradi, shuning uchun karta va telefon yoniga alohida kalit (`BLIND_INDEX_KEY`) bilan **HMAC-SHA256** ustuni (`card_hash`, `phone_hash`) qo'shiladi. Bir karta ko'p do'konga ulansa yoki bir telefon ko'p akkauntda bo'lsa, shu orqali topiladi va adminga ogohlantirish beriladi. Logda karta maskalanadi (`8600 **** **** 1234`).
 - **Admin xavfsizligi:**
@@ -148,7 +148,7 @@ SELLER_ACCEPT_SLA_MIN=10  RETURN_WINDOW_DAYS=3  SELLER_RETURN_REPLY_HOURS=48
 SUBSIDY_ENABLED=false
 ```
 
-**Env nomlari** (qiymatlari repoda bo'lmasin): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_CUSTOMER_BOT_TOKEN`, `TELEGRAM_SELLER_BOT_TOKEN`, `TELEGRAM_ADMIN_BOT_TOKEN`, `TELEGRAM_PAYMENT_BOT_TOKEN` (Faza 3), har bot uchun `*_WEBHOOK_SECRET`, `ADMIN_CHAT_IDS`, `CRON_SECRET`, `ENCRYPTION_KEYS`, `BLIND_INDEX_KEY`, `OPENAI_API_KEY`, `AI_MODEL_BASIC`, `AI_MODEL_PRO`, `APP_BASE_URL`, `PAYMENT_CARD_HOLDER`, `PAYMENT_CARD_NUMBER` (boshlang'ich; keyin `/rekvizit`), ixtiyoriy `UPSTASH_REDIS_REST_URL/TOKEN`, `SENTRY_DSN`. Staging va production uchun alohida qiymatlar.
+**Env nomlari** (qiymatlari repoda bo'lmasin): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_CUSTOMER_BOT_TOKEN`, `TELEGRAM_SELLER_BOT_TOKEN`, `TELEGRAM_ADMIN_BOT_TOKEN`, `TELEGRAM_PAYMENT_BOT_TOKEN` (Faza 3), har bot uchun `*_WEBHOOK_SECRET`, `ADMIN_CHAT_IDS`, `CRON_SECRET`, `ENCRYPTION_KEYS`, `BLIND_INDEX_KEY`, `OPENAI_API_KEY`, `AI_MODEL_BASIC`, `AI_MODEL_PRO`, `APP_BASE_URL`, `PAYMENT_CARD_HOLDER`, `PAYMENT_CARD_NUMBER` (faqat zarur bo'lsa secret/config; repo ichida hech qachon), ixtiyoriy `UPSTASH_REDIS_REST_URL/TOKEN`, `SENTRY_DSN`. Staging va production uchun alohida qiymatlar.
 
 ---
 
