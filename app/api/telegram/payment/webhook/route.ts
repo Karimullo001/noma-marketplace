@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
         if (admin) {
           const { data: rpcRes } = await admin.rpc("approve_payment_request", {
             p_request_id: reqId,
-            p_admin_tg_id: cb.from.id.toString(),
+            p_admin_tg_id: actorId,
           });
           if (rpcRes?.already_decided) {
             await answerTelegramCallbackQuery(
