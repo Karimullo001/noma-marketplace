@@ -17,8 +17,11 @@
    - `CRON_SECRET` (32+ belgili random secret)
    - `ENCRYPTION_KEYS` (`{"v1":"<64-hex-chars>"}`)
    - `BLIND_INDEX_KEY` (`<64-hex-chars>`)
-   - `ADMIN_CHAT_IDS` (`7121005635,8826379163`)
+   - `ADMIN_CHAT_IDS` (`<ADMIN_TELEGRAM_USER_ID_1>,<ADMIN_TELEGRAM_USER_ID_2>`; haqiqiy ID'larni faqat Vercel Environment Variables'da saqlang)
    - `APP_BASE_URL` (Vercel preview URL)
 
-## 3. Test Qo'riqchisi
-`tests/setup.ts` har test ishga tushganda `SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL` production URL (`yanwcmsmdwrfunxzvhwi.supabase.co`) ga teng emasligini tekshiradi. Agar teng bo'lsa, test darhol to'xtaydi.
+## 3. Preview xavfsizlik qo'riqchisi
+- Preview `NEXT_PUBLIC_SUPABASE_URL` Production loyihasiga (`yanwcmsmdwrfunxzvhwi`) qarasa, ilova Supabase clientlarini yaratmaydi. Staging loyihasi yaratilgandan keyin Preview env qiymatlarini faqat staging URL/keys bilan almashtiring.
+- Hozir alohida staging Supabase loyihasi mavjud emas. Shuning uchun Production migrationni Preview'da sinash mumkin emas.
+- `ADMIN_CHAT_IDS` va bot tokenlari Preview'da faqat test botlarga tegishli bo'lishi kerak.
+- Backup workflow `SUPABASE_DB_URL` va `BACKUP_ENCRYPTION_PASSPHRASE` bo'lmasa qizil holatda tugaydi; yashirincha muvaffaqiyat deb ko'rsatmaydi.
