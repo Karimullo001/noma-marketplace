@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from "@/lib/config";
 export async function createServerSupabaseClient(): Promise<SupabaseClient | null> {
   if (!isSupabaseConfigured()) return null;
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const isProduction = process.env.NODE_ENV === "production";
 
   return createServerClient(
