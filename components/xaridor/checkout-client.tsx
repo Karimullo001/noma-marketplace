@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,9 +19,13 @@ import type { Address, CartItem, Profile, Store } from "@/types/database";
 
 interface CreatedOrderSummary {
   id: string;
+  order_id?: string;
   order_number: string;
   store_name: string;
   subtotal: number;
+  delivery_fee: number;
+  total_amount: number;
+  distance_km: number;
 }
 
 export function CheckoutClient({
@@ -46,11 +50,7 @@ export function CheckoutClient({
   const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
   const [offerAccepted, setOfferAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [idempotencyKey] = useState(() =>
-    typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  );
+  const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createdOrders, setCreatedOrders] = useState<CreatedOrderSummary[] | null>(null);
 
@@ -104,12 +104,30 @@ export function CheckoutClient({
       setError("Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring.");
       return;
     }
+    if (!coords) {
+      setError("Yetkazib berish narxini hisoblash va manzilni tekshirish uchun xaritada nuqtani belgilang.");
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const fullAddress = coords
-        ? `${address.trim()} [Xarita: ${coords.lat}, ${coords.lng}]`
-        : address.trim();
+      const fullAddress = `${address.trim()} [Xarita: ${coords.lat}, ${coords.lng}]`;
+      const payload = {
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        delivery_city: city,
+        delivery_address: fullAddress,
+        delivery_notes: notes || undefined,
+        payment_method: paymentMethod,
+        offer_accepted: true,
+      };
+      const fingerprint = JSON.stringify(payload);
+      const idempotencyKey = idempotencyRef.current?.fingerprint === fingerprint
+        ? idempotencyRef.current.key
+        : (typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      idempotencyRef.current = { fingerprint, key: idempotencyKey };
 
       const res = await fetch("/api/xaridor/checkout", {
         method: "POST",
@@ -117,21 +135,14 @@ export function CheckoutClient({
           "Content-Type": "application/json",
           "X-Idempotency-Key": idempotencyKey,
         },
-        body: JSON.stringify({
-          customer_name: customerName,
-          customer_phone: customerPhone,
-          delivery_city: city,
-          delivery_address: fullAddress,
-          delivery_notes: notes || undefined,
-          payment_method: paymentMethod,
-          offer_accepted: true,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Buyurtma rasmiylashtirishda xatolik");
         return;
       }
+      idempotencyRef.current = null;
       setCreatedOrders(data.orders || []);
       router.refresh();
     } catch {
