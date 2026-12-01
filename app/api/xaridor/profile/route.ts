@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/auth/guards";
+import { requireUser } from "@/lib/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { z } from "zod";
 import { uzPhoneSchema } from "@/lib/validation/schemas";
@@ -9,8 +9,21 @@ const profileUpdateSchema = z.object({
   phone: uzPhoneSchema.optional().or(z.literal("")),
 });
 
+export async function GET() {
+  const guard = await requireUser();
+  if (!guard.ok) return guard.response;
+  return NextResponse.json({
+    profile: {
+      id: guard.ctx.profile.id,
+      full_name: guard.ctx.profile.full_name,
+      phone: guard.ctx.profile.phone,
+      role: guard.ctx.profile.role,
+    },
+  });
+}
+
 export async function PATCH(request: Request) {
-  const guard = await requireRole(["customer"]);
+  const guard = await requireUser();
   if (!guard.ok) return guard.response;
 
   let body: unknown;

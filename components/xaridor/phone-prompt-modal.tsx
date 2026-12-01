@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { Phone, Check, AlertCircle, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 
 export function PhonePromptModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -16,21 +15,10 @@ export function PhonePromptModal() {
       // Don't show if user dismissed recently in this session
       if (sessionStorage.getItem("noma_phone_dismissed")) return;
 
-      const supabase = createClient();
-      if (!supabase) return;
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("phone, role")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profile && profile.role === "customer" && !profile.phone) {
+      const res = await fetch("/api/xaridor/profile");
+      if (!res.ok) return;
+      const data = (await res.json()) as { profile?: { phone?: string | null; role?: string } };
+      if (data.profile && data.profile.role === "customer" && !data.profile.phone) {
         setIsOpen(true);
       }
     }

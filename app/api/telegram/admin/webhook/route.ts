@@ -1,15 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TELEGRAM_CONFIG, isAdminChatId } from "@/lib/telegram/config";
+import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
+import { claimProcessedUpdate } from "@/lib/idempotency";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { generateTotpSecret, buildTotpUri, verifyTotpCode } from "@/lib/totp";
+import { encryptSensitive, decryptSensitive } from "@/lib/crypto";
+import { checkActionRateLimit } from "@/lib/rate-limit";
+import { UZ_MESSAGES } from "@/lib/messages/uz";
 import { formatPrice } from "@/lib/utils";
 import type { TelegramUpdate } from "@/lib/telegram/types";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
+    if (!verifyBotWebhookSecret("admin", req.headers.get("x-telegram-bot-api-secret-token"))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const update: TelegramUpdate = await req.json();
+    if (typeof update.update_id === "number") {
+      const claimed = await claimProcessedUpdate("admin", update.update_id);
+      if (!claimed) {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
+    }
 
     // 1. Strict Admin Chat ID Guard
     // Any incoming message or callback NOT from authorized Admin IDs gets NO response.
@@ -82,6 +98,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    if (text === "/2fa_sozlash") {
+      await handleAdmin2FASetup(senderChatId);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (text.startsWith("/tasdiq")) {
+      const code = text.split(/\s+/)[1] || "";
+      await handleAdmin2FAVerify(senderChatId, code);
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
     console.error("[Telegram Admin Webhook] Error:", err);
@@ -89,7 +116,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!verifyCronSecret(req.headers.get("authorization"))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   return NextResponse.json({
     bot: "admin",
     username: TELEGRAM_CONFIG.adminBotUsername,
@@ -243,4 +273,95 @@ async function handleAdminCallback(
     }
     return;
   }
+}
+
+async function handleAdmin2FASetup(chatId: string | number) {
+  const admin = createAdminSupabaseClient();
+  if (!admin) return;
+
+  const tgId = chatId.toString();
+  const { data: existing } = await admin
+    .from("admin_users")
+    .select("id, totp_secret_encrypted, totp_enabled")
+    .eq("telegram_id", tgId)
+    .maybeSingle();
+
+  // Security rule: /2fa_sozlash only works when totp_secret IS NULL / not enabled
+  if (existing?.totp_enabled || existing?.totp_secret_encrypted) {
+    await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpAlreadyEnabled });
+    return;
+  }
+
+  const secret = generateTotpSecret();
+  const encrypted = encryptSensitive(secret);
+  const uri = buildTotpUri(secret, tgId);
+
+  await admin.from("admin_users").upsert(
+    {
+      telegram_id: tgId,
+      role: "superadmin",
+      totp_secret_encrypted: encrypted.ciphertext,
+      totp_key_version: encrypted.keyVersion,
+      totp_enabled: false,
+      is_active: true,
+    },
+    { onConflict: "telegram_id" }
+  );
+
+  await sendTelegramMessage("admin", chatId, {
+    text: `🔐 <b>2FA (TOTP) Sozlash</b>\n\n` +
+      `Authenticator ilovasiga quyidagi kalitni qo'shing:\n<code>${secret}</code>\n\n` +
+      `Yoki URI:\n<code>${uri}</code>\n\n` +
+      `Tasdiqlash uchun ilovadan olingan 6 xonali kodni yuboring:\n<code>/tasdiq 123456</code>`,
+  });
+}
+
+async function handleAdmin2FAVerify(chatId: string | number, code: string) {
+  const admin = createAdminSupabaseClient();
+  if (!admin) return;
+
+  const tgId = chatId.toString();
+  const rl = await checkActionRateLimit(admin, `totp:${tgId}`, "totpVerify");
+  if (!rl.allowed) {
+    await sendTelegramMessage("admin", chatId, { text: rl.message || UZ_MESSAGES.common.rateLimited });
+    return;
+  }
+
+  const { data: adminRow } = await admin
+    .from("admin_users")
+    .select("id, totp_secret_encrypted, totp_key_version, totp_enabled")
+    .eq("telegram_id", tgId)
+    .maybeSingle();
+
+  if (!adminRow?.totp_secret_encrypted || !adminRow.totp_key_version) {
+    await sendTelegramMessage("admin", chatId, { text: "Avval /2fa_sozlash buyrug'ini bering." });
+    return;
+  }
+
+  const secret = decryptSensitive(adminRow.totp_secret_encrypted, adminRow.totp_key_version);
+  if (!verifyTotpCode(secret, code)) {
+    await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpInvalid });
+    return;
+  }
+
+  if (!adminRow.totp_enabled) {
+    await admin
+      .from("admin_users")
+      .update({ totp_enabled: true, updated_at: new Date().toISOString() })
+      .eq("id", adminRow.id);
+
+    for (const superId of TELEGRAM_CONFIG.adminChatIds) {
+      await sendTelegramMessage("admin", superId, {
+        text: `🔔 <b>2FA Yangilandi:</b> Admin <code>${tgId}</code> 2FA (TOTP) ni muvaffaqiyatli faollashtirdi.`,
+      });
+    }
+  }
+
+  await admin.from("app_settings").upsert({
+    key: `totp_session_${tgId}`,
+    value: { verified_at: new Date().toISOString(), expires_at: new Date(Date.now() + 15 * 60_000).toISOString() },
+    updated_at: new Date().toISOString(),
+  });
+
+  await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpSetupSuccess });
 }

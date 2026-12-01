@@ -1,5 +1,5 @@
 /**
- * NOMA Telegram Webhooks Registration Script with Auto-retry
+ * NOMA Telegram Webhooks Registration Script (config-driven, per-bot secrets, getWebhookInfo check)
  * Usage: node scripts/register-webhooks.mjs https://noma-marketplace-1.vercel.app
  */
 
@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const envPath = path.resolve(process.cwd(), ".env.local");
-let env = {};
+const env = { ...process.env };
 if (fs.existsSync(envPath)) {
   const content = fs.readFileSync(envPath, "utf-8");
   for (const line of content.split(/\r?\n/)) {
@@ -20,12 +20,12 @@ if (fs.existsSync(envPath)) {
       if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
         v = v.slice(1, -1);
       }
-      env[k] = v;
+      if (!env[k]) env[k] = v;
     }
   }
 }
 
-const siteUrl = (process.argv[2] || env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
+const siteUrl = (process.argv[2] || env.APP_BASE_URL || env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
 if (!siteUrl || !siteUrl.startsWith("http")) {
   console.error("Xatolik: Ommaviy sayt domenini (URL) ko'rsating!");
@@ -34,16 +34,15 @@ if (!siteUrl || !siteUrl.startsWith("http")) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function safeTelegramPost(url, body, retries = 3) {
+async function safeTelegramCall(url, body, retries = 3) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        method: body ? "POST" : "GET",
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
       });
-      const data = await res.json();
-      return data;
+      return await res.json();
     } catch (err) {
       if (attempt === retries) throw err;
       await sleep(1000);
@@ -51,111 +50,102 @@ async function safeTelegramPost(url, body, retries = 3) {
   }
 }
 
+export const BOT_DEFINITIONS = [
+  {
+    key: "customer",
+    name: "Xaridor Boti (@noma_marketbot)",
+    token: env.TELEGRAM_CUSTOMER_BOT_TOKEN,
+    secret: env.TELEGRAM_CUSTOMER_WEBHOOK_SECRET || env.TELEGRAM_WEBHOOK_SECRET,
+    webhookPath: "/api/telegram/customer/webhook",
+    allowedUpdates: ["message", "callback_query"],
+    commands: [
+      { command: "start", description: "Do'konni ochish" },
+      { command: "buyurtmalar", description: "Buyurtmalarim holati" },
+      { command: "yordam", description: "Yordam va aloqa" },
+    ],
+    isCustomer: true,
+  },
+  {
+    key: "seller",
+    name: "Sotuvchi Boti (@noma_sotuvchibot)",
+    token: env.TELEGRAM_SELLER_BOT_TOKEN,
+    secret: env.TELEGRAM_SELLER_WEBHOOK_SECRET || env.TELEGRAM_WEBHOOK_SECRET,
+    webhookPath: "/api/telegram/seller/webhook",
+    allowedUpdates: ["message", "callback_query"],
+    commands: [
+      { command: "start", description: "Botni ishga tushirish" },
+      { command: "ombor", description: "Kam qolgan tovarlar" },
+      { command: "yordam", description: "Sotuvchi qo'llanmasi" },
+    ],
+  },
+  {
+    key: "admin",
+    name: "Admin Boti (@nomaadmin_bot)",
+    token: env.TELEGRAM_ADMIN_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN,
+    secret: env.TELEGRAM_ADMIN_WEBHOOK_SECRET || env.TELEGRAM_WEBHOOK_SECRET,
+    webhookPath: "/api/telegram/admin/webhook",
+    allowedUpdates: ["message", "callback_query"],
+    commands: [
+      { command: "start", description: "Admin paneli" },
+      { command: "statistika", description: "Platforma statistikasi" },
+      { command: "panel", description: "Veb panelga o'tish" },
+    ],
+  },
+];
+
 async function register() {
   console.log(`\n🚀 NOMA Telegram botlari uchun Webhooklarni sozlash...\nSayt manzili: ${siteUrl}\n`);
 
-  const bots = [
-    {
-      name: "Xaridor Boti (@noma_marketbot)",
-      token: env.TELEGRAM_CUSTOMER_BOT_TOKEN,
-      webhookPath: "/api/telegram/customer/webhook",
-      commands: [
-        { command: "start", description: "Do'konni ochish" },
-        { command: "buyurtmalar", description: "Buyurtmalarim holati" },
-        { command: "yordam", description: "Yordam va aloqa" },
-      ],
-      isCustomer: true,
-    },
-    {
-      name: "Sotuvchi Boti (@noma_sotuvchibot)",
-      token: env.TELEGRAM_SELLER_BOT_TOKEN,
-      webhookPath: "/api/telegram/seller/webhook",
-      commands: [
-        { command: "start", description: "Botni ishga tushirish" },
-        { command: "ombor", description: "Kam qolgan tovarlar" },
-        { command: "yordam", description: "Sotuvchi qo'llanmasi" },
-      ],
-    },
-    {
-      name: "Admin Boti (@nomaadmin_bot)",
-      token: env.TELEGRAM_ADMIN_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN,
-      webhookPath: "/api/telegram/admin/webhook",
-      commands: [
-        { command: "start", description: "Admin paneli" },
-        { command: "statistika", description: "Platforma statistikasi" },
-        { command: "panel", description: "Veb panelga o'tish" },
-      ],
-    },
-  ];
-
-  const secret = env.TELEGRAM_WEBHOOK_SECRET;
-
-  for (const bot of bots) {
+  for (const bot of BOT_DEFINITIONS) {
     if (!bot.token) {
-      console.warn(`⚠️ ${bot.name} tokeni topilmadi (.env.local ni tekshiring)`);
+      console.warn(`⚠️ ${bot.name} tokeni topilmadi`);
       continue;
     }
 
     const webhookUrl = `${siteUrl}${bot.webhookPath}`;
-    const apiUrl = `https://api.telegram.org/bot${bot.token}/setWebhook`;
-
     const body = {
       url: webhookUrl,
-      drop_pending_updates: true,
-      allowed_updates: ["message", "callback_query"],
+      drop_pending_updates: false,
+      allowed_updates: bot.allowedUpdates,
     };
-    if (secret) {
-      body.secret_token = secret;
+    if (bot.secret) {
+      body.secret_token = bot.secret;
     }
 
     try {
-      const data = await safeTelegramPost(apiUrl, body);
+      const data = await safeTelegramCall(`https://api.telegram.org/bot${bot.token}/setWebhook`, body);
       if (data.ok) {
-        console.log(`✅ ${bot.name}: Webhook muvaffaqiyatli o'rnatildi!`);
-        console.log(`   URL: ${webhookUrl}`);
+        console.log(`✅ ${bot.name}: Webhook o'rnatildi -> ${webhookUrl}`);
       } else {
         console.error(`❌ ${bot.name}: Xatolik: ${data.description}`);
+      }
+
+      const info = await safeTelegramCall(`https://api.telegram.org/bot${bot.token}/getWebhookInfo`);
+      if (info.ok && info.result) {
+        console.log(
+          `   getWebhookInfo: url=${info.result.url}, pending=${info.result.pending_update_count}, last_error=${info.result.last_error_message || "none"}`
+        );
+      }
+
+      await safeTelegramCall(`https://api.telegram.org/bot${bot.token}/setMyCommands`, {
+        commands: bot.commands,
+      });
+
+      if (bot.isCustomer) {
+        await safeTelegramCall(`https://api.telegram.org/bot${bot.token}/setChatMenuButton`, {
+          menu_button: {
+            type: "web_app",
+            text: "🛍 Do'kon",
+            web_app: { url: `${siteUrl}/xaridor/tg` },
+          },
+        });
       }
     } catch (err) {
       console.error(`❌ ${bot.name}: Ulanishda xatolik:`, err.message);
     }
 
-    // Set commands
-    try {
-      await safeTelegramPost(`https://api.telegram.org/bot${bot.token}/setMyCommands`, {
-        commands: bot.commands,
-      });
-      console.log(`   Buyruqlar menyusi yangilandi`);
-    } catch {}
-
-    // If customer bot, configure persistent Mini App menu button
-    if (bot.isCustomer) {
-      try {
-        const menuData = await safeTelegramPost(
-          `https://api.telegram.org/bot${bot.token}/setChatMenuButton`,
-          {
-            menu_button: {
-              type: "web_app",
-              text: "🛍 Do'kon",
-              web_app: {
-                url: `${siteUrl}/xaridor/tg`,
-              },
-            },
-          }
-        );
-        if (menuData.ok) {
-          console.log(`   "🛍 Do'kon" Mini App Menu Button o'rnatildi!`);
-        }
-      } catch {}
-    }
-
-    console.log("");
-    await sleep(800);
+    await sleep(500);
   }
-
-  console.log("==================================================");
-  console.log("Barcha 3 ta botingiz to'liq ishga tushdi va tayyor!");
-  console.log("==================================================");
 }
 
 register();

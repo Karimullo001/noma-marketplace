@@ -18,8 +18,11 @@ export const TELEGRAM_CONFIG = {
   adminChatId: (process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163").split(",")[0].trim(),
   adminChatIds: (process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163").split(",").map(id => id.trim()).filter(Boolean),
 
-  // Webhook secret for request verification
-  webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "noma-telegram-webhook-secret-2026",
+  // Webhook secrets for request verification (per-bot with shared fallback)
+  webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "",
+  customerWebhookSecret: process.env.TELEGRAM_CUSTOMER_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
+  sellerWebhookSecret: process.env.TELEGRAM_SELLER_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
+  adminWebhookSecret: process.env.TELEGRAM_ADMIN_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
 
   // Base Site URL — prefer explicit, then Vercel auto, then localhost
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -54,4 +57,34 @@ export function isAdminChatId(chatId?: string | number | null): boolean {
   if (!chatId) return false;
   const str = chatId.toString().trim();
   return TELEGRAM_CONFIG.adminChatIds.includes(str);
+}
+
+export function getBotWebhookSecret(botType: BotType): string {
+  switch (botType) {
+    case "customer":
+      return TELEGRAM_CONFIG.customerWebhookSecret;
+    case "seller":
+      return TELEGRAM_CONFIG.sellerWebhookSecret;
+    case "admin":
+      return TELEGRAM_CONFIG.adminWebhookSecret;
+    default:
+      return "";
+  }
+}
+
+export function verifyBotWebhookSecret(botType: BotType, headerValue: string | null): boolean {
+  const expected = getBotWebhookSecret(botType);
+  if (!expected) {
+    // Require secret in production; allow only if explicitly unset in non-production
+    return process.env.NODE_ENV !== "production";
+  }
+  return Boolean(headerValue && headerValue === expected);
+}
+
+export function verifyCronSecret(authHeader: string | null): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  if (!authHeader) return false;
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : authHeader.trim();
+  return token === secret;
 }

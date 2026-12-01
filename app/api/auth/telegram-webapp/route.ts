@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
 import { validateTelegramWebAppDataMultiToken } from "@/lib/telegram/crypto";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
             getAll() {
               return cookieStore.getAll();
             },
-            setAll(cookiesToSet: Array<{ name: string; value: string; options?: any }>) {
+            setAll(cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>) {
               try {
                 cookiesToSet.forEach(({ name, value, options }) =>
                   cookieStore.set(name, value, {

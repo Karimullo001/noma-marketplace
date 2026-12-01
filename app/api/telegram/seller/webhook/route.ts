@@ -1,17 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
+import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
 import { hashTelegramLinkCode } from "@/lib/telegram/crypto";
+import { claimProcessedUpdate } from "@/lib/idempotency";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { enqueueTelegramNotification } from "@/lib/telegram/outbox";
 import { formatPrice, formatDateTashkent, ORDER_STATUS_UZ } from "@/lib/utils";
 import type { TelegramUpdate, InlineKeyboardMarkup } from "@/lib/telegram/types";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
+    if (!verifyBotWebhookSecret("seller", req.headers.get("x-telegram-bot-api-secret-token"))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const update: TelegramUpdate = await req.json();
+    if (typeof update.update_id === "number") {
+      const claimed = await claimProcessedUpdate("seller", update.update_id);
+      if (!claimed) {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
+    }
 
     // 1. Handle Callback Queries (e.g., Qabul qilish, Rad etish, Status o'zgartirish)
     if (update.callback_query) {
@@ -70,7 +82,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!verifyCronSecret(req.headers.get("authorization"))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   return NextResponse.json({
     bot: "seller",
     username: TELEGRAM_CONFIG.sellerBotUsername,

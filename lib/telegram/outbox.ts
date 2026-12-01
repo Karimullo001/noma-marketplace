@@ -8,6 +8,7 @@ export interface EnqueueOptions {
   chatId: string | number;
   payload: OutboxPayload;
   delaySeconds?: number;
+  dedupeKey?: string;
 }
 
 /**
@@ -18,6 +19,7 @@ export async function enqueueTelegramNotification({
   chatId,
   payload,
   delaySeconds = 0,
+  dedupeKey,
 }: EnqueueOptions): Promise<{ success: boolean; outboxId?: string; error?: string }> {
   const admin = createAdminSupabaseClient();
   const chatIdStr = String(chatId).trim();
@@ -35,21 +37,31 @@ export async function enqueueTelegramNotification({
   }
 
   try {
+    const insertRow: Record<string, unknown> = {
+      bot_type: botType,
+      chat_id: chatIdStr,
+      payload,
+      status: "pending",
+      attempts: 0,
+      max_attempts: 8,
+      next_attempt_at: nextAttemptAt,
+      deliver_after: nextAttemptAt,
+    };
+    if (dedupeKey) {
+      insertRow.dedupe_key = dedupeKey;
+    }
+
     const { data, error } = await admin
       .from("notifications_outbox")
-      .insert({
-        bot_type: botType,
-        chat_id: chatIdStr,
-        payload,
-        status: "pending",
-        attempts: 0,
-        max_attempts: 5,
-        next_attempt_at: nextAttemptAt,
-      })
+      .insert(insertRow)
       .select("id")
       .single();
 
     if (error) {
+      // Unique violation on dedupe_key means already enqueued
+      if (error.code === "23505" && dedupeKey) {
+        return { success: true };
+      }
       console.error("[Outbox] Failed to enqueue notification:", error);
       // Fallback: try immediate direct send
       const directRes = await sendTelegramMessage(botType, chatIdStr, payload);
@@ -150,10 +162,40 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
       status: nextStatus,
       attempts,
       next_attempt_at: nextAttempt,
+      locked_until: null,
       last_error: desc,
       updated_at: new Date().toISOString(),
     })
     .eq("id", outboxId);
 
   return false;
+}
+
+/**
+ * Claims and dispatches a batch of due outbox items using FOR UPDATE SKIP LOCKED.
+ */
+export async function processOutboxBatch(limit = 20): Promise<{ claimed: number; sent: number; failed: number }> {
+  const admin = createAdminSupabaseClient();
+  if (!admin) return { claimed: 0, sent: 0, failed: 0 };
+
+  const { data: items, error } = await admin.rpc("claim_outbox_batch", {
+    p_limit: limit,
+    p_lease_seconds: 60,
+  });
+
+  if (error || !Array.isArray(items) || items.length === 0) {
+    return { claimed: 0, sent: 0, failed: 0 };
+  }
+
+  let sent = 0;
+  let failed = 0;
+  for (const item of items) {
+    const ok = await dispatchOutboxItem(item.id);
+    if (ok) sent++;
+    else failed++;
+    // Respect Telegram ~30 msg/s global rate limit
+    await new Promise((r) => setTimeout(r, 35));
+  }
+
+  return { claimed: items.length, sent, failed };
 }

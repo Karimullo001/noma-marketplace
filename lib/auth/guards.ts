@@ -89,6 +89,29 @@ export async function requireRole(allowedRoles: UserRole[]): Promise<
   return { ok: true, ctx };
 }
 
+export async function requireUser() {
+  return requireRole(["customer", "seller", "admin"]);
+}
+
+export async function requireSeller(storeId?: string) {
+  const res = await requireRole(["seller", "admin"]);
+  if (!res.ok) return res;
+  if (storeId && res.ctx.profile.role === "seller" && res.ctx.store?.id !== storeId) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: "Siz faqat o'z do'koningiz ma'lumotlariga kira olasiz." },
+        { status: 403 }
+      ),
+    };
+  }
+  return res;
+}
+
+export async function requireAdmin() {
+  return requireRole(["admin"]);
+}
+
 export async function writeAuditLog(params: {
   actorId: string | null;
   actorEmail: string | null;

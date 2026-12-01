@@ -12,8 +12,18 @@ interface TelegramApiResponse<T = unknown> {
   };
 }
 
+const TELEGRAM_TIMEOUT_MS = 8000;
+
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 /**
- * Sends a message via Telegram Bot API with error parsing.
+ * Sends a message via Telegram Bot API with 8s timeout and plain-text fallback on HTML parse errors.
  */
 export async function sendTelegramMessage(
   botType: BotType,
@@ -26,20 +36,41 @@ export async function sendTelegramMessage(
   }
 
   const url = `https://api.telegram.org/bot${token}/sendMessage`;
+  const body = {
+    chat_id: chatId,
+    text: payload.text,
+    parse_mode: payload.parse_mode || "HTML",
+    reply_markup: payload.reply_markup,
+    disable_web_page_preview: payload.disable_web_page_preview,
+  };
+
   try {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: payload.text,
-        parse_mode: payload.parse_mode || "HTML",
-        reply_markup: payload.reply_markup,
-        disable_web_page_preview: payload.disable_web_page_preview,
-      }),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
     });
 
     const data: TelegramApiResponse = await res.json();
+
+    // Fallback to plain text if Telegram rejects HTML/Markdown entity parsing
+    if (!data.ok && data.error_code === 400 && data.description?.toLowerCase().includes("parse entities")) {
+      const plainText = payload.text.replace(/<[^>]+>/g, "");
+      const retryRes = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: plainText,
+          reply_markup: payload.reply_markup,
+          disable_web_page_preview: payload.disable_web_page_preview,
+        }),
+        signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
+      });
+      return await retryRes.json();
+    }
+
     return data;
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Network error";
@@ -68,6 +99,7 @@ export async function answerTelegramCallbackQuery(
         text,
         show_alert: showAlert,
       }),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
     });
     return await res.json();
   } catch (err: unknown) {
@@ -101,6 +133,7 @@ export async function editTelegramMessageText(
         parse_mode: parseMode,
         reply_markup: replyMarkup,
       }),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
     });
     return await res.json();
   } catch (err: unknown) {

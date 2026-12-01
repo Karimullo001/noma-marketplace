@@ -69,3 +69,49 @@ export function isAdminEmail(email?: string | null): boolean {
   const admins = getAdminEmails();
   return admins.includes(email.trim().toLowerCase());
 }
+
+export const V2_CONFIG = {
+  paymentMode: (process.env.PAYMENT_MODE || "manual") as "manual" | "payme" | "click",
+  platformCommissionPct: Number(process.env.PLATFORM_COMMISSION_PCT || 0),
+  subscriptionPeriodDays: 30,
+  subscriptionGraceDays: 3,
+  paymentRequestTtlHours: 24,
+  paymentLateAcceptDays: 7,
+  paymentMaxAttempts: 3,
+  paymentReceiptsPerHour: 5,
+  paymentReviewSlaMin: 120,
+  receiptRetentionDays: 90,
+  aiFreeTrialLooks: 3,
+  trialRequiresPhone: process.env.TRIAL_REQUIRES_PHONE !== "false",
+  aiPlans: {
+    standard: { priceUzs: 29000, monthlyLimit: 60, dailyCap: 10 },
+    pro: { priceUzs: 79000, monthlyLimit: 200, dailyCap: 30 },
+    specialist: { priceUzs: 160000, monthlyLimit: 300, dailyCap: 50 },
+  },
+  aiPacks: {
+    pack_20: { looks: 20, priceUzs: 15000 },
+    pack_50: { looks: 50, priceUzs: 33000 },
+  },
+  aiMaxOutputTokens: 600,
+  specialistDiscountPct: 15,
+  discountMaxUzs: 40000,
+  discountMinOrderUzs: 150000,
+  sellerPlans: {
+    start: { priceUzs: 0, productLimit: 30 },
+    korinish: { priceUzs: 59000, productLimit: 150 },
+    top: { priceUzs: 149000, productLimit: 500 },
+    boost_day: { priceUzs: 9000, durationHours: 24 },
+  },
+  maxBoostPct: 40,
+  maxPaidInTop10: 3,
+  maxTopSlots: 10,
+  minGuaranteedImpressions: 500,
+  foundingStores: 10,
+  maxNudgeKm: 3,
+  maxPromoKm: 7,
+  reservationHoldMin: 120,
+  sellerAcceptSlaMin: 10,
+  returnWindowDays: 3,
+  sellerReturnReplyHours: 48,
+  subsidyEnabled: process.env.SUBSIDY_ENABLED === "true",
+} as const;
