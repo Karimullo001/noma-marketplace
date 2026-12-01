@@ -10,15 +10,16 @@ export const dynamic = "force-dynamic";
 export default async function StorePublicPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
+  const resolvedParams = await params;
   const supabase = await createServerSupabaseClient();
   if (!supabase) notFound();
 
   const { data: store } = await supabase
     .from("stores")
     .select("*")
-    .eq("slug", params.slug)
+    .eq("slug", resolvedParams.slug)
     .eq("status", "active")
     .maybeSingle();
 
