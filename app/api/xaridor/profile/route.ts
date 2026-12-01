@@ -3,7 +3,6 @@ import { requireUser } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { uzPhoneSchema } from "@/lib/validation/schemas";
-import { computeBlindIndex, encryptSensitive } from "@/lib/crypto";
 
 const profileUpdateSchema = z.object({
   full_name: z.string().trim().min(2).max(100),
@@ -45,51 +44,29 @@ export async function PATCH(request: Request) {
   const admin = createAdminSupabaseClient();
   if (!admin) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
-  const phoneProvided = parsed.data.phone !== undefined;
-  const phone = phoneProvided ? (parsed.data.phone?.trim() || null) : undefined;
+  const { data: currentProfile, error: currentProfileError } = await admin
+    .from("profiles")
+    .select("phone")
+    .eq("id", guard.ctx.userId)
+    .maybeSingle();
+
+  if (currentProfileError || !currentProfile) {
+    console.error("[Customer Profile] Current profile lookup failed:", currentProfileError?.message || "Profile missing");
+    return NextResponse.json({ error: "Profilni tekshirib bo'lmadi." }, { status: 503 });
+  }
+
+  const requestedPhone = parsed.data.phone?.trim() || null;
+  const currentPhone = currentProfile.phone || null;
+  if (parsed.data.phone !== undefined && requestedPhone !== currentPhone) {
+    return NextResponse.json(
+      { error: "Telefon raqamini o'zgartirish uchun avval SMS OTP orqali tasdiqlang. Profil oynasidan ismni yangilashingiz mumkin." },
+      { status: 403 }
+    );
+  }
+
   const patch: Record<string, unknown> = {
     full_name: parsed.data.full_name,
   };
-
-  if (!phoneProvided) {
-    // Preserve the existing phone and encrypted metadata when the field is omitted.
-  } else if (phone) {
-    patch.phone = phone;
-    let encrypted: ReturnType<typeof encryptSensitive>;
-    let phoneHash: string;
-    try {
-      encrypted = encryptSensitive(phone);
-      phoneHash = computeBlindIndex(phone);
-    } catch (err) {
-      console.error("[Customer Profile] Phone encryption is not configured:", err);
-      return NextResponse.json({ error: "Telefon ma'lumotlarini xavfsiz saqlash sozlanmagan." }, { status: 503 });
-    }
-
-    const { data: duplicate, error: duplicateError } = await admin
-      .from("profiles")
-      .select("id")
-      .eq("phone_hash", phoneHash)
-      .neq("id", guard.ctx.userId)
-      .limit(1)
-      .maybeSingle();
-
-    if (duplicateError) {
-      console.error("[Customer Profile] Phone duplicate check failed:", duplicateError.message);
-      return NextResponse.json({ error: "Telefon raqamini tekshirib bo'lmadi." }, { status: 500 });
-    }
-    if (duplicate) {
-      return NextResponse.json({ error: "Bu telefon raqami boshqa akkauntga biriktirilgan." }, { status: 409 });
-    }
-
-    patch.phone_encrypted = encrypted.ciphertext;
-    patch.phone_key_version = encrypted.keyVersion;
-    patch.phone_hash = phoneHash;
-  } else if (phoneProvided) {
-    patch.phone = null;
-    patch.phone_encrypted = null;
-    patch.phone_key_version = null;
-    patch.phone_hash = null;
-  }
 
   const { data, error } = await admin
     .from("profiles")
