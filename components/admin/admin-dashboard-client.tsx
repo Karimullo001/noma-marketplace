@@ -308,31 +308,65 @@ export function AdminDashboardClient({
                     <td className="py-3 px-4 text-muted-foreground">
                       {s.city}, {s.address} • {s.phone}
                     </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          s.status === "active"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-rose-50 text-rose-700"
-                        }`}
-                      >
+                    <td className="py-3 px-4 space-y-1">
+                      <span className={`block px-2 py-0.5 rounded-full text-[10px] font-bold w-fit ${
+                        s.verification_status === "approved"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : s.verification_status === "rejected" || s.verification_status === "suspended"
+                            ? "bg-rose-50 text-rose-700"
+                            : "bg-amber-50 text-amber-700"
+                      }`}>
+                        {s.verification_status === "approved" ? "Tasdiqlangan" : s.verification_status === "rejected" ? "Rad etilgan" : s.verification_status === "suspended" ? "Tekshiruv to'xtatilgan" : "Tekshiruv kutilmoqda"}
+                      </span>
+                      <span className={`block px-2 py-0.5 rounded-full text-[10px] font-bold w-fit ${
+                        s.status === "active" ? "bg-sky-50 text-sky-700" : "bg-rose-50 text-rose-700"
+                      }`}>
                         {s.status === "active" ? "Faol" : "To'xtatilgan"}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right space-y-1">
+                      {s.verification_status !== "approved" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => runAction("/api/admin/stores", "PATCH", {
+                            store_id: s.id,
+                            verification_status: "approved",
+                          })}
+                          className="block ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold disabled:opacity-50"
+                        >
+                          Tasdiqlash
+                        </button>
+                      )}
+                      {s.verification_status === "pending" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            const reason = window.prompt("Do'konni rad etish sababi (sotuvchiga ko'rsatiladi):");
+                            if (reason === null) return;
+                            runAction("/api/admin/stores", "PATCH", {
+                              store_id: s.id,
+                              verification_status: "rejected",
+                              rejection_reason: reason.trim() || "Do'kon ma'lumotlari talabga mos emas.",
+                            });
+                          }}
+                          className="block ml-auto px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold disabled:opacity-50"
+                        >
+                          Rad etish
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() =>
-                          runAction("/api/admin/stores", "PATCH", {
-                            store_id: s.id,
-                            status: s.status === "active" ? "suspended" : "active",
-                          })
-                        }
-                        className={`px-3 py-1.5 rounded-lg font-bold ${
+                        onClick={() => runAction("/api/admin/stores", "PATCH", {
+                          store_id: s.id,
+                          status: s.status === "active" ? "suspended" : "active",
+                        })}
+                        className={`block ml-auto px-3 py-1.5 rounded-lg font-bold ${
                           s.status === "active"
                             ? "bg-rose-50 text-rose-700 border border-rose-200"
-                            : "bg-emerald-600 text-white"
+                            : "bg-sky-50 text-sky-700 border border-sky-200"
                         }`}
                       >
                         {s.status === "active" ? "To'xtatish" : "Qayta faollashtirish"}
@@ -353,6 +387,7 @@ export function AdminDashboardClient({
                   <th className="py-3 px-4">Mahsulot</th>
                   <th className="py-3 px-4">Do&apos;kon</th>
                   <th className="py-3 px-4">Narx</th>
+                  <th className="py-3 px-4">Moderatsiya</th>
                   <th className="py-3 px-4 text-right">Amal</th>
                 </tr>
               </thead>
@@ -362,30 +397,66 @@ export function AdminDashboardClient({
                     <td className="py-3 px-4 font-bold text-primary">{p.name}</td>
                     <td className="py-3 px-4 text-muted-foreground">{p.store?.name}</td>
                     <td className="py-3 px-4 font-bold">{formatPrice(p.discount_price ?? p.base_price)}</td>
-                    <td className="py-3 px-4 text-right space-x-2">
+                    <td className="py-3 px-4">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        p.moderation_status === "approved" ? "bg-emerald-50 text-emerald-700"
+                          : p.moderation_status === "rejected" ? "bg-rose-50 text-rose-700"
+                            : "bg-amber-50 text-amber-700"
+                      }`}>
+                        {p.moderation_status === "approved" ? "Tasdiqlangan" : p.moderation_status === "rejected" ? "Rad etilgan" : "Kutilmoqda"}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right space-y-1">
+                      {p.moderation_status !== "approved" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => runAction("/api/admin/products", "PATCH", {
+                            product_id: p.id,
+                            action: "approve",
+                          })}
+                          className="block ml-auto px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold disabled:opacity-50"
+                        >
+                          Tasdiqlash
+                        </button>
+                      )}
+                      {p.moderation_status === "pending" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            const reason = window.prompt("Mahsulotni rad etish sababi:");
+                            if (reason === null) return;
+                            runAction("/api/admin/products", "PATCH", {
+                              product_id: p.id,
+                              action: "reject",
+                              reason: reason.trim() || "Mahsulot moderatsiya talablariga mos emas.",
+                            });
+                          }}
+                          className="block ml-auto px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold disabled:opacity-50"
+                        >
+                          Rad etish
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() =>
-                          runAction("/api/admin/products", "PATCH", {
-                            product_id: p.id,
-                            action: p.is_active ? "deactivate" : "activate",
-                          })
-                        }
-                        className="px-2.5 py-1 rounded-lg border border-border font-semibold"
+                        onClick={() => runAction("/api/admin/products", "PATCH", {
+                          product_id: p.id,
+                          action: p.is_active ? "deactivate" : "activate",
+                        })}
+                        className="block ml-auto px-2.5 py-1 rounded-lg border border-border font-semibold disabled:opacity-50"
                       >
                         {p.is_active ? "Yashirish" : "Ko'rsatish"}
                       </button>
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() =>
-                          runAction("/api/admin/products", "PATCH", {
-                            product_id: p.id,
-                            action: "delete",
-                          })
-                        }
-                        className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold"
+                        onClick={() => runAction("/api/admin/products", "PATCH", {
+                          product_id: p.id,
+                          action: "delete",
+                        })}
+                        className="block ml-auto px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold disabled:opacity-50"
                       >
                         O&apos;chirish
                       </button>
