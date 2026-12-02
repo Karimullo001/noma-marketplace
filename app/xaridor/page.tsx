@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { APP_CONFIG, isSupabaseConfigured } from "@/lib/config";
 import { ProductCard } from "@/components/xaridor/product-card";
 import type { Category, Product, Store } from "@/types/database";
+import { formatPrice } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,7 @@ export default async function XaridorHomePage() {
   }
 
   return (
-    <div className="space-y-12 pb-16">
+    <div className="buyer-home-page space-y-10 pb-16">
       {/* Configuration notice only when Supabase env is not yet provided */}
       {!supabaseReady && (
         <div className="bg-amber-50 border-b border-amber-200 px-4 py-3">
@@ -93,10 +94,10 @@ export default async function XaridorHomePage() {
 
       {/* Compact Uzum-inspired Promo Banner */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3">
-        <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-accent-900 text-white p-5 sm:p-8 shadow-md relative overflow-hidden">
+        <div className="buyer-hero-banner rounded-2xl sm:rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-accent-900 text-white p-5 sm:p-8 shadow-md relative overflow-hidden">
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-2 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-accent-200 text-[11px] font-bold">
+              <span className="buyer-hero-kicker inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-accent-200 text-[11px] font-bold">
                 <Sparkles className="w-3 h-3 text-amber-300" />
                 {APP_CONFIG.defaultCity} Moda Marketi
               </span>
@@ -160,6 +161,46 @@ export default async function XaridorHomePage() {
         </div>
       </section>
 
+
+      {/* Featured product carousel */}
+      {newArrivals.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+          <div className="buyer-section-heading">
+            <div>
+              <p>YANGI MAVSUM</p>
+              <h2>Tanlangan liboslar</h2>
+            </div>
+            <Link href="/xaridor/katalog?sort=newest">Barchasi →</Link>
+          </div>
+          <div className="buyer-featured-track">
+            {newArrivals.slice(0, 5).map((product) => (
+              <Link
+                key={product.id}
+                href={`/xaridor/mahsulot/${product.slug}`}
+                className="buyer-featured-card"
+              >
+                <div className="buyer-featured-image">
+                  {product.images?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={product.images[0]} alt={product.name} loading="lazy" />
+                  ) : (
+                    <div className="flex h-full min-h-[180px] items-center justify-center text-sm font-bold tracking-widest text-slate-400">
+                      NOMA
+                    </div>
+                  )}
+                </div>
+                <div className="buyer-featured-copy">
+                  <span>Yangi kelgan</span>
+                  <h3>{product.name}</h3>
+                  <span>Narxi</span>
+                  <strong>{formatPrice(product.discount_price ?? product.base_price)}</strong>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* New Arrivals */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
         <div className="flex items-center justify-between">
@@ -175,7 +216,7 @@ export default async function XaridorHomePage() {
             description="Do'konlar o'z mahsulotlarini qo'shganda bu yerda avtomatik paydo bo'ladi."
           />
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="buyer-product-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
             {newArrivals.map((p) => (
               <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
             ))}
@@ -234,7 +275,7 @@ export default async function XaridorHomePage() {
             description="Sotuvchilar taklif kodi orqali ro'yxatdan o'tgach, ularning do'konlari shu yerda ko'rinadi."
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="buyer-store-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {stores.map((store) => (
               <Link
                 key={store.id}
@@ -276,6 +317,17 @@ export default async function XaridorHomePage() {
           </div>
         </section>
       )}
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="buyer-store-banner">
+          <div className="buyer-store-mark" aria-hidden="true">N</div>
+          <div className="min-w-0 flex-1">
+            <h2>Namangan do&apos;konlari — bitta joyda</h2>
+            <p>Mahsulotlarni ko&apos;ring, o&apos;lcham va ranglarni tanlang, buyurtmani onlayn rasmiylashtiring.</p>
+          </div>
+          <Link href="/xaridor/katalog">Katalog <ArrowRight className="inline h-3.5 w-3.5" /></Link>
+        </div>
+      </section>
     </div>
   );
 }
