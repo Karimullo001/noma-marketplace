@@ -222,6 +222,9 @@ describe("Phase 1 production remediation", () => {
     expect(sql).toContain("stock_quantity-COALESCE(reserved,0)");
     expect(sql).toContain("delivery_fee_zones");
     expect(sql).toContain("location_verified_at");
+    expect(sql).toContain("stores_location_coordinates_check");
+    expect(sql).toContain("lat BETWEEN -90 AND 90");
+    expect(sql).toContain("lng BETWEEN -180 AND 180");
     expect(sql).toContain("'card_on_delivery'::text");
     expect(sql).toContain("payment_records_provider_check");
     expect(route).toContain('rpc("checkout_cart_idempotent"');
