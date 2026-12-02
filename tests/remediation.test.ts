@@ -238,6 +238,15 @@ describe("Phase 1 production remediation", () => {
     expect(client).toContain("Google Maps uzunlik (longitude)");
   });
 
+  it("expires checkout idempotency records and fails closed on cleanup errors", () => {
+    const cleanup = read("app/api/cron/cleanup/route.ts");
+    expect(cleanup).toContain('.from("checkout_idempotency").delete()');
+    expect(cleanup).toContain("30 * 24 * 3600_000");
+    expect(cleanup).toContain('status: 503');
+    expect(cleanup).toContain("Cleanup deletion failed");
+    expect(cleanup).toContain("checkout_idempotency: 30");
+  });
+
   it("fails backup when secrets or encrypted artifacts are missing", () => {
     const workflow = read(".github/workflows/backup.yml");
     expect(workflow).toContain("exit 1");
