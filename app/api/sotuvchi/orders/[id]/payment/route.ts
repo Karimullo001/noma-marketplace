@@ -34,7 +34,7 @@ export async function POST(
 
   const { data: order, error: orderError } = await admin
     .from("orders")
-    .select("id, status, payment_status, store_id")
+    .select("id, customer_id, status, payment_status, store_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -89,7 +89,7 @@ export async function POST(
   }
 
   const { error: notificationError } = await admin.from("notifications").insert({
-    user_id: order.id,
+    user_id: order.customer_id,
     title: "To'lov holati yangilandi",
     message: "Sotuvchi buyurtma bo'yicha to'lovni qabul qilingan deb tasdiqladi.",
     type: "payment",
