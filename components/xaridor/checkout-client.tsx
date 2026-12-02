@@ -275,26 +275,40 @@ export function CheckoutClient({
         <div className="bg-white rounded-2xl border border-border p-6 space-y-3">
           <h2 className="text-base font-bold text-primary">2. To&apos;lov usuli</h2>
 
-          <label
-            className={`flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition ${
-              paymentMethod === "cash_on_delivery"
-                ? "border-accent bg-accent-50/40"
-                : "border-border bg-white hover:bg-muted/30"
-            }`}
-          >
+          <label className={paymentMethod === "cash_on_delivery" ? "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-accent bg-accent-50/40" : "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-border bg-white hover:bg-muted/30"}>
             <input
               type="radio"
               name="payment_method"
+              value="cash_on_delivery"
               checked={paymentMethod === "cash_on_delivery"}
+              onChange={() => setPaymentMethod("cash_on_delivery")}
               className="mt-0.5"
             />
             <Banknote className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              <div className="font-bold text-primary">Naqd pul (yetkazib berilganda)</div>
-              <div className="text-muted-foreground">Buyurtmani ko&apos;rib, tekshirgandan so&apos;ng kuryerga naqd to&apos;lang.</div>
+              <div className="font-bold text-primary">Naqd pul</div>
+              <div className="text-muted-foreground">Buyurtma yetkazilganda naqd pul bilan to&apos;lang.</div>
             </div>
           </label>
 
+          <label className={paymentMethod === "card_on_delivery" ? "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-accent bg-accent-50/40" : "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-border bg-white hover:bg-muted/30"}>
+            <input
+              type="radio"
+              name="payment_method"
+              value="card_on_delivery"
+              checked={paymentMethod === "card_on_delivery"}
+              onChange={() => setPaymentMethod("card_on_delivery")}
+              className="mt-0.5"
+            />
+            <CreditCard className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold text-primary">Karta orqali</div>
+              <div className="text-muted-foreground">
+                To&apos;lovni mahsulot topshirilganda sotuvchi bilan kelishilgan karta usulida amalga oshiring.
+                Click/Payme orqali oldindan onlayn to&apos;lov hozircha ulanmagan.
+              </div>
+            </div>
+          </label>
         </div>
 
         {/* Ommaviy oferta */}

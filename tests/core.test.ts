@@ -77,7 +77,7 @@ describe("Zod Validation Schemas", () => {
       payment_method: "card_on_delivery",
       offer_accepted: true,
     });
-    expect(validCard.success).toBe(false);
+    expect(validCard.success).toBe(true);
 
     const invalidMethod = checkoutSchema.safeParse({
       customer_name: "Ali Valiyev",

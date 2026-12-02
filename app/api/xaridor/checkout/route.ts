@@ -40,7 +40,10 @@ export async function POST(request: Request) {
     }
   }
 
-  const combinedNotes = ["To'lov: Naqd pul", parsed.data.delivery_notes?.trim()]
+  const paymentLabel = parsed.data.payment_method === "card_on_delivery"
+    ? "To'lov: Karta orqali (yetkazib berishda)"
+    : "To'lov: Naqd pul (yetkazib berishda)";
+  const combinedNotes = [paymentLabel, parsed.data.delivery_notes?.trim()]
     .filter(Boolean)
     .join(" | ");
 
@@ -51,7 +54,7 @@ export async function POST(request: Request) {
     p_delivery_city: parsed.data.delivery_city,
     p_delivery_address: parsed.data.delivery_address,
     p_delivery_notes: combinedNotes || null,
-    p_payment_method: "cash_on_delivery",
+    p_payment_method: parsed.data.payment_method,
   });
 
   if (error || !result?.success) {

@@ -54,6 +54,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Hisobingiz bloklangan" }, { status: 403 });
     }
 
+    const { error: chatLinkError } = await admin
+      .from("profiles")
+      .update({
+        telegram_chat_id: String(tgUser.id),
+        telegram_username: tgUser.username || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", profile.id);
+    if (chatLinkError) {
+      console.error("[Telegram Seller WebApp Auth] Chat linking failed:", chatLinkError);
+      return NextResponse.json({ ok: false, error: "Telegram chat ulanmadi" }, { status: 503 });
+    }
+
     // Create a magiclink token hash to mint a real Supabase session for this seller
     const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
       type: "magiclink",

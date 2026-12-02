@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
         .from("profiles")
         .update({
           full_name: fullName,
+          telegram_chat_id: telegramIdStr,
           telegram_username: tgUser.username || null,
           updated_at: new Date().toISOString(),
         })
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
           full_name: fullName,
           role: "customer",
           telegram_id: telegramIdStr,
+          telegram_chat_id: telegramIdStr,
           telegram_username: tgUser.username || null,
           is_suspended: false,
           updated_at: new Date().toISOString(),
