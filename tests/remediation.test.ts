@@ -188,6 +188,24 @@ describe("Phase 1 production remediation", () => {
     expect(sql).not.toContain("\nAS $\n");
   });
 
+  it("resets paid AI quota per subscription period and refunds safely", () => {
+    const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
+    const aiRoute = read("app/api/xaridor/ai-look/route.ts");
+    const usageRoute = read("app/api/xaridor/ai-look/usage/route.ts");
+
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS billing_period_end");
+    expect(sql).toContain("DROP FUNCTION IF EXISTS public.consume_look(TEXT,TEXT,INT,INT,TEXT)");
+    expect(sql).toContain("v_bal.monthly_period_end IS DISTINCT FROM p_period_end");
+    expect(sql).toContain("AND monthly_period_end IS NOT DISTINCT FROM v_usage.billing_period_end");
+    expect(sql).toContain("WHEN daily_date = v_today THEN GREATEST(0, daily_used - 1)");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.consume_look(TEXT,TEXT,INT,INT,TEXT,TIMESTAMPTZ)");
+    expect(aiRoute).toContain("p_period_end: plan === \"free\" ? null : subscription?.period_end ?? null");
+    expect(aiRoute).toContain("monthly_period_end");
+    expect(usageRoute).toContain("monthly_period_end");
+    expect(usageRoute).toContain("subscription?.period_end === balance?.monthly_period_end");
+    expect((sql.match(/\\nCOMMIT;/g) || []).length).toBe(1);
+  });
+
   it("uses transactional checkout idempotency and validates catalog, stock and delivery", () => {
     const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
     const route = read("app/api/xaridor/checkout/route.ts");
