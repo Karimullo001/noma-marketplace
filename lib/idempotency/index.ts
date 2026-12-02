@@ -36,3 +36,27 @@ export async function claimProcessedUpdate(
 
   return true;
 }
+
+
+/**
+ * Releases a previously claimed update after a handler failure so Telegram's
+ * retry can process it. Successful updates are never released.
+ */
+export async function releaseProcessedUpdate(
+  botType: BotType | "payment",
+  updateId: number
+): Promise<void> {
+  const admin = createAdminSupabaseClient();
+  if (!admin) throw new TelegramIdempotencyUnavailableError();
+
+  const { error } = await admin
+    .from("processed_updates")
+    .delete()
+    .eq("bot_type", botType)
+    .eq("update_id", updateId);
+
+  if (error) {
+    console.error("[Telegram] Could not release failed update claim:", error.message);
+    throw new TelegramIdempotencyUnavailableError();
+  }
+}
