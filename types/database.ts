@@ -51,6 +51,9 @@ export interface Store {
   max_delivery_km: number;
   delivery_fee_zones: Record<'0_3' | '3_7' | '7_plus', number> | null;
   free_delivery_over_uzs: number | null;
+  lat: number | null;
+  lng: number | null;
+  location_verified_at: string | null;
   rating: number;
   review_count: number;
   created_at: string;
