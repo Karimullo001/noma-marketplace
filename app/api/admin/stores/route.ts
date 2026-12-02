@@ -74,8 +74,10 @@ export async function PATCH(request: Request) {
     patch.location_verified_at = parsed.data.verify_location ? new Date().toISOString() : null;
   }
 
-  const hasVerifiedLocation = parsed.data.verify_location === true ||
-    (currentStore.lat !== null && currentStore.lng !== null && currentStore.location_verified_at !== null);
+  const locationChanged = parsed.data.lat !== undefined && parsed.data.lng !== undefined;
+  const hasVerifiedLocation = locationChanged
+    ? parsed.data.verify_location === true
+    : (currentStore.lat !== null && currentStore.lng !== null && currentStore.location_verified_at !== null);
 
   if (parsed.data.verification_status === "approved" && !hasVerifiedLocation) {
     return NextResponse.json(
