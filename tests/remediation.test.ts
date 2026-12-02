@@ -177,6 +177,17 @@ describe("Phase 1 production remediation", () => {
     expect(profileApi).not.toContain("computeBlindIndex(phone)");
   });
 
+  it("keeps PostgreSQL dollar-quoted migration blocks balanced", () => {
+    const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
+    const standardDelimiters = sql.match(/\$\$/g) || [];
+    const checkoutDelimiters = sql.match(/\$checkout\$/g) || [];
+    expect(standardDelimiters.length % 2).toBe(0);
+    expect(checkoutDelimiters.length).toBe(4);
+    expect(sql).not.toContain("\nDO $\n");
+    expect(sql).not.toContain("\nEND $;");
+    expect(sql).not.toContain("\nAS $\n");
+  });
+
   it("uses transactional checkout idempotency and validates catalog, stock and delivery", () => {
     const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
     const route = read("app/api/xaridor/checkout/route.ts");
