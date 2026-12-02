@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const validation = validateTelegramWebAppDataMultiToken(
       initData,
       TELEGRAM_CONFIG.sellerBotToken,
-      86400
+      300
     );
 
     if (!validation.valid || !validation.user) {
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const isProduction = process.env.NODE_ENV === "production";
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,

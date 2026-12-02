@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/guards";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { z } from "zod";
 import { uzPhoneSchema } from "@/lib/validation/schemas";
 
@@ -41,17 +41,44 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase!
+  const admin = createAdminSupabaseClient();
+  if (!admin) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
+
+  const { data: currentProfile, error: currentProfileError } = await admin
     .from("profiles")
-    .update({
-      full_name: parsed.data.full_name,
-      phone: parsed.data.phone || null,
-    })
+    .select("phone")
     .eq("id", guard.ctx.userId)
-    .select("*")
+    .maybeSingle();
+
+  if (currentProfileError || !currentProfile) {
+    console.error("[Customer Profile] Current profile lookup failed:", currentProfileError?.message || "Profile missing");
+    return NextResponse.json({ error: "Profilni tekshirib bo'lmadi." }, { status: 503 });
+  }
+
+  const requestedPhone = parsed.data.phone?.trim() || null;
+  const currentPhone = currentProfile.phone || null;
+  if (parsed.data.phone !== undefined && requestedPhone !== currentPhone) {
+    return NextResponse.json(
+      { error: "Telefon raqamini o'zgartirish uchun avval SMS OTP orqali tasdiqlang. Profil oynasidan ismni yangilashingiz mumkin." },
+      { status: 403 }
+    );
+  }
+
+  const patch: Record<string, unknown> = {
+    full_name: parsed.data.full_name,
+  };
+
+  const { data, error } = await admin
+    .from("profiles")
+    .update(patch)
+    .eq("id", guard.ctx.userId)
+    .select("id, full_name, phone, role")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error || !data) {
+    console.error("[Customer Profile] Update failed:", error?.message || "Profile missing");
+    return NextResponse.json({ error: "Profil ma'lumotlarini saqlab bo'lmadi." }, { status: 400 });
+  }
+
   return NextResponse.json({ profile: data });
 }

@@ -1,8 +1,55 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { storeCreateSchema } from "@/lib/validation/schemas";
 import { slugify } from "@/lib/utils";
+
+type WorkingHoursDay = { open: string; close: string } | null;
+type WorkingHours = Record<"mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun", WorkingHoursDay>;
+
+function normalizeWorkingHours(value?: string): { value?: WorkingHours; error?: string } {
+  if (!value?.trim()) return {};
+  const input = value.trim();
+  const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
+  const makeDay = (open: unknown, close: unknown): WorkingHoursDay | undefined => {
+    if (open === null && close === null) return null;
+    if (typeof open !== "string" || typeof close !== "string") return undefined;
+    if (!timePattern.test(open) || !timePattern.test(close) || open >= close) return undefined;
+    return { open, close };
+  };
+
+  if (input.startsWith("{")) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(input); }
+    catch { return { error: "Ish vaqtining JSON formati noto'g'ri." }; }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { error: "Haftalik ish jadvali obyekt bo'lishi kerak." };
+    }
+    const source = parsed as Record<string, unknown>;
+    const result = {} as WorkingHours;
+    for (const day of days) {
+      const raw = source[day];
+      if (raw === null || raw === undefined) { result[day] = null; continue; }
+      if (typeof raw !== "object" || Array.isArray(raw)) {
+        return { error: day + " kuni uchun ish vaqti noto'g'ri." };
+      }
+      const item = raw as Record<string, unknown>;
+      const normalized = makeDay(item.open, item.close);
+      if (normalized === undefined) return { error: day + " kuni uchun ochilish/yopilish vaqti noto'g'ri." };
+      result[day] = normalized;
+    }
+    return { value: result };
+  }
+
+  const match = input.match(/^((?:[01]\d|2[0-3]):[0-5]\d)\s*[-–]\s*((?:[01]\d|2[0-3]):[0-5]\d)$/);
+  if (!match || match[1] >= match[2]) {
+    return { error: "Ish vaqtini HH:MM - HH:MM formatida kiriting yoki haftalik JSON jadval yuboring." };
+  }
+  const weekdayHours = { open: match[1], close: match[2] };
+  return { value: { mon: weekdayHours, tue: weekdayHours, wed: weekdayHours, thu: weekdayHours, fri: weekdayHours, sat: weekdayHours, sun: null } };
+}
 
 export async function GET() {
   const guard = await requireRole(["seller"]);
@@ -29,34 +76,52 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return NextResponse.json({ error: "Supabase ulanmagan" }, { status: 503 });
+  const supabase = createAdminSupabaseClient();
+  if (!supabase) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
-  const socialLinks: Record<string, string> = {};
-  if (parsed.data.telegram) socialLinks.telegram = parsed.data.telegram;
-  if (parsed.data.instagram) socialLinks.instagram = parsed.data.instagram;
-  if (parsed.data.banner_url) socialLinks.banner_url = parsed.data.banner_url;
-  if (parsed.data.working_hours) socialLinks.working_hours = parsed.data.working_hours;
+  const hours = normalizeWorkingHours(parsed.data.working_hours);
+  if (hours.error) return NextResponse.json({ error: hours.error }, { status: 400 });
+
+  const socialLinks: Record<string, string> = {
+    ...(guard.ctx.store?.social_links ?? {}),
+  };
+  delete socialLinks.working_hours;
+  if (parsed.data.telegram !== undefined) {
+    if (parsed.data.telegram) socialLinks.telegram = parsed.data.telegram;
+    else delete socialLinks.telegram;
+  }
+  if (parsed.data.instagram !== undefined) {
+    if (parsed.data.instagram) socialLinks.instagram = parsed.data.instagram;
+    else delete socialLinks.instagram;
+  }
+  if (parsed.data.banner_url !== undefined) {
+    if (parsed.data.banner_url) socialLinks.banner_url = parsed.data.banner_url;
+    else delete socialLinks.banner_url;
+  }
 
   if (guard.ctx.store) {
+    const updatePayload = {
+      name: parsed.data.name,
+      description: parsed.data.description,
+      address: parsed.data.address,
+      city: parsed.data.city,
+      category: parsed.data.category,
+      phone: parsed.data.phone,
+      logo_url: parsed.data.logo_url ?? guard.ctx.store.logo_url,
+      social_links: socialLinks,
+      ...(hours.value ? { working_hours: hours.value } : {}),
+    };
     const { data, error } = await supabase
       .from("stores")
-      .update({
-        name: parsed.data.name,
-        description: parsed.data.description,
-        address: parsed.data.address,
-        city: parsed.data.city,
-        category: parsed.data.category,
-        phone: parsed.data.phone,
-        logo_url: parsed.data.logo_url ?? guard.ctx.store.logo_url,
-        social_links: socialLinks,
-      })
+      .update(updatePayload)
       .eq("id", guard.ctx.store.id)
+      .eq("seller_id", guard.ctx.userId)
       .select("*")
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      console.error("[Store API] Update failed:", error.message);
+      return NextResponse.json({ error: "Do'kon ma'lumotlarini saqlab bo'lmadi" }, { status: 400 });
     }
     return NextResponse.json({ store: data });
   }
@@ -76,7 +141,9 @@ export async function POST(request: Request) {
       phone: parsed.data.phone,
       logo_url: parsed.data.logo_url ?? null,
       social_links: socialLinks,
-      status: "active", // Store goes live in the marketplace immediately
+      ...(hours.value ? { working_hours: hours.value } : {}),
+      status: "active",
+      verification_status: "pending",
     })
     .select("*")
     .single();
@@ -92,5 +159,5 @@ export async function POST(request: Request) {
     });
   });
 
-  return NextResponse.json({ store: data }, { status: 201 });
+  return NextResponse.json({ store: data, requiresVerification: true }, { status: 201 });
 }

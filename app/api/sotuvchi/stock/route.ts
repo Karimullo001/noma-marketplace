@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { fastStockUpdateSchema } from "@/lib/validation/schemas";
 
 export async function PATCH(request: Request) {
@@ -20,22 +20,35 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Miqdor noto'g'ri" }, { status: 400 });
   }
 
-  const supabase = await createServerSupabaseClient();
-  const { data: variant } = await supabase!
+  const supabase = createAdminSupabaseClient();
+  if (!supabase) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
+
+  const { data: variant, error: variantLookupError } = await supabase
     .from("product_variants")
-    .select("id, product:products!inner(store_id)")
+    .select("id, product_id, reserved, product:products!inner(store_id)")
     .eq("id", parsed.data.variant_id)
     .eq("product.store_id", guard.ctx.store.id)
     .maybeSingle();
 
+  if (variantLookupError) {
+    console.error("[Stock API] Variant lookup failed:", variantLookupError.message);
+    return NextResponse.json({ error: "Variantni tekshirib bo'lmadi" }, { status: 500 });
+  }
   if (!variant) {
     return NextResponse.json({ error: "Variant topilmadi yoki sizga tegishli emas" }, { status: 404 });
   }
+  if (parsed.data.stock_quantity < (variant.reserved || 0)) {
+    return NextResponse.json(
+      { error: "Yangi qoldiq faol rezervlar sonidan kam bo'lishi mumkin emas." },
+      { status: 409 }
+    );
+  }
 
-  const { data, error } = await supabase!
+  const { data, error } = await supabase
     .from("product_variants")
     .update({ stock_quantity: parsed.data.stock_quantity })
     .eq("id", parsed.data.variant_id)
+    .eq("product_id", variant.product_id)
     .select("*")
     .single();
 

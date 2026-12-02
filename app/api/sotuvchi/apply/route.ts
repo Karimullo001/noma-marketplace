@@ -62,17 +62,27 @@ export async function POST(request: Request) {
   }
 
   // Revoke any previous unused codes for this applicant so only the latest code is valid
-  await adminClient
+  const { error: revokeError } = await adminClient
     .from("seller_invitation_codes")
     .update({ is_revoked: true })
     .eq("applicant_id", ctx.userId)
     .eq("is_used", false)
     .eq("is_revoked", false);
 
-  await adminClient
+  if (revokeError) {
+    console.error("[Seller Apply] Could not revoke prior invitation codes:", revokeError.message);
+    return NextResponse.json({ error: "Oldingi taklif kodlarini xavfsiz yangilab bo'lmadi." }, { status: 500 });
+  }
+
+  const { error: profileUpdateError } = await adminClient
     .from("profiles")
     .update({ full_name: parsed.data.fullName })
     .eq("id", ctx.userId);
+
+  if (profileUpdateError) {
+    console.error("[Seller Apply] Profile update failed:", profileUpdateError.message);
+    return NextResponse.json({ error: "Profil ma'lumotlarini saqlab bo'lmadi." }, { status: 500 });
+  }
 
   const { data: application, error: appErr } = await adminClient
     .from("seller_applications")
@@ -104,6 +114,17 @@ export async function POST(request: Request) {
   });
 
   if (codeErr) {
+    const { error: applicationRollbackError } = await adminClient
+      .from("seller_applications")
+      .delete()
+      .eq("id", application.id);
+    if (applicationRollbackError) {
+      console.error("[Seller Apply] Code insert failed and application rollback failed:", {
+        codeError: codeErr.message,
+        rollbackError: applicationRollbackError.message,
+        applicationId: application.id,
+      });
+    }
     return NextResponse.json({ error: "Taklif kodini yaratishda xatolik yuz berdi." }, { status: 500 });
   }
 
@@ -117,8 +138,15 @@ export async function POST(request: Request) {
 
   if (!tgResult.sent) {
     // Rollback un-delivered code
-    await adminClient.from("seller_invitation_codes").delete().eq("application_id", application.id);
-    await adminClient.from("seller_applications").delete().eq("id", application.id);
+    const { error: codeRollbackError } = await adminClient.from("seller_invitation_codes").delete().eq("application_id", application.id);
+    const { error: applicationRollbackError } = await adminClient.from("seller_applications").delete().eq("id", application.id);
+    if (codeRollbackError || applicationRollbackError) {
+      console.error("[Seller Apply] Telegram delivery failed and rollback was incomplete:", {
+        codeRollbackError: codeRollbackError?.message,
+        applicationRollbackError: applicationRollbackError?.message,
+        applicationId: application.id,
+      });
+    }
     return NextResponse.json(
       { error: tgResult.error || "Telegram bot orqali kod yuborib bo'lmadi." },
       { status: 502 }

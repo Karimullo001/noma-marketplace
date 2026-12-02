@@ -11,15 +11,16 @@ export const dynamic = "force-dynamic";
 export default async function MahsulotPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
+  const resolvedParams = await params;
   const supabase = await createServerSupabaseClient();
   if (!supabase) notFound();
 
   const { data: product } = await supabase
     .from("products")
     .select("*, store:stores!inner(*), category:categories(*), brand:brands(*), variants:product_variants(*)")
-    .eq("slug", params.slug)
+    .eq("slug", resolvedParams.slug)
     .eq("is_active", true)
     .eq("is_archived", false)
     .eq("store.status", "active")

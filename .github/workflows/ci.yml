@@ -1,20 +1,66 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main, staging]
   push:
-    branches: [main, staging]
+    branches: [main, staging, "security/**"]
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx vitest run
+      - name: Dependency security audit
+        shell: bash
+        run: |
+          npm audit --json > /tmp/noma-npm-audit.json || true
+          node <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("/tmp/noma-npm-audit.json", "utf8"));
+          const vulns = report.vulnerabilities || {};
+          const counts = report.metadata?.vulnerabilities || {};
+          console.log("npm audit totals:", JSON.stringify(counts));
+          for (const [name, v] of Object.entries(vulns)) {
+            const via = (v.via || []).map((entry) =>
+              typeof entry === "string" ? entry : `${entry.name}: ${entry.title}`
+            );
+            console.log([
+              v.severity,
+              name,
+              `direct=${v.isDirect}`,
+              `range=${v.range}`,
+              `fixAvailable=${JSON.stringify(v.fixAvailable)}`,
+              `via=${via.join("; ")}`,
+            ].join("\t"));
+          }
+          if ((counts.total || 0) > 0) {
+            console.error("npm audit found dependency vulnerabilities; CI is blocked.");
+            process.exit(1);
+          }
+          NODE
+      - run: npm run typecheck
+      - run: npm test
+      - name: Production build (non-production credentials)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: build-check-service-role-key
+          NEXT_PUBLIC_SITE_URL: https://example.invalid
+          CODE_HASH_PEPPER: build-only-test-pepper-not-for-production-0001
+          INVITATION_PEPPER: build-only-test-invitation-pepper-0001
+          ENCRYPTION_KEYS: '{"v1":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}'
+          BLIND_INDEX_KEY: build-only-test-blind-index-key-0001
+          CRON_SECRET: build-only-test-cron-secret-0001
+          NODE_ENV: production
+        run: npm run build

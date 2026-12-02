@@ -43,14 +43,15 @@ const ERROR_MESSAGES: Record<string, { title: string; desc: string }> = {
   },
 };
 
-export default function XaridorKirishPage({
+export default async function XaridorKirishPage({
   searchParams,
 }: {
-  searchParams: { next?: string; error?: string; desc?: string };
+  searchParams: Promise<{ next?: string; error?: string; desc?: string }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const authStatus = getAuthProviderStatus();
-  const nextPath = searchParams.next && searchParams.next.startsWith("/") ? searchParams.next : "/xaridor";
-  const errorInfo = searchParams.error ? ERROR_MESSAGES[searchParams.error] : null;
+  const nextPath = resolvedSearchParams.next && resolvedSearchParams.next.startsWith("/") ? resolvedSearchParams.next : "/xaridor";
+  const errorInfo = resolvedSearchParams.error ? ERROR_MESSAGES[resolvedSearchParams.error] : null;
 
   return (
     <div className="max-w-md mx-auto px-4 py-12 space-y-6">
@@ -69,7 +70,7 @@ export default function XaridorKirishPage({
           <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <strong className="font-bold block text-sm text-rose-950">{errorInfo.title}</strong>
-            <p className="leading-relaxed text-rose-800">{searchParams.desc || errorInfo.desc}</p>
+            <p className="leading-relaxed text-rose-800">{resolvedSearchParams.desc || errorInfo.desc}</p>
           </div>
         </div>
       )}

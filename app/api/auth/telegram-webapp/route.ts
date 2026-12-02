@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const validation = validateTelegramWebAppDataMultiToken(
       initData,
       TELEGRAM_CONFIG.customerBotToken,
-      86400 // 24 hours max age
+      300 // 5 minutes max age
     );
 
     if (!validation.valid || !validation.user) {
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
 
     // 3. Generate a direct custom session for this customer using magic link or admin token
     // We sign in the user via createServerClient cookie
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const { data: linkData } = await admin.auth.admin.generateLink({
       type: "magiclink",
       email: `tg_${telegramIdStr}@telegram.noma.uz`,

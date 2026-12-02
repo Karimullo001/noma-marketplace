@@ -1,5 +1,6 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { sendTelegramMessage } from "./client";
+import { logEvent } from "@/lib/logger";
 import type { BotType } from "./config";
 import type { OutboxPayload } from "./types";
 
@@ -12,7 +13,7 @@ export interface EnqueueOptions {
 }
 
 /**
- * Enqueues a Telegram notification in notifications_outbox and triggers immediate dispatch.
+ * Enqueues a Telegram notification. A scheduled worker claims it under a lease and retries delivery at least once.
  */
 export async function enqueueTelegramNotification({
   botType,
@@ -31,9 +32,7 @@ export async function enqueueTelegramNotification({
   const nextAttemptAt = new Date(Date.now() + delaySeconds * 1000).toISOString();
 
   if (!admin) {
-    // If Supabase admin is not configured, fall back to direct send
-    const res = await sendTelegramMessage(botType, chatIdStr, payload);
-    return { success: res.ok, error: res.description };
+    return { success: false, error: "Supabase service-role client is not configured; notification was not sent." };
   }
 
   try {
@@ -63,20 +62,12 @@ export async function enqueueTelegramNotification({
         return { success: true };
       }
       console.error("[Outbox] Failed to enqueue notification:", error);
-      // Fallback: try immediate direct send
-      const directRes = await sendTelegramMessage(botType, chatIdStr, payload);
-      return { success: directRes.ok, error: directRes.description };
+      return { success: false, error: "Notification could not be queued." };
     }
 
     const outboxId = data.id;
 
-    // Trigger non-blocking asynchronous dispatch
-    if (delaySeconds <= 0) {
-      dispatchOutboxItem(outboxId).catch((err) => {
-        console.error(`[Outbox] Background dispatch failed for ${outboxId}:`, err);
-      });
-    }
-
+    // Do not dispatch an unclaimed row directly: the cron worker owns the lease.
     return { success: true, outboxId };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Enqueue error";
@@ -97,24 +88,32 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     .eq("id", outboxId)
     .single();
 
-  if (fetchErr || !item || item.status === "sent" || item.status === "dead") {
+  if (fetchErr || !item || item.status !== "processing") {
     return false;
   }
 
-  const attempts = (item.attempts || 0) + 1;
+  const attempts = Math.max(1, item.attempts || 1);
   const maxAttempts = item.max_attempts || 5;
 
   const res = await sendTelegramMessage(item.bot_type as BotType, item.chat_id, item.payload);
 
   if (res.ok) {
-    await admin
+    const { error: markSentError } = await admin
       .from("notifications_outbox")
       .update({
         status: "sent",
         attempts,
+        locked_until: null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
+
+    if (markSentError) {
+      // Telegram accepted the send, but the outbox ack failed. The expired lease
+      // may cause a duplicate retry; log explicitly rather than claiming exactly-once.
+      console.error("[Outbox] Telegram accepted message but outbox acknowledgement failed:", markSentError.message);
+      return false;
+    }
     return true;
   }
 
@@ -126,21 +125,33 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     desc.includes("user is deactivated");
 
   if (isBlocked) {
-    await admin
+    const { error: markDeadError } = await admin
       .from("notifications_outbox")
       .update({
         status: "dead",
         attempts,
         last_error: desc,
+        locked_until: null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
 
+    if (markDeadError) {
+      console.error("[Outbox] Failed to mark blocked recipient as dead:", markDeadError.message);
+    }
+
     // Unlink invalid chat id from profile so we don't attempt in future
-    await admin
+    const { error: unlinkError } = await admin
       .from("profiles")
       .update({ telegram_chat_id: null })
       .eq("telegram_chat_id", item.chat_id);
+
+    if (unlinkError) {
+      logEvent("error", "outbox_blocked_chat_unlink_failed", {
+        outbox_id: outboxId,
+        message: unlinkError.message,
+      });
+    }
 
     return false;
   }
@@ -156,7 +167,7 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
   const nextAttempt = new Date(Date.now() + backoffSeconds * 1000).toISOString();
   const nextStatus = attempts >= maxAttempts ? "dead" : "failed";
 
-  await admin
+  const { error: markFailedError } = await admin
     .from("notifications_outbox")
     .update({
       status: nextStatus,
@@ -168,33 +179,58 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     })
     .eq("id", outboxId);
 
+  if (markFailedError) {
+    console.error("[Outbox] Failed to persist retry state:", markFailedError.message);
+  }
   return false;
 }
 
 /**
  * Claims and dispatches a batch of due outbox items using FOR UPDATE SKIP LOCKED.
  */
-export async function processOutboxBatch(limit = 20): Promise<{ claimed: number; sent: number; failed: number }> {
+export async function processOutboxBatch(
+  limit = 20
+): Promise<{ claimed: number; sent: number; failed: number; error?: string }> {
   const admin = createAdminSupabaseClient();
-  if (!admin) return { claimed: 0, sent: 0, failed: 0 };
+  if (!admin) {
+    logEvent("error", "outbox_admin_client_unavailable");
+    return { claimed: 0, sent: 0, failed: 0, error: "Supabase service-role client is unavailable." };
+  }
 
   const { data: items, error } = await admin.rpc("claim_outbox_batch", {
-    p_limit: limit,
+    p_limit: Math.max(1, Math.min(100, limit)),
     p_lease_seconds: 60,
   });
 
-  if (error || !Array.isArray(items) || items.length === 0) {
-    return { claimed: 0, sent: 0, failed: 0 };
+  if (error) {
+    logEvent("error", "outbox_claim_failed", { error_code: error.code, message: error.message });
+    return { claimed: 0, sent: 0, failed: 0, error: "Outbox claim failed." };
   }
+  if (!Array.isArray(items)) {
+    logEvent("error", "outbox_claim_invalid_response");
+    return { claimed: 0, sent: 0, failed: 0, error: "Outbox claim returned an invalid response." };
+  }
+  if (items.length === 0) return { claimed: 0, sent: 0, failed: 0 };
 
   let sent = 0;
   let failed = 0;
   for (const item of items) {
-    const ok = await dispatchOutboxItem(item.id);
-    if (ok) sent++;
-    else failed++;
-    // Respect Telegram ~30 msg/s global rate limit
-    await new Promise((r) => setTimeout(r, 35));
+    try {
+      const ok = await dispatchOutboxItem(item.id);
+      if (ok) sent++;
+      else failed++;
+    } catch (err) {
+      failed++;
+      logEvent("error", "outbox_item_dispatch_exception", {
+        outbox_id: item.id,
+        message: err instanceof Error ? err.message : "Unknown dispatch exception",
+      });
+      // Leave the lease in place. It will expire and the database claim function
+      // will safely make the item eligible for a retry.
+    }
+
+    // Respect Telegram's approximate global throughput limit.
+    await new Promise((resolve) => setTimeout(resolve, 35));
   }
 
   return { claimed: items.length, sent, failed };

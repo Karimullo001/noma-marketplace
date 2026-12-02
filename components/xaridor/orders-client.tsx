@@ -229,7 +229,17 @@ export function OrdersClient({
                 Jami: {formatPrice(order.total_amount)}
               </div>
               <div className="text-[11px] text-muted-foreground">
-                To&apos;lov: Yetkazib berilganda ({order.payment_status === "paid" ? "To'langan" : "To'lanmagan"})
+                To&apos;lov: {["paid_to_seller", "paid"].includes(order.payment_status)
+                  ? "Sotuvchiga to'langan"
+                  : order.payment_status === "refunded"
+                    ? "Qaytarilgan"
+                    : order.payment_status === "disputed"
+                      ? "To'lov bo'yicha bahs"
+                      : order.payment_status === "pay_on_delivery"
+                        ? "Yetkazishda to'lanadi"
+                        : order.payment_status === "pay_at_store"
+                          ? "Do'konda to'lanadi"
+                          : "To'lanmagan"}
               </div>
             </div>
           </div>

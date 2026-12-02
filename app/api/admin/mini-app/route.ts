@@ -35,7 +35,7 @@ export async function GET() {
     admin.from("profiles").select("id, created_at"),
     admin.from("stores").select("id, name, city, phone, category, status, created_at").order("created_at", { ascending: false }),
     admin.from("products").select("id", { count: "exact", head: true }).eq("is_archived", false),
-    admin.from("orders").select("id, order_number, total_amount, status, created_at, customer_name").order("created_at", { ascending: false }),
+    admin.from("orders").select("id, order_number, total_amount, status, payment_status, created_at, customer_name").order("created_at", { ascending: false }),
     admin.from("seller_applications").select("*").order("created_at", { ascending: false }).limit(20),
     admin.from("audit_logs").select("*").eq("action", "complaint_filed").order("created_at", { ascending: false }).limit(30),
   ]);
@@ -43,8 +43,13 @@ export async function GET() {
   const users = usersRes.data || [];
   const stores = storesRes.data || [];
   const orders = ordersRes.data || [];
-  const gmv = orders
-    .filter((o) => o.status !== "cancelled" && o.status !== "rejected")
+  const validOrders = orders.filter((o) => o.status !== "cancelled" && o.status !== "rejected");
+  const gmv = validOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+  const paidToSellerTotal = validOrders
+    .filter((o) => ["paid_to_seller", "paid"].includes(o.payment_status))
+    .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+  const outstandingPaymentTotal = validOrders
+    .filter((o) => !["paid_to_seller", "paid", "refunded"].includes(o.payment_status))
     .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
 
   const complaints = (complaintsRes.data || []).map((l) => {
@@ -64,14 +69,17 @@ export async function GET() {
   const days = buildLast7DaysKeys();
   const dailySeries = days.map(({ key, label }) => {
     const dayOrders = orders.filter((o) => (o.created_at || "").slice(0, 10) === key);
-    const dayRevenue = dayOrders
-      .filter((o) => o.status !== "cancelled" && o.status !== "rejected")
+    const validDayOrders = dayOrders.filter((o) => o.status !== "cancelled" && o.status !== "rejected");
+    const dayGmv = validDayOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+    const dayRevenue = validDayOrders
+      .filter((o) => ["paid_to_seller", "paid"].includes(o.payment_status))
       .reduce((s, o) => s + Number(o.total_amount || 0), 0);
     const dayUsers = users.filter((u) => (u.created_at || "").slice(0, 10) === key).length;
     return {
       date: key,
       label,
       orders: dayOrders.length,
+      gmv: dayGmv,
       revenue: dayRevenue,
       users: dayUsers,
     };
@@ -86,6 +94,8 @@ export async function GET() {
       ordersCount: orders.length,
       pendingOrders: orders.filter((o) => o.status === "new" || o.status === "pending").length,
       gmv,
+      paidToSellerTotal,
+      outstandingPaymentTotal,
       pendingComplaints: complaints.filter((c) => c.status === "pending").length,
       pendingApplications: (appsRes.data || []).filter((a) => a.status === "pending").length,
     },

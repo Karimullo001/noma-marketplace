@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,9 +19,13 @@ import type { Address, CartItem, Profile, Store } from "@/types/database";
 
 interface CreatedOrderSummary {
   id: string;
+  order_id?: string;
   order_number: string;
   store_name: string;
   subtotal: number;
+  delivery_fee: number;
+  total_amount: number;
+  distance_km: number;
 }
 
 export function CheckoutClient({
@@ -41,16 +45,14 @@ export function CheckoutClient({
   const [city, setCity] = useState(defaultAddr?.city || APP_CONFIG.defaultCity);
   const [address, setAddress] = useState(defaultAddr?.street_address || "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [latitudeInput, setLatitudeInput] = useState("");
+  const [longitudeInput, setLongitudeInput] = useState("");
   const [locating, setLocating] = useState(false);
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
   const [offerAccepted, setOfferAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [idempotencyKey] = useState(() =>
-    typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  );
+  const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createdOrders, setCreatedOrders] = useState<CreatedOrderSummary[] | null>(null);
 
@@ -71,6 +73,22 @@ export function CheckoutClient({
   const groups = Array.from(storeMap.values());
   const grandSubtotal = groups.reduce((s, g) => s + g.subtotal, 0);
 
+  const handleManualCoordinates = (latText: string, lngText: string) => {
+    setLatitudeInput(latText);
+    setLongitudeInput(lngText);
+    if (!latText.trim() || !lngText.trim()) {
+      setCoords(null);
+      return;
+    }
+    const lat = Number(latText);
+    const lng = Number(lngText);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setCoords(null);
+      return;
+    }
+    setCoords({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) });
+  };
+
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
       setError("Brauzeringiz joylashuvni aniqlashni qo'llab-quvvatlamaydi.");
@@ -83,6 +101,8 @@ export function CheckoutClient({
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setCoords({ lat, lng });
+        setLatitudeInput(String(lat));
+        setLongitudeInput(String(lng));
         if (!address.trim()) {
           setAddress(`Namangan (${lat}, ${lng})`);
         }
@@ -104,12 +124,30 @@ export function CheckoutClient({
       setError("Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring.");
       return;
     }
+    if (!coords) {
+      setError("Yetkazib berish narxini hisoblash va manzilni tekshirish uchun xaritada nuqtani belgilang.");
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const fullAddress = coords
-        ? `${address.trim()} [Xarita: ${coords.lat}, ${coords.lng}]`
-        : address.trim();
+      const fullAddress = `${address.trim()} [Xarita: ${coords.lat}, ${coords.lng}]`;
+      const payload = {
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        delivery_city: city,
+        delivery_address: fullAddress,
+        delivery_notes: notes || undefined,
+        payment_method: paymentMethod,
+        offer_accepted: true,
+      };
+      const fingerprint = JSON.stringify(payload);
+      const idempotencyKey = idempotencyRef.current?.fingerprint === fingerprint
+        ? idempotencyRef.current.key
+        : (typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      idempotencyRef.current = { fingerprint, key: idempotencyKey };
 
       const res = await fetch("/api/xaridor/checkout", {
         method: "POST",
@@ -117,21 +155,14 @@ export function CheckoutClient({
           "Content-Type": "application/json",
           "X-Idempotency-Key": idempotencyKey,
         },
-        body: JSON.stringify({
-          customer_name: customerName,
-          customer_phone: customerPhone,
-          delivery_city: city,
-          delivery_address: fullAddress,
-          delivery_notes: notes || undefined,
-          payment_method: paymentMethod,
-          offer_accepted: true,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Buyurtma rasmiylashtirishda xatolik");
         return;
       }
+      idempotencyRef.current = null;
       setCreatedOrders(data.orders || []);
       router.refresh();
     } catch {
@@ -155,12 +186,28 @@ export function CheckoutClient({
         </div>
         <div className="space-y-2 text-left">
           {createdOrders.map((o) => (
-            <div key={o.id} className="p-3 rounded-xl bg-muted/60 border border-border flex items-center justify-between text-xs">
-              <div>
-                <span className="font-mono font-bold text-primary block">{o.order_number}</span>
-                <span className="text-muted-foreground">{o.store_name}</span>
+            <div key={o.id} className="p-4 rounded-xl bg-muted/60 border border-border space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-mono font-bold text-primary block">{o.order_number}</span>
+                  <span className="text-muted-foreground">{o.store_name}</span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">{Number(o.distance_km || 0).toFixed(2)} km</span>
               </div>
-              <span className="font-bold text-primary">{formatPrice(o.subtotal)}</span>
+              <div className="space-y-1 border-t border-border pt-2">
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>Mahsulotlar</span>
+                  <span>{formatPrice(o.subtotal)}</span>
+                </div>
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>Yetkazib berish</span>
+                  <span>{formatPrice(o.delivery_fee)}</span>
+                </div>
+                <div className="flex items-center justify-between font-black text-primary pt-1">
+                  <span>Jami</span>
+                  <span>{formatPrice(o.total_amount)}</span>
+                </div>
+              </div>
             </div>
           ))}
         </div>
@@ -235,7 +282,7 @@ export function CheckoutClient({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-50 text-accent-700 hover:bg-accent-100 text-[11px] font-bold transition"
               >
                 {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
-                <span>{locating ? "Aniqlanmoqda..." : "Xaritadan belgilash"}</span>
+                <span>{locating ? "Aniqlanmoqda..." : "Joriy joylashuvimni aniqlash"}</span>
               </button>
             </div>
             <input
@@ -246,6 +293,39 @@ export function CheckoutClient({
               placeholder="Masalan: Boburshoh ko'chasi, 14-uy, 2-xonadon"
               className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
             />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-primary block mb-1">Google Maps kenglik (latitude) *</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  min="-90"
+                  max="90"
+                  inputMode="decimal"
+                  value={latitudeInput}
+                  onChange={(e) => handleManualCoordinates(e.target.value, longitudeInput)}
+                  placeholder="40.998000"
+                  className="w-full h-10 rounded-xl border border-border px-3 text-sm font-mono bg-background"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-primary block mb-1">Google Maps uzunlik (longitude) *</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  min="-180"
+                  max="180"
+                  inputMode="decimal"
+                  value={longitudeInput}
+                  onChange={(e) => handleManualCoordinates(latitudeInput, e.target.value)}
+                  placeholder="71.672000"
+                  className="w-full h-10 rounded-xl border border-border px-3 text-sm font-mono bg-background"
+                />
+              </div>
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Uy manzilingizni aniq belgilash uchun Google Maps’dagi pin’dan koordinatalarni nusxalab kiriting.
+            </p>
             {coords && (
               <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-[11px] text-emerald-900">
                 <span>📍 Xarita nuqtasi belgilandi: {coords.lat}, {coords.lng}</span>

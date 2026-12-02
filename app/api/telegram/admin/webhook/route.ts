@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, releaseProcessedUpdate } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTotpSecret, buildTotpUri, verifyTotpCode } from "@/lib/totp";
+import { hashTelegramLinkCode } from "@/lib/telegram/crypto";
 import { encryptSensitive, decryptSensitive } from "@/lib/crypto";
 import { checkActionRateLimit } from "@/lib/rate-limit";
 import { logEvent, hashForLog } from "@/lib/logger";
@@ -17,12 +18,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  let updateId: number | undefined;
   try {
     if (!verifyBotWebhookSecret("admin", req.headers.get("x-telegram-bot-api-secret-token"))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("admin", update.update_id);
       if (!claimed) {
@@ -32,9 +35,16 @@ export async function POST(req: NextRequest) {
 
     // 1. Strict Admin Chat ID Guard
     // Any incoming message or callback NOT from authorized Admin IDs gets NO response.
-    const senderChatId = update.message?.chat.id || update.callback_query?.message?.chat.id;
+    const senderUserId = update.message?.from?.id || update.callback_query?.from?.id;
+    const senderChatId = update.message?.chat.id || update.callback_query?.message?.chat.id || senderUserId;
 
-    if (!senderChatId || !isAdminChatId(senderChatId)) {
+    // Authorize the actual Telegram user, not the destination group/chat.
+    if (
+      !senderUserId ||
+      !senderChatId ||
+      !isAdminChatId(senderUserId) ||
+      senderChatId.toString() !== senderUserId.toString()
+    ) {
       // Silently ignore unauthorized chats
       return NextResponse.json({ ok: true, ignored: true });
     }
@@ -49,7 +59,7 @@ export async function POST(req: NextRequest) {
       logEvent("info", "admin_callback_handled", {
         bot: "admin",
         update_id: update.update_id,
-        user_hash: hashForLog(senderChatId),
+        user_hash: hashForLog(senderUserId),
         latency_ms: Date.now() - startedAt,
       });
       return NextResponse.json({ ok: true });
@@ -62,6 +72,37 @@ export async function POST(req: NextRequest) {
     }
 
     const text = message.text.trim();
+
+    if (text.startsWith("/start ")) {
+      const startPayload = text.split(/\s+/)[1] || "";
+      if (startPayload.startsWith("LINK-")) {
+        const admin = createAdminSupabaseClient();
+        if (!admin) {
+          await sendTelegramMessage("admin", senderChatId, { text: "Server bazasi vaqtincha ulanmagan." });
+          return NextResponse.json({ ok: true });
+        }
+
+        const codeHash = hashTelegramLinkCode(startPayload);
+        const { data: linkResult, error: linkError } = await admin.rpc("redeem_admin_telegram_link_code", {
+          p_code_hash: codeHash,
+          p_chat_id: senderChatId.toString(),
+          p_telegram_id: senderUserId.toString(),
+          p_telegram_username: update.message?.from?.username || null,
+        });
+
+        if (linkError || linkResult?.success !== true) {
+          await sendTelegramMessage("admin", senderChatId, {
+            text: linkResult?.message || "Admin akkauntini bog‘lab bo‘lmadi. Web admin paneldan yangi kod oling.",
+          });
+          return NextResponse.json({ ok: true });
+        }
+
+        await sendTelegramMessage("admin", senderChatId, {
+          text: "✅ Admin Telegram akkauntingiz muvaffaqiyatli ulandi. Endi /2fa_sozlash buyrug‘i bilan 2FA ni yoqing.",
+        });
+        return NextResponse.json({ ok: true });
+      }
+    }
 
     if (text === "/start") {
       await sendTelegramMessage("admin", senderChatId, {
@@ -125,7 +166,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
     console.error("[Telegram Admin Webhook] Error:", err);
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
+    if (typeof updateId === "number") {
+      try {
+        await releaseProcessedUpdate("admin", updateId);
+      } catch (releaseError) {
+        console.error("[Telegram admin Webhook] Failed to release update claim:", releaseError);
+      }
+    }
+    return NextResponse.json({ ok: false, error: "Temporary processing failure" }, { status: 503 });
   }
 }
 
@@ -153,7 +201,7 @@ async function sendAdminStatistics(chatId: string | number) {
   const [storesRes, prodsRes, ordersRes, appsRes] = await Promise.all([
     admin.from("stores").select("id, status"),
     admin.from("products").select("id", { count: "exact" }).eq("is_active", true).eq("is_archived", false),
-    admin.from("orders").select("id, total_amount, status"),
+    admin.from("orders").select("id, total_amount, status, payment_status"),
     admin.from("seller_applications").select("id", { count: "exact" }).eq("status", "pending"),
   ]);
 
@@ -166,8 +214,13 @@ async function sendAdminStatistics(chatId: string | number) {
 
   const allOrders = ordersRes.data || [];
   const totalOrders = allOrders.length;
-  const totalGMV = allOrders
-    .filter((o) => o.status !== "rejected" && o.status !== "cancelled")
+  const validOrders = allOrders.filter((o) => o.status !== "rejected" && o.status !== "cancelled");
+  const totalGMV = validOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+  const paidToSeller = validOrders
+    .filter((o) => ["paid_to_seller", "paid"].includes(o.payment_status))
+    .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+  const outstandingPayments = validOrders
+    .filter((o) => !["paid_to_seller", "paid", "refunded"].includes(o.payment_status))
     .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
   const text = `📊 <b>NOMA Platformasi Ko'rsatkichlari:</b>\n\n` +
@@ -178,7 +231,9 @@ async function sendAdminStatistics(chatId: string | number) {
     `👗 <b>Mahsulotlar:</b> <b>${totalProducts}</b> ta faol tovar\n` +
     `📝 <b>Kutilayotgan arizalar:</b> <b>${pendingApps}</b> ta yangi sotuvchi\n\n` +
     `📦 <b>Buyurtmalar:</b> <b>${totalOrders}</b> ta\n` +
-    `💰 <b>Umumiy aylanma (GMV):</b> <b>${formatPrice(totalGMV)}</b>`;
+    `💰 <b>Umumiy aylanma (GMV):</b> <b>${formatPrice(totalGMV)}</b>\n` +
+    `✅ <b>Sotuvchiga to'langan:</b> <b>${formatPrice(paidToSeller)}</b>\n` +
+    `⏳ <b>To'lov kutilmoqda:</b> <b>${formatPrice(outstandingPayments)}</b>`;
 
   await sendTelegramMessage("admin", chatId, {
     text,
@@ -293,11 +348,17 @@ async function handleAdmin2FASetup(chatId: string | number) {
   if (!admin) return;
 
   const tgId = chatId.toString();
-  const { data: existing } = await admin
+  const { data: existing, error: lookupError } = await admin
     .from("admin_users")
     .select("id, totp_secret_encrypted, totp_enabled")
     .eq("telegram_id", tgId)
     .maybeSingle();
+
+  if (lookupError) {
+    console.error("[Admin 2FA] Failed to load admin record:", lookupError.message);
+    await sendTelegramMessage("admin", chatId, { text: "Admin yozuvini tekshirib bo'lmadi. Keyinroq qayta urinib ko'ring." });
+    return;
+  }
 
   // Security rule: /2fa_sozlash only works when totp_secret IS NULL / not enabled
   if (existing?.totp_enabled || existing?.totp_secret_encrypted) {
@@ -309,7 +370,7 @@ async function handleAdmin2FASetup(chatId: string | number) {
   const encrypted = encryptSensitive(secret);
   const uri = buildTotpUri(secret, tgId);
 
-  await admin.from("admin_users").upsert(
+  const { error: setupWriteError } = await admin.from("admin_users").upsert(
     {
       telegram_id: tgId,
       role: "superadmin",
@@ -320,6 +381,12 @@ async function handleAdmin2FASetup(chatId: string | number) {
     },
     { onConflict: "telegram_id" }
   );
+
+  if (setupWriteError) {
+    console.error("[Admin 2FA] Failed to persist TOTP secret:", setupWriteError.message);
+    await sendTelegramMessage("admin", chatId, { text: "2FA kalitini saqlab bo'lmadi. Yangi urinish qiling." });
+    return;
+  }
 
   await sendTelegramMessage("admin", chatId, {
     text: `🔐 <b>2FA (TOTP) Sozlash</b>\n\n` +
@@ -340,13 +407,19 @@ async function handleAdmin2FAVerify(chatId: string | number, code: string) {
     return;
   }
 
-  const { data: adminRow } = await admin
+  const { data: adminRow, error: adminLookupError } = await admin
     .from("admin_users")
-    .select("id, totp_secret_encrypted, totp_key_version, totp_enabled")
+    .select("id, totp_secret_encrypted, totp_key_version, totp_enabled, is_active")
     .eq("telegram_id", tgId)
     .maybeSingle();
 
-  if (!adminRow?.totp_secret_encrypted || !adminRow.totp_key_version) {
+  if (adminLookupError) {
+    console.error("[Admin 2FA] Failed to load TOTP record:", adminLookupError.message);
+    await sendTelegramMessage("admin", chatId, { text: "2FA yozuvini tekshirib bo'lmadi. Keyinroq qayta urinib ko'ring." });
+    return;
+  }
+
+  if (!adminRow?.is_active || !adminRow?.totp_secret_encrypted || !adminRow.totp_key_version) {
     await sendTelegramMessage("admin", chatId, { text: "Avval /2fa_sozlash buyrug'ini bering." });
     return;
   }
@@ -358,10 +431,16 @@ async function handleAdmin2FAVerify(chatId: string | number, code: string) {
   }
 
   if (!adminRow.totp_enabled) {
-    await admin
+    const { error: enableError } = await admin
       .from("admin_users")
       .update({ totp_enabled: true, updated_at: new Date().toISOString() })
       .eq("id", adminRow.id);
+
+    if (enableError) {
+      console.error("[Admin 2FA] Failed to enable TOTP:", enableError.message);
+      await sendTelegramMessage("admin", chatId, { text: "2FA ni faollashtirib bo'lmadi. Keyinroq qayta urinib ko'ring." });
+      return;
+    }
 
     for (const superId of TELEGRAM_CONFIG.adminChatIds) {
       await sendTelegramMessage("admin", superId, {
@@ -370,11 +449,17 @@ async function handleAdmin2FAVerify(chatId: string | number, code: string) {
     }
   }
 
-  await admin.from("app_settings").upsert({
+  const { error: sessionWriteError } = await admin.from("app_settings").upsert({
     key: `totp_session_${tgId}`,
     value: { verified_at: new Date().toISOString(), expires_at: new Date(Date.now() + 15 * 60_000).toISOString() },
     updated_at: new Date().toISOString(),
   });
+
+  if (sessionWriteError) {
+    console.error("[Admin 2FA] Failed to persist verified session:", sessionWriteError.message);
+    await sendTelegramMessage("admin", chatId, { text: "2FA tekshirildi, ammo sessiya saqlanmadi. Qayta /tasdiq qiling." });
+    return;
+  }
 
   await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpSetupSuccess });
 }

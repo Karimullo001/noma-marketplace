@@ -37,7 +37,7 @@ export const storeCreateSchema = z.object({
   phone: uzPhoneSchema,
   logo_url: z.string().url().optional().nullable().or(z.literal("")),
   banner_url: z.string().url().optional().nullable().or(z.literal("")),
-  working_hours: z.string().trim().max(100).optional(),
+  working_hours: z.string().trim().max(2000).optional(),
   telegram: z.string().trim().max(80).optional(),
   instagram: z.string().trim().max(80).optional(),
 });
@@ -94,7 +94,7 @@ export const checkoutSchema = z.object({
   delivery_notes: z.string().trim().max(500).optional(),
   payment_method: z.enum(["cash_on_delivery", "card_on_delivery"]),
   offer_accepted: z.literal(true, {
-    errorMap: () => ({ message: "Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring" }),
+    error: "Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring",
   }),
 });
 

@@ -10,10 +10,22 @@ export const APP_CONFIG = {
       : "http://localhost:3000"),
 } as const;
 
+const PRODUCTION_SUPABASE_PROJECT_REF = "yanwcmsmdwrfunxzvhwi";
+
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  return Boolean(url && anon && url.startsWith("https://"));
+  if (!url || !anon || !url.startsWith("https://")) return false;
+
+  // Preview deployments have historically inherited Production's Supabase
+  // credentials. Fail closed until a distinct staging project is configured.
+  const normalizedUrl = url.toLowerCase();
+  const pointsAtProduction =
+    normalizedUrl.includes(`${PRODUCTION_SUPABASE_PROJECT_REF}.supabase.co`) ||
+    normalizedUrl.includes(`${PRODUCTION_SUPABASE_PROJECT_REF}.supabase.in`);
+  if (process.env.VERCEL_ENV === "preview" && pointsAtProduction) return false;
+
+  return true;
 }
 
 export function isServiceRoleConfigured(): boolean {
@@ -33,7 +45,7 @@ export function getAuthProviderStatus() {
 }
 
 export function isTelegramConfigured(): boolean {
-  return Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_ADMIN_CHAT_ID);
+  return Boolean(process.env.TELEGRAM_BOT_TOKEN && getAdminChatIds().length > 0);
 }
 
 export function isOpenAIConfigured(): boolean {
@@ -41,7 +53,7 @@ export function isOpenAIConfigured(): boolean {
 }
 
 export function getAdminChatIds(): string[] {
-  const raw = process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163";
+  const raw = process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "";
   return raw.split(",").map((id) => id.trim()).filter(Boolean);
 }
 

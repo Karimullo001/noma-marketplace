@@ -9,8 +9,9 @@ const customerOrderActionSchema = z.object({
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const guard = await requireRole(["customer", "seller", "admin"]);
   if (!guard.ok) return guard.response;
 
@@ -31,7 +32,7 @@ export async function PATCH(
   if (!adminClient) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
   const { data: result, error } = await adminClient.rpc("transition_order_status", {
-    p_order_id: params.id,
+    p_order_id: id,
     p_actor_id: guard.ctx.userId,
     p_new_status: nextStatus,
   });

@@ -7,11 +7,12 @@ import { OAuthButtons } from "@/components/shared/auth-oauth-buttons";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminKirishPage({
+export default async function AdminKirishPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: Promise<{ error?: string }>;
 }) {
+  const resolvedSearchParams = await searchParams;
   const authStatus = getAuthProviderStatus();
 
   return (
@@ -30,7 +31,7 @@ export default function AdminKirishPage({
           </p>
         </div>
 
-        {(searchParams.error === "not_admin" || searchParams.error === "forbidden") && (
+        {(resolvedSearchParams.error === "not_admin" || resolvedSearchParams.error === "forbidden") && (
           <div className="p-3.5 rounded-2xl bg-rose-950 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <span>

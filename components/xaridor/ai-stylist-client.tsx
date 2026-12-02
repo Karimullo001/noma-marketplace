@@ -7,9 +7,6 @@ import {
   Sparkles,
   Wand2,
   AlertCircle,
-  Check,
-  CreditCard,
-  Copy,
   ShoppingBag,
   ArrowRight,
   RefreshCw,
@@ -48,23 +45,17 @@ export function AiStylistClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [look, setLook] = useState<LookResult | null>(null);
-  const [remainingTrials, setRemainingTrials] = useState<number>(5);
+  const [remainingTrials, setRemainingTrials] = useState<number>(3);
+  const [remainingQuota, setRemainingQuota] = useState<number>(3);
+  const [activePlan, setActivePlan] = useState<string>("free");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [requireAuth, setRequireAuth] = useState(false);
-  const [copiedCard, setCopiedCard] = useState(false);
-  const [guestId, setGuestId] = useState<string>("");
+  const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
   const [usageLoaded, setUsageLoaded] = useState(false);
 
   // Fetch actual usage count from server on mount
   useEffect(() => {
-    let id = localStorage.getItem("noma_ai_guest_id");
-    if (!id) {
-      id = "gst_" + Math.random().toString(36).substring(2, 12);
-      localStorage.setItem("noma_ai_guest_id", id);
-    }
-    setGuestId(id);
-
-    // Load real usage from server
+    // Load the authoritative quota from the server.
     (async () => {
       try {
         const res = await fetch("/api/xaridor/ai-look/usage");
@@ -100,7 +91,6 @@ export function AiStylistClient() {
         body: JSON.stringify({
           prompt: textToUse,
           gender: gender === "Barchasi" ? undefined : gender,
-          guestId,
         }),
       });
 
@@ -111,6 +101,7 @@ export function AiStylistClient() {
           setRequireAuth(true);
           setError(data.error || "AI Stilistdan foydalanish uchun avval Google (Gmail) orqali kiring.");
         } else if (data.requiresPayment) {
+          setPaymentMessage(data.error || "AI imkoniyatlaringiz tugadi. Tarif to'lovi ushbu sahifada hozircha ulanmagan.");
           setShowPaymentModal(true);
         } else {
           setError(data.error || "Obraz yaratishda xatolik yuz berdi.");
@@ -122,17 +113,17 @@ export function AiStylistClient() {
       if (typeof data.remainingTrials === "number") {
         setRemainingTrials(data.remainingTrials);
       }
+      if (typeof data.remainingQuota === "number") {
+        setRemainingQuota(data.remainingQuota);
+      }
+      if (typeof data.plan === "string") {
+        setActivePlan(data.plan);
+      }
     } catch {
       setError("Tarmoq xatoligi yuz berdi. Iltimos, qaytadan urinib ko'ring.");
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleCopyCard = () => {
-    navigator.clipboard.writeText("5614 6803 0152 3011");
-    setCopiedCard(true);
-    setTimeout(() => setCopiedCard(false), 2500);
   };
 
   return (
@@ -152,7 +143,11 @@ export function AiStylistClient() {
           </p>
           <div className="pt-2 flex items-center gap-2 text-xs text-zinc-400">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>5 ta bepul imkoniyat mavjud • Hozirda qoldi: <strong className="text-emerald-400 font-bold">{remainingTrials} ta</strong></span>
+            <span>
+              {activePlan === "free" ? "Bepul AI imkoniyatlari" : `${activePlan.toUpperCase()} tarif kvotasi`}
+              {" • Qoldi: "}
+              <strong className="text-emerald-400 font-bold">{remainingQuota} ta</strong>
+            </span>
           </div>
         </div>
         <div className="absolute -right-8 -bottom-8 w-64 h-64 bg-accent-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -347,64 +342,30 @@ export function AiStylistClient() {
         </div>
       )}
 
-      {/* Payment Required Modal */}
+      {/* Payment / quota information modal. No fake payment confirmation is offered. */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 border border-border shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="text-center space-y-2">
               <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-3">
-                <CreditCard className="w-6 h-6" />
+                <AlertCircle className="w-6 h-6" />
               </div>
-              <h3 className="text-xl font-black text-primary">Bepul imkoniyatlar yakunlandi</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Siz 5 ta bepul AI Look imkoniyatidan to&apos;liq foydalandingiz. Keyingi professional obrazlar uchun to&apos;lov: <strong>5,000 so&apos;m</strong>.
+              <h3 className="text-xl font-black text-primary">AI imkoniyatlari tugadi</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {paymentMessage || "Bepul yoki obuna kvotangizdan foydalanib bo'ldingiz."}
               </p>
             </div>
-
-            <div className="p-4 rounded-2xl bg-zinc-50 border border-border space-y-2 text-center">
-              <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                To&apos;lov uchun karta:
-              </span>
-              <div className="flex items-center justify-center gap-2">
-                <code className="text-base sm:text-lg font-black tracking-wider text-primary">
-                  5614 6803 0152 3011
-                </code>
-                <button
-                  type="button"
-                  onClick={handleCopyCard}
-                  className="p-1.5 rounded-lg border border-border hover:bg-white text-muted-foreground transition"
-                  title="Nusxa olish"
-                >
-                  {copiedCard ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                </button>
-              </div>
-              {copiedCard && (
-                <span className="text-[11px] text-emerald-600 font-semibold block animate-in fade-in">
-                  Karta raqami nusxalandi!
-                </span>
-              )}
-              <span className="text-[11px] text-zinc-500 block">NOMA Market • Uzcard / Humo</span>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
+              Tarif xaridi va to'lovni avtomatik tasdiqlash ushbu sahifaga hali ulanmagan.
+              Tasdiqlanmagan to'lovni amalga oshirmang; NOMA administratoriga murojaat qiling.
             </div>
-
-            <div className="space-y-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPaymentModal(false);
-                  alert("To'lovingiz qabul qilingandan so'ng, qo'shimcha imkoniyatlar ochiladi. Chekni admin botimizga yuborishingiz mumkin.");
-                }}
-                className="w-full py-3.5 rounded-2xl bg-accent-600 hover:bg-accent-700 text-white font-bold text-xs transition"
-              >
-                To&apos;lov qildim (Tasdiqlash)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPaymentModal(false)}
-                className="w-full py-2.5 rounded-xl border border-border text-muted-foreground hover:bg-muted/60 text-xs font-semibold transition"
-              >
-                Yopish
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowPaymentModal(false)}
+              className="w-full py-3 rounded-2xl bg-primary text-white font-bold text-xs"
+            >
+              Yopish
+            </button>
           </div>
         </div>
       )}

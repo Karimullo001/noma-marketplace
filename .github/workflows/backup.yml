@@ -5,31 +5,64 @@ on:
     - cron: "0 2 * * *" # 02:00 UTC (07:00 Asia/Tashkent)
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install PostgreSQL client and GnuPG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client gnupg
 
-      - name: Dump and Encrypt Database
+      - name: Validate required secrets
         env:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
-          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_ENCRYPTION_PASSPHRASE" ]; then
-            echo "Secrets not configured yet"
-            exit 0
-          fi
-          DATE=$(date -u +%Y-%m-%d_%H%M)
-          pg_dump "$DATABASE_URL" --no-owner --no-acl -Fc -f "noma_${DATE}.dump"
-          openssl enc -aes-256-cbc -salt -pbkdf2 -in "noma_${DATE}.dump" -out "noma_${DATE}.dump.enc" -pass env:BACKUP_ENCRYPTION_PASSPHRASE
-          rm -f "noma_${DATE}.dump"
+          test -n "$DATABASE_URL" || { echo "::error::SUPABASE_DB_URL is not configured"; exit 1; }
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE" || { echo "::error::BACKUP_ENCRYPTION_PASSPHRASE is not configured"; exit 1; }
 
-      - name: Upload Encrypted Backup Artifact (28-day retention)
+      - name: Dump, encrypt, and verify archive
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          DATE=$(date -u +%Y-%m-%d_%H%M)
+          RAW="noma_${DATE}.dump"
+          ENC="${RAW}.gpg"
+          RESTORE_CHECK="restore_check_${DATE}.dump"
+          cleanup() {
+            rm -f "$RAW" "$RESTORE_CHECK"
+          }
+          trap cleanup EXIT
+
+          pg_dump "$DATABASE_URL" --no-owner --no-acl -Fc -f "$RAW"
+          test -s "$RAW"
+
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" | \
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 --output "$ENC" "$RAW"
+          test -s "$ENC"
+
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" | \
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --decrypt "$ENC" > "$RESTORE_CHECK"
+          test -s "$RESTORE_CHECK"
+          pg_restore --list "$RESTORE_CHECK" >/dev/null
+
+          rm -f "$RAW" "$RESTORE_CHECK"
+          echo "Encrypted backup created and archive structure verified."
+
+      - name: Upload encrypted backup artifact (28-day retention)
         uses: actions/upload-artifact@v4
         with:
           name: noma-db-backup-${{ github.run_id }}
-          path: "*.dump.enc"
+          path: "*.dump.gpg"
           retention-days: 28
-          if-no-files-found: ignore
+          if-no-files-found: error

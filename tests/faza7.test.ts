@@ -1,4 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+
+// Webhook unit tests isolate the external database idempotency dependency.
+// Production code remains fail-closed when the real service-role client is unavailable.
+vi.mock("@/lib/idempotency", () => ({
+  claimProcessedUpdate: vi.fn().mockResolvedValue(true),
+}));
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";

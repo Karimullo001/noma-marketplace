@@ -55,6 +55,7 @@ interface DailySeries {
   date: string;
   label: string;
   orders: number;
+  gmv: number;
   revenue: number;
   users: number;
 }
@@ -81,6 +82,8 @@ export default function AdminMiniAppPage() {
     ordersCount: 0,
     pendingOrders: 0,
     gmv: 0,
+    paidToSellerTotal: 0,
+    outstandingPaymentTotal: 0,
     pendingComplaints: 0,
     pendingApplications: 0,
   });
@@ -237,6 +240,7 @@ export default function AdminMiniAppPage() {
               <div className="flex gap-4 mt-2 text-[11px] text-zinc-400">
                 <span>📦 {stats.ordersCount} buyurtma</span>
                 <span>⏳ {stats.pendingOrders} kutmoqda</span>
+                <span>✅ {formatPrice(stats.paidToSellerTotal)} to'langan</span>
               </div>
             </div>
 
@@ -290,8 +294,8 @@ export default function AdminMiniAppPage() {
               />
 
               <SimpleLineChart
-                title="Tushum (GMV)"
-                subtitle="Kunlik savdo aylanmasi"
+                title="Sotuvchiga tushgan to'lov"
+                subtitle="Faqat paid / paid_to_seller holatidagi buyurtmalar"
                 data={revenueChartData}
                 color="#059669"
                 valueFormatter={(v) => formatPrice(v)}

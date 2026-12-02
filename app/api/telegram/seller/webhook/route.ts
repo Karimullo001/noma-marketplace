@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
 import { hashTelegramLinkCode } from "@/lib/telegram/crypto";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, releaseProcessedUpdate } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { enqueueTelegramNotification } from "@/lib/telegram/outbox";
@@ -15,12 +15,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  let updateId: number | undefined;
   try {
     if (!verifyBotWebhookSecret("seller", req.headers.get("x-telegram-bot-api-secret-token"))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("seller", update.update_id);
       if (!claimed) {
@@ -93,7 +95,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
     console.error("[Telegram Seller Webhook] Error:", err);
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
+    if (typeof updateId === "number") {
+      try {
+        await releaseProcessedUpdate("seller", updateId);
+      } catch (releaseError) {
+        console.error("[Telegram seller Webhook] Failed to release update claim:", releaseError);
+      }
+    }
+    return NextResponse.json({ ok: false, error: "Temporary processing failure" }, { status: 503 });
   }
 }
 

@@ -5,8 +5,9 @@ import { orderStatusUpdateSchema } from "@/lib/validation/schemas";
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const guard = await requireRole(["seller"]);
   if (!guard.ok) return guard.response;
 
@@ -29,7 +30,7 @@ export async function PATCH(
   if (!adminClient) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
   const { data: result, error } = await adminClient.rpc("transition_order_status", {
-    p_order_id: params.id,
+    p_order_id: id,
     p_actor_id: guard.ctx.userId,
     p_new_status: parsed.data.status,
     p_delivery_fee: parsed.data.delivery_fee ?? null,
@@ -48,7 +49,7 @@ export async function PATCH(
 
   // Trigger non-blocking customer notification on Customer Bot
   import("@/lib/telegram/events").then(({ notifyOrderStatusChanged }) => {
-    notifyOrderStatusChanged(params.id, parsed.data.status, {
+    notifyOrderStatusChanged(id, parsed.data.status, {
       deliveryFee: parsed.data.delivery_fee,
       estimatedTime: parsed.data.estimated_time,
       courierContact: parsed.data.courier_contact,

@@ -1,5 +1,8 @@
 export type UserRole = 'customer' | 'seller' | 'admin';
 export type StoreStatus = 'active' | 'suspended';
+export type StoreVerificationStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
+export type WorkingHoursDay = { open: string; close: string } | null;
+export type WorkingHours = Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', WorkingHoursDay>;
 export type ApplicationStatus = 'pending' | 'approved' | 'revoked';
 export type ProductGender = 'men' | 'women' | 'children' | 'sport' | 'accessories' | 'unisex';
 export type ProductCondition = 'new' | 'like_new';
@@ -41,6 +44,16 @@ export interface Store {
   phone: string;
   social_links: Record<string, string>;
   status: StoreStatus;
+  verification_status: StoreVerificationStatus;
+  rejection_reason: string | null;
+  working_hours: WorkingHours | null;
+  delivery_mode: 'delivery' | 'pickup_only' | 'both';
+  max_delivery_km: number;
+  delivery_fee_zones: Record<'0_3' | '3_7' | '7_plus', number> | null;
+  free_delivery_over_uzs: number | null;
+  lat: number | null;
+  lng: number | null;
+  location_verified_at: string | null;
   rating: number;
   review_count: number;
   created_at: string;
@@ -117,6 +130,10 @@ export interface Product {
   images: string[];
   is_active: boolean;
   is_archived: boolean;
+  moderation_status: 'pending' | 'approved' | 'rejected';
+  moderation_reason: string | null;
+  report_count: number;
+  hidden_due_to_reports: boolean;
   rating: number;
   review_count: number;
   sales_count: number;

@@ -1,4 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+
+// Webhook unit tests isolate the external database idempotency dependency.
+// Production code remains fail-closed when the real service-role client is unavailable.
+vi.mock("@/lib/idempotency", () => ({
+  claimProcessedUpdate: vi.fn().mockResolvedValue(true),
+}));
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { UZ_MESSAGES } from "@/lib/messages/uz";
 import { NextRequest } from "next/server";

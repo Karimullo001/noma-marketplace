@@ -1,0 +1,133 @@
+name: Prepare Security Dependency Upgrade
+
+# One-shot, branch-scoped dependency refresh. It runs only when this workflow
+# file changes on the remediation branch; each run starts from the latest branch head.
+# The app's Next 15 async request APIs and dynamic route params are now migrated.
+# file itself is added/changed on the remediation branch, never on main.
+on:
+  push:
+    branches:
+      - security/remediation-phase1-20261201
+    paths:
+      - .github/workflows/dependency-upgrade.yml
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  refresh-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install current lockfile
+        run: npm ci
+
+      - name: Upgrade framework runtime
+        run: npm install --save-exact next@15.5.29 react@19.3.1 react-dom@19.3.1
+
+      - name: Upgrade Zod and React Hook Form adapter
+        run: npm install --save-exact zod@4.6.7 @hookform/resolvers@latest react-hook-form@latest
+
+      - name: Upgrade test tooling and React types
+        run: npm install --save-dev --save-exact vitest@5.1.2 vite@8.4.0 postcss@8.5.34 @types/node@22 @types/react@latest @types/react-dom@latest
+
+      - name: Override vulnerable transitive PostCSS bundled by Next.js 15
+        run: |
+          npm pkg set 'overrides.postcss=8.5.34'
+          npm install --package-lock-only --ignore-scripts
+          npm ci
+          npm ls postcss
+
+      - name: Ensure Zod 4 literal error configuration
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = "lib/validation/schemas.ts";
+          const source = fs.readFileSync(path, "utf8");
+          const oldBlock = `z.literal(true, {
+              errorMap: () => ({ message: "Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring" }),
+            })`;
+          const newBlock = `z.literal(true, {
+              error: "Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring",
+            })`;
+          if (source.includes(oldBlock)) {
+            fs.writeFileSync(path, source.replace(oldBlock, newBlock));
+          } else if (!source.includes(newBlock)) {
+            throw new Error("Neither expected Zod 3 nor Zod 4 literal configuration exists; inspect schema manually.");
+          } else {
+            console.log("Zod 4 literal configuration is already applied.");
+          }
+          NODE
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and regression tests
+        run: npm test
+
+      - name: Production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-check-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: build-check-service-role-key
+          NEXT_PUBLIC_SITE_URL: https://example.invalid
+          CODE_HASH_PEPPER: build-only-test-pepper-not-for-production-0001
+          INVITATION_PEPPER: build-only-test-invitation-pepper-0001
+          ENCRYPTION_KEYS: '{"v1":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}'
+          BLIND_INDEX_KEY: build-only-test-blind-index-key-0001
+          CRON_SECRET: build-only-test-cron-secret-0001
+          NODE_ENV: production
+        run: npm run build
+
+      - name: Security audit after upgrades
+        shell: bash
+        run: |
+          npm audit --json > /tmp/noma-audit-after.json || true
+          node <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("/tmp/noma-audit-after.json", "utf8"));
+          const totals = report.metadata?.vulnerabilities || {};
+          console.log("npm audit after upgrade:", JSON.stringify(totals));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            const via = (item.via || []).map((entry) =>
+              typeof entry === "string" ? entry : `${entry.name}: ${entry.title}`
+            );
+            console.log(item.severity, name, "direct=" + item.isDirect, "range=" + item.range,
+              "fixAvailable=" + JSON.stringify(item.fixAvailable), "via=" + via.join("; "));
+          }
+          if ((totals.total || 0) > 0) {
+            console.error("Dependency audit still reports vulnerabilities; refusing to commit the upgrade.");
+            process.exit(1);
+          }
+          NODE
+
+      - name: Commit tested manifest and lockfile
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json lib/validation/schemas.ts
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+            exit 0
+          fi
+          git commit -m "security: upgrade framework, test runner and validator dependencies"
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Trigger standard CI for the generated commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ci.yml --ref "${GITHUB_REF_NAME}"

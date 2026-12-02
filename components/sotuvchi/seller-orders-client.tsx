@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Edit2, Truck } from "lucide-react";
+import { AlertCircle, CheckCircle2, Edit2, Truck } from "lucide-react";
 import {
   formatDateTashkent,
   formatPrice,
@@ -21,6 +21,7 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
   const [courierContact, setCourierContact] = useState("");
   const [trackingNote, setTrackingNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [paymentSavingId, setPaymentSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const openEditor = (order: Order) => {
@@ -58,8 +59,57 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
       }
       setEditingId(null);
       router.refresh();
+    } catch {
+      setError("Server bilan bog'lanib bo'lmadi. Qayta urinib ko'ring.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleMarkPaymentReceived = async (order: Order) => {
+    const confirmed = window.confirm(
+      "Xaridor buyurtma uchun pulni sizga naqd yoki karta orqali topshirdimi? Faqat pulni haqiqatda olgan bo'lsangiz tasdiqlang."
+    );
+    if (!confirmed) return;
+
+    setPaymentSavingId(order.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/sotuvchi/orders/${order.id}/payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "paid_to_seller" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "To'lovni tasdiqlab bo'lmadi.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("To'lov xizmati bilan bog'lanib bo'lmadi. Qayta urinib ko'ring.");
+    } finally {
+      setPaymentSavingId(null);
+    }
+  };
+
+  const getPaymentStatusLabel = (paymentStatus: string) => {
+    switch (paymentStatus) {
+      case "paid_to_seller":
+      case "paid":
+        return "Sotuvchiga to'langan";
+      case "pay_on_delivery":
+        return "Yetkazishda to'lanadi";
+      case "pay_at_store":
+        return "Do'konda to'lanadi";
+      case "awaiting_confirmation":
+        return "To'lov tasdig'i kutilmoqda";
+      case "disputed":
+        return "To'lov bo'yicha bahs";
+      case "refunded":
+        return "To'lov qaytarilgan";
+      default:
+        return "To'lanmagan";
     }
   };
 
@@ -130,6 +180,30 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
                 <span>Jami (yetkazish bilan):</span>
                 <span>{formatPrice(order.total_amount)}</span>
               </div>
+              <div className="pt-2.5 flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">To'lov holati</span>
+                <span className={`font-semibold ${["paid_to_seller", "paid"].includes(order.payment_status) ? "text-emerald-700" : "text-amber-700"}`}>
+                  {getPaymentStatusLabel(order.payment_status)}
+                </span>
+              </div>
+              {order.status === "delivered" &&
+                ["cash_on_delivery", "card_on_delivery"].includes(order.payment_method) &&
+                !["paid_to_seller", "paid", "refunded", "disputed"].includes(order.payment_status) && (
+                  <div className="pt-3">
+                    <button
+                      type="button"
+                      disabled={paymentSavingId === order.id}
+                      onClick={() => handleMarkPaymentReceived(order)}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      {paymentSavingId === order.id ? "Tasdiqlanmoqda..." : "To'lovni qabul qildim"}
+                    </button>
+                    <p className="mt-1.5 text-[10px] text-muted-foreground">
+                      Faqat xaridordan pulni haqiqatda olganingizdan keyin bosing.
+                    </p>
+                  </div>
+                )}
             </div>
 
             {isEditing && (
@@ -154,14 +228,18 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
                     </select>
                   </div>
                   <div>
-                    <label className="font-semibold block mb-1">Yetkazish narxi (so&apos;m)</label>
+                    <label className="font-semibold block mb-1">Yetkazish narxi (checkoutda tasdiqlangan)</label>
                     <input
                       type="number"
                       min={0}
                       value={deliveryFee}
-                      onChange={(e) => setDeliveryFee(e.target.value)}
-                      className="w-full h-9 rounded-lg border border-border px-2.5 bg-white font-bold"
+                      readOnly
+                      aria-readonly="true"
+                      className="w-full h-9 rounded-lg border border-border px-2.5 bg-zinc-100 text-zinc-600 font-bold cursor-not-allowed"
                     />
+                    <p className="mt-1 text-[10px] text-muted-foreground">
+                      Bu narxni sotuvchi bir tomonlama o&apos;zgartira olmaydi.
+                    </p>
                   </div>
                   <div>
                     <label className="font-semibold block mb-1">Taxminiy yetkazish vaqti</label>
