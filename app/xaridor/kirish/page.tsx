@@ -4,7 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { getAuthProviderStatus } from "@/lib/config";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { OAuthButtons } from "@/components/shared/auth-oauth-buttons";
-import { SmsOtpForm } from "@/components/xaridor/sms-otp-form";
+
 
 export const dynamic = "force-dynamic";
 

@@ -6,7 +6,9 @@ import {
   hashTelegramLinkCode,
   getTelegramLinkPrefix,
 } from "@/lib/telegram/crypto";
-import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
+import { TELEGRAM_CONFIG, isAdminChatId } from "@/lib/telegram/config";
+
+process.env.CODE_HASH_PEPPER ||= "unit-test-only-pepper-should-never-be-used-in-production";
 
 describe("Telegram WebApp HMAC Validation", () => {
   const testBotToken = process.env.TELEGRAM_CUSTOMER_BOT_TOKEN || "1234567890:ABCdefGHIjklMNOpqrsTUVwxyz1234567";
@@ -94,6 +96,33 @@ describe("Telegram WebApp HMAC Validation", () => {
     expect(validateTelegramWebAppData("", testBotToken).valid).toBe(false);
     expect(validateTelegramWebAppData("just_a_string_without_hash", testBotToken).valid).toBe(false);
   });
+
+  it("rejects future-dated initData", () => {
+    const future = Math.floor(Date.now() / 1000) + 120;
+    const initData = createTestInitData(
+      { auth_date: future.toString(), user: JSON.stringify({ id: 123456789, first_name: "Ali" }) },
+      testBotToken
+    );
+    expect(validateTelegramWebAppData(initData, testBotToken).valid).toBe(false);
+  });
+
+  it("rejects stale initData older than the five-minute window", () => {
+    const stale = Math.floor(Date.now() / 1000) - 301;
+    const initData = createTestInitData(
+      { auth_date: stale.toString(), user: JSON.stringify({ id: 123456789, first_name: "Ali" }) },
+      testBotToken
+    );
+    expect(validateTelegramWebAppData(initData, testBotToken).valid).toBe(false);
+  });
+
+  it("rejects a signed payload with an invalid Telegram user id", () => {
+    const now = Math.floor(Date.now() / 1000);
+    const initData = createTestInitData(
+      { auth_date: now.toString(), user: JSON.stringify({ id: -10, first_name: "Invalid" }) },
+      testBotToken
+    );
+    expect(validateTelegramWebAppData(initData, testBotToken).valid).toBe(false);
+  });
 });
 
 describe("Seller Telegram One-Time Link Code", () => {
@@ -128,17 +157,15 @@ describe("Seller Telegram One-Time Link Code", () => {
 });
 
 describe("Admin Chat Guard & Config", () => {
-  it("has strictly configured admin chat ID 7121005635", () => {
-    expect(TELEGRAM_CONFIG.adminChatId).toBe("7121005635");
+  it("loads admin IDs only from deployment configuration", () => {
+    const expectedIds = (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
+      .split(",").map((id) => id.trim()).filter(Boolean);
+    expect(TELEGRAM_CONFIG.adminChatIds).toEqual(Array.from(new Set(expectedIds)));
+    expect(TELEGRAM_CONFIG.adminChatId).toBe(expectedIds[0] || "");
   });
 
-  it("guards against unauthorized sender chat IDs", () => {
-    const adminChatId = TELEGRAM_CONFIG.adminChatId;
-    const attackerChatId = "9999999999";
-    const randomChatId = "12345678";
-
-    expect(attackerChatId === adminChatId).toBe(false);
-    expect(randomChatId === adminChatId).toBe(false);
-    expect("7121005635" === adminChatId).toBe(true);
+  it("rejects arbitrary unconfigured admin sender IDs", () => {
+    expect(isAdminChatId("not-a-configured-admin-id")).toBe(false);
+    expect(isAdminChatId("000000000000000000")).toBe(false);
   });
 });

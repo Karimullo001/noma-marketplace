@@ -45,19 +45,8 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 2. Jobs queue
-  if (hasBudget()) {
-    summary.jobs = await withAdvisoryLock("cron_worker_jobs", async () => {
-      const admin = createAdminSupabaseClient();
-      if (!admin) return { claimed: 0 };
-      const { data: claimedJobs } = await admin.rpc("claim_jobs_batch", {
-        p_limit: 10,
-        p_lease_seconds: 60,
-      });
-      const count = Array.isArray(claimedJobs) ? claimedJobs.length : 0;
-      return { claimed: count };
-    });
-  }
+  // No job handler registry exists yet. Do not claim jobs that cannot be executed.
+  summary.jobs = { skipped: true, reason: "No registered job handlers" };
 
   // 3. Reservations expiry
   if (hasBudget()) {
@@ -69,12 +58,8 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 4. Payments SLA (skeleton for Faza 3)
-  if (hasBudget()) {
-    summary.paymentsSla = await withAdvisoryLock("cron_worker_payments_sla", async () => {
-      return { checked: true };
-    });
-  }
+  // Payment SLA monitoring is not implemented; report it as skipped, not successful.
+  summary.paymentsSla = { skipped: true, reason: "SLA query and alert policy are not implemented" };
 
   // Record last worker run timestamp
   const admin = createAdminSupabaseClient();

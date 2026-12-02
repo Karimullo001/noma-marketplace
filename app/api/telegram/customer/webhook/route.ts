@@ -5,7 +5,7 @@ import {
   answerTelegramCallbackQuery,
   editTelegramMessageText,
 } from "@/lib/telegram/client";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, failProcessedUpdate, completeProcessedResponse } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logEvent, hashForLog } from "@/lib/logger";
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 
   try {
     if (!verifyBotWebhookSecret("customer", req.headers.get("x-telegram-bot-api-secret-token"))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return completeProcessedResponse("customer", updateId, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
     }
 
     const update: TelegramUpdate = await req.json();
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
       if (!claimCallbackTap(chatId, cb.message?.message_id, cb.data)) {
         await answerTelegramCallbackQuery("customer", cb.id);
-        return NextResponse.json({ ok: true, debounced: true });
+        return completeProcessedResponse("customer", updateId, NextResponse.json({ ok: true, debounced: true }));
       }
 
       // Answer callback immediately to stop Telegram spinner
@@ -88,13 +88,13 @@ export async function POST(req: NextRequest) {
         user_hash: userHash,
         latency_ms: Date.now() - startedAt,
       });
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("customer", updateId, NextResponse.json({ ok: true }));
     }
 
     // 2. Handle Text Messages
     const message = update.message;
     if (!message || !message.text) {
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("customer", updateId, NextResponse.json({ ok: true }));
     }
 
     const chatId = message.chat.id;
@@ -127,15 +127,16 @@ export async function POST(req: NextRequest) {
       user_hash: userHash,
       latency_ms: Date.now() - startedAt,
     });
-    return NextResponse.json({ ok: true });
+    return completeProcessedResponse("customer", updateId, NextResponse.json({ ok: true }));
   } catch (err: unknown) {
+    if (updateId !== undefined) await failProcessedUpdate("customer", updateId, err instanceof Error ? err.message : "Webhook handler failed");
     logEvent("error", "customer_webhook_error", {
       bot: "customer",
       update_id: updateId,
       latency_ms: Date.now() - startedAt,
       error: err instanceof Error ? err.message : "Unknown error",
     });
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
+    return completeProcessedResponse("customer", updateId, NextResponse.json({ ok: false, error: "Internal error" }, { status: 503 }));
   }
 }
 

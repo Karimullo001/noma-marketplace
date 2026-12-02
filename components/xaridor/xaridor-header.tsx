@@ -10,11 +10,11 @@ import {
   User,
   Menu,
   X,
-  MapPin,
+
   LogOut,
   Package,
   Store as StoreIcon,
-  Sparkles,
+
 } from "lucide-react";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { createClient } from "@/lib/supabase/client";
@@ -37,7 +37,7 @@ export function XaridorHeader({
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [city, setCity] = useState<string>(APP_CONFIG.defaultCity);
+  const city = APP_CONFIG.defaultCity;
 
   const mainCategories = categories.filter((c) => !c.parent_id);
 

@@ -40,10 +40,9 @@ export async function POST(request: Request) {
     }
   }
 
-  const paymentLabel =
-    parsed.data.payment_method === "card_on_delivery"
-      ? "To'lov: Karta orqali"
-      : "To'lov: Naqd pul";
+  const paymentLabel = parsed.data.payment_method === "card_on_delivery"
+    ? "To'lov: Karta orqali (yetkazib berishda)"
+    : "To'lov: Naqd pul (yetkazib berishda)";
   const combinedNotes = [paymentLabel, parsed.data.delivery_notes?.trim()]
     .filter(Boolean)
     .join(" | ");
@@ -55,7 +54,7 @@ export async function POST(request: Request) {
     p_delivery_city: parsed.data.delivery_city,
     p_delivery_address: parsed.data.delivery_address,
     p_delivery_notes: combinedNotes || null,
-    p_payment_method: "cash_on_delivery",
+    p_payment_method: parsed.data.payment_method,
   });
 
   if (error || !result?.success) {
@@ -73,13 +72,17 @@ export async function POST(request: Request) {
     });
   }
 
-  // Trigger non-blocking Telegram notifications for created store orders
+  // Keep this request alive until the seller/customer Telegram notifications
+  // have at least been attempted and persisted to the outbox.
   if (Array.isArray(result.orders)) {
     for (const ord of result.orders) {
-      if (ord.order_id) {
-        notifyOrderCreated(ord.order_id).catch((err) => {
+      const orderId = typeof ord.id === "string" ? ord.id : typeof ord.order_id === "string" ? ord.order_id : null;
+      if (orderId) {
+        try {
+          await notifyOrderCreated(orderId);
+        } catch (err) {
           console.error("[Checkout] Failed to dispatch telegram notification:", err);
-        });
+        }
       }
     }
   }

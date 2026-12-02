@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { Loader2, Sparkles, AlertCircle } from "lucide-react";
@@ -11,7 +11,7 @@ export default function TelegramMiniAppBridgePage() {
   const [status, setStatus] = useState<"loading" | "authenticating" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const initTelegramAuth = async () => {
+  const initTelegramAuth = useCallback(async () => {
     // Check if Telegram WebApp script is loaded
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const tg = typeof window !== "undefined" ? (window as any).Telegram?.WebApp : null;
@@ -55,7 +55,7 @@ export default function TelegramMiniAppBridgePage() {
       setStatus("error");
       setErrorMessage(err instanceof Error ? err.message : "Xatolik yuz berdi");
     }
-  };
+  }, [router]);
 
   useEffect(() => {
     // Small timeout to give Telegram script a chance to initialize
@@ -63,7 +63,7 @@ export default function TelegramMiniAppBridgePage() {
       initTelegramAuth();
     }, 400);
     return () => clearTimeout(timer);
-  }, []);
+  }, [initTelegramAuth]);
 
   return (
     <>

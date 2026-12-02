@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+
+process.env.CODE_HASH_PEPPER ||= "unit-test-only-pepper-should-never-be-used-in-production";
 import {
   generateOneTimeSellerCode,
   hashInvitationCode,

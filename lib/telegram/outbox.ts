@@ -31,9 +31,7 @@ export async function enqueueTelegramNotification({
   const nextAttemptAt = new Date(Date.now() + delaySeconds * 1000).toISOString();
 
   if (!admin) {
-    // If Supabase admin is not configured, fall back to direct send
-    const res = await sendTelegramMessage(botType, chatIdStr, payload);
-    return { success: res.ok, error: res.description };
+    return { success: false, error: "Supabase outbox is unavailable; notification was not sent" };
   }
 
   try {
@@ -63,18 +61,20 @@ export async function enqueueTelegramNotification({
         return { success: true };
       }
       console.error("[Outbox] Failed to enqueue notification:", error);
-      // Fallback: try immediate direct send
-      const directRes = await sendTelegramMessage(botType, chatIdStr, payload);
-      return { success: directRes.ok, error: directRes.description };
+      // Never bypass durable idempotency after an ambiguous insert failure.
+      return { success: false, error: "Notification could not be persisted to the outbox" };
     }
 
     const outboxId = data.id;
 
-    // Trigger non-blocking asynchronous dispatch
+    // Attempt immediate delivery before the request finishes. Failed deliveries remain
+    // persisted as failed outbox rows for the worker/retry path.
     if (delaySeconds <= 0) {
-      dispatchOutboxItem(outboxId).catch((err) => {
-        console.error(`[Outbox] Background dispatch failed for ${outboxId}:`, err);
-      });
+      try {
+        await dispatchOutboxItem(outboxId);
+      } catch (err) {
+        console.error(`[Outbox] Immediate dispatch failed for ${outboxId}:`, err);
+      }
     }
 
     return { success: true, outboxId };
@@ -101,7 +101,9 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
     return false;
   }
 
-  const attempts = (item.attempts || 0) + 1;
+  const attempts = item.status === "processing"
+    ? Math.max(1, item.attempts || 1)
+    : (item.attempts || 0) + 1;
   const maxAttempts = item.max_attempts || 5;
 
   const res = await sendTelegramMessage(item.bot_type as BotType, item.chat_id, item.payload);
@@ -112,6 +114,8 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
       .update({
         status: "sent",
         attempts,
+        locked_until: null,
+        last_error: null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", outboxId);
@@ -183,7 +187,17 @@ export async function processOutboxBatch(limit = 20): Promise<{ claimed: number;
     p_lease_seconds: 60,
   });
 
-  if (error || !Array.isArray(items) || items.length === 0) {
+  if (error) {
+    console.error("[Outbox] claim_outbox_batch RPC failed:", error);
+    return { claimed: 0, sent: 0, failed: 1 };
+  }
+
+  if (!Array.isArray(items)) {
+    console.error("[Outbox] claim_outbox_batch returned an invalid payload");
+    return { claimed: 0, sent: 0, failed: 1 };
+  }
+
+  if (items.length === 0) {
     return { claimed: 0, sent: 0, failed: 0 };
   }
 

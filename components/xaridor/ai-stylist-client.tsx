@@ -10,7 +10,7 @@ import {
   Check,
   CreditCard,
   Copy,
-  ShoppingBag,
+
   ArrowRight,
   RefreshCw,
   Lightbulb,
@@ -53,7 +53,7 @@ export function AiStylistClient() {
   const [requireAuth, setRequireAuth] = useState(false);
   const [copiedCard, setCopiedCard] = useState(false);
   const [guestId, setGuestId] = useState<string>("");
-  const [usageLoaded, setUsageLoaded] = useState(false);
+
 
   // Fetch actual usage count from server on mount
   useEffect(() => {
@@ -77,7 +77,7 @@ export function AiStylistClient() {
       } catch {
         // Silently fail — will show default 5
       } finally {
-        setUsageLoaded(true);
+
       }
     })();
   }, []);

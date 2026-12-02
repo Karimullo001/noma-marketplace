@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     let body: {
       prompt: string;
       gender?: string;
-      guestId?: string;
+
     };
 
     try {
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "So'rov ma'lumotlari noto'g'ri" }, { status: 400 });
     }
 
-    const { prompt, gender, guestId } = body;
+    const { prompt, gender } = body;
     if (!prompt || typeof prompt !== "string" || prompt.trim().length < 3) {
       return NextResponse.json(
         { ok: false, error: "Iltimos, kiyinish uslubi yoki tadbir haqida batafsilroq yozing." },

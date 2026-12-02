@@ -9,7 +9,6 @@ import {
   Store as StoreIcon,
   AlertTriangle,
   Loader2,
-  CheckCircle2,
   Clock,
   Phone,
   MapPin,

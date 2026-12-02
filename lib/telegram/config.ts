@@ -3,11 +3,20 @@
  * Read credentials strictly from environment variables.
  */
 
+const configuredAdminChatIds = Array.from(
+  new Set(
+    (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean)
+  )
+);
+
 export const TELEGRAM_CONFIG = {
   // Bot Tokens
   customerBotToken: process.env.TELEGRAM_CUSTOMER_BOT_TOKEN || "",
   sellerBotToken: process.env.TELEGRAM_SELLER_BOT_TOKEN || "",
-  adminBotToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || "",
+  adminBotToken: process.env.TELEGRAM_ADMIN_BOT_TOKEN || "",
   paymentBotToken: process.env.TELEGRAM_PAYMENT_BOT_TOKEN || "",
 
   // Bot Usernames
@@ -16,9 +25,9 @@ export const TELEGRAM_CONFIG = {
   adminBotUsername: "nomaadmin_bot",
   paymentBotUsername: process.env.TELEGRAM_PAYMENT_BOT_USERNAME || "noma_tolovbot",
 
-  // Admin Chat IDs (strictly protected, supports multiple admins)
-  adminChatId: (process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163").split(",")[0].trim(),
-  adminChatIds: (process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163").split(",").map(id => id.trim()).filter(Boolean),
+  // Admin identities come from deployment configuration; never use source defaults.
+  adminChatId: configuredAdminChatIds[0] || "",
+  adminChatIds: configuredAdminChatIds,
 
   // Webhook secrets for request verification (per-bot with shared fallback)
   webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "",

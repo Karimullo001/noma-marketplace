@@ -22,6 +22,7 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
         subtotal,
         delivery_fee,
         total_amount,
+        payment_method,
         status,
         customer_name,
         customer_phone,
@@ -46,8 +47,8 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
         items:order_items (
           id,
           product_name,
-          variant_size,
-          variant_color,
+          size,
+          color,
           quantity,
           unit_price,
           total_price,
@@ -77,8 +78,8 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
     const items = (order.items || []) as Array<{
       id: string;
       product_name: string;
-      variant_size: string;
-      variant_color: string;
+      size: string;
+      color: string;
       quantity: number;
       unit_price: number;
       total_price: number;
@@ -92,17 +93,21 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
       const itemsList = items
         .map(
           (it, idx) =>
-            `${idx + 1}. <b>${it.product_name}</b>\n   O'lcham: ${it.variant_size} | Rang: ${it.variant_color}\n   ${it.quantity} dona x ${formatPrice(it.unit_price)} = ${formatPrice(it.total_price)}`
+            `${idx + 1}. <b>${it.product_name}</b>\n   O'lcham: ${it.size} | Rang: ${it.color}\n   ${it.quantity} dona x ${formatPrice(it.unit_price)} = ${formatPrice(it.total_price)}`
         )
         .join("\n\n");
 
       const totalSum = order.total_amount || order.subtotal;
+      const paymentLabel = order.payment_method === "card_on_delivery"
+        ? "Karta orqali (yetkazib berishda)"
+        : "Naqd pul (yetkazib berishda)";
       const notes = order.delivery_notes ? `\n📝 <b>Izoh:</b> ${order.delivery_notes}` : "";
 
       const sellerText =
         `🔔 <b>YANGI BUYURTMA #${order.order_number}</b>\n\n` +
         `🏪 <b>Do'kon:</b> ${store.name}\n\n` +
         `📦 <b>Mahsulotlar:</b>\n${itemsList}\n\n` +
+        `💳 <b>To'lov:</b> ${paymentLabel}\n` +
         `💰 <b>Jami summa:</b> ${formatPrice(totalSum)}\n\n` +
         `👤 <b>Xaridor:</b> ${order.customer_name}\n` +
         `📞 <b>Telefon:</b> ${order.customer_phone}\n` +

@@ -27,7 +27,7 @@ export async function GET() {
   let dbOk = false;
   let oldestOutboxAgeSec: number | null = null;
   let failedJobsCount = 0;
-  let cronTimes: Record<string, unknown> = {};
+  const cronTimes: Record<string, unknown> = {};
 
   if (admin) {
     try {

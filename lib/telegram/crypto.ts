@@ -1,6 +1,5 @@
 import crypto from "crypto";
 import type { TelegramUser } from "./types";
-import { TELEGRAM_CONFIG } from "./config";
 
 /**
  * Validates Telegram Mini App WebApp initData string using HMAC-SHA256.
@@ -9,7 +8,7 @@ import { TELEGRAM_CONFIG } from "./config";
 export function validateTelegramWebAppData(
   initData: string,
   botToken: string,
-  maxAgeSeconds: number = 86400 // Default: 24 hours freshness
+  maxAgeSeconds: number = 300 // Default: 5 minutes freshness
 ): {
   valid: boolean;
   user?: TelegramUser;
@@ -61,18 +60,35 @@ export function validateTelegramWebAppData(
 
     // Check auth_date freshness
     const authDateStr = params.get("auth_date");
-    const authDate = authDateStr ? parseInt(authDateStr, 10) : 0;
+    const authDate = authDateStr ? Number(authDateStr) : 0;
     const now = Math.floor(Date.now() / 1000);
+    const allowedClockSkewSeconds = 30;
 
-    if (!authDate || now - authDate > maxAgeSeconds) {
-      return { valid: false, error: "Authentication data expired" };
+    if (
+      !Number.isSafeInteger(authDate) ||
+      authDate <= 0 ||
+      !Number.isFinite(maxAgeSeconds) ||
+      maxAgeSeconds < 0 ||
+      authDate > now + allowedClockSkewSeconds ||
+      now - authDate > maxAgeSeconds
+    ) {
+      return { valid: false, error: "Authentication data expired or invalid" };
     }
 
-    // Parse user object
+    // Parse and minimally validate the signed Telegram user payload.
     let user: TelegramUser | undefined;
     const userStr = params.get("user");
     if (userStr) {
-      user = JSON.parse(userStr);
+      const parsedUser = JSON.parse(userStr) as Partial<TelegramUser>;
+      if (
+        !parsedUser ||
+        typeof parsedUser !== "object" ||
+        !Number.isSafeInteger(parsedUser.id) ||
+        (parsedUser.id as number) <= 0
+      ) {
+        return { valid: false, error: "Invalid Telegram user payload" };
+      }
+      user = parsedUser as TelegramUser;
     }
 
     return {
@@ -95,7 +111,7 @@ export function validateTelegramWebAppData(
 export function validateTelegramWebAppDataMultiToken(
   initData: string,
   preferredBotToken?: string,
-  maxAgeSeconds: number = 86400
+  maxAgeSeconds: number = 300
 ): {
   valid: boolean;
   user?: TelegramUser;
@@ -104,47 +120,20 @@ export function validateTelegramWebAppDataMultiToken(
   error?: string;
   matchedBot?: string;
 } {
-  if (!initData) {
-    return { valid: false, error: "Missing initData" };
+  if (!preferredBotToken) {
+    return { valid: false, error: "A bot-specific token is required" };
   }
 
-  // Build ordered list: preferred token first, then all others (deduplicated)
-  const tokenMap: Array<{ label: string; token: string }> = [];
-  const seen = new Set<string>();
+  const result = validateTelegramWebAppData(initData, preferredBotToken, maxAgeSeconds);
+  return result.valid ? { ...result, matchedBot: "preferred" } : result;
+}
 
-  if (preferredBotToken && preferredBotToken.length > 10) {
-    tokenMap.push({ label: "preferred", token: preferredBotToken });
-    seen.add(preferredBotToken);
+function getTelegramLinkCodePepper(): string {
+  const pepper = (process.env.CODE_HASH_PEPPER || process.env.INVITATION_PEPPER)?.trim();
+  if (!pepper || pepper.length < 32) {
+    throw new Error("CODE_HASH_PEPPER must be configured with at least 32 characters");
   }
-
-  const allTokens = [
-    { label: "customer", token: TELEGRAM_CONFIG.customerBotToken },
-    { label: "seller", token: TELEGRAM_CONFIG.sellerBotToken },
-    { label: "admin", token: TELEGRAM_CONFIG.adminBotToken },
-  ];
-
-  for (const t of allTokens) {
-    if (t.token && t.token.length > 10 && !seen.has(t.token)) {
-      tokenMap.push(t);
-      seen.add(t.token);
-    }
-  }
-
-  if (tokenMap.length === 0) {
-    return { valid: false, error: "No bot tokens configured" };
-  }
-
-  let lastError = "Invalid cryptographic signature";
-
-  for (const { label, token } of tokenMap) {
-    const result = validateTelegramWebAppData(initData, token, maxAgeSeconds);
-    if (result.valid) {
-      return { ...result, matchedBot: label };
-    }
-    lastError = result.error || lastError;
-  }
-
-  return { valid: false, error: lastError };
+  return pepper;
 }
 
 /**
@@ -165,11 +154,7 @@ export function generateTelegramLinkCode(): {
   }
   const plaintextCode = `LINK-${codePart.slice(0, 4)}-${codePart.slice(4, 8)}`;
 
-  const pepper =
-    process.env.CODE_HASH_PEPPER ||
-    process.env.INVITATION_PEPPER ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "noma-telegram-link-pepper";
+  const pepper = getTelegramLinkCodePepper();
 
   const codeHash = crypto
     .createHmac("sha256", pepper)
@@ -188,11 +173,7 @@ export function generateTelegramLinkCode(): {
 }
 
 export function hashTelegramLinkCode(plaintextCode: string): string {
-  const pepper =
-    process.env.CODE_HASH_PEPPER ||
-    process.env.INVITATION_PEPPER ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "noma-telegram-link-pepper";
+  const pepper = getTelegramLinkCodePepper();
 
   return crypto
     .createHmac("sha256", pepper)
