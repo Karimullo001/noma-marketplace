@@ -204,6 +204,7 @@ The remediation branch deliberately does not claim that these product capabiliti
 8. The timestamp migration corrects future defaults and trigger writes; existing historic `timestamptz` values are not automatically backfilled. Audit existing data before any conversion.
 9. The GitHub repository remains public. This branch removes hard-coded admin ID fallbacks and weak link-code pepper fallbacks, but repository visibility and a full historical secret scan still need owner review. Rotate any real credential ever committed to Git.
 10. The normal PR CI now fails if `npm audit` reports any vulnerability. Re-run CI on the exact final PR head before merge; the audit check alone does not prove all runtime dependencies and external services are safe.
+11. The hardening SQL migration has **not** been executed against a staging Postgres database. Current CI verifies application code, static migration invariants, tests and build, but does not execute the PL/pgSQL migration against a real database. Creating a separate staging Supabase project, reconciling migration history, applying the migration there and running the SQL verification/smoke matrix is a mandatory merge blocker.
 
 ## 8. Rollback and incident handling
 
