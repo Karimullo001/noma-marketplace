@@ -51,7 +51,7 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
 
   const inStockVariants = (product.variants || []).filter((variant) => variant.stock_quantity > 0);
   const availableSizes = Array.from(new Set(inStockVariants.map((variant) => variant.size)));
-  const availableColors = Array.from(new Set(inStockVariants.map((variant) => variant.color).filter(Boolean)));
+  const availableColors = Array.from(new Map(inStockVariants.map((variant) => [variant.color, { name: variant.color, hex: variant.color_hex }])).values());
   const totalStock = inStockVariants.reduce((sum, variant) => sum + variant.stock_quantity, 0);
   const coverImage = product.images?.[0];
   const productHref = `/xaridor/mahsulot/${product.slug}`;
@@ -127,11 +127,11 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           <div className="buyer-swatches" aria-label="Mavjud ranglar">
             {availableColors.slice(0, 3).map((color, index) => (
               <span
-                key={`${color}-${index}`}
+                key={`${color.name}-${index}`}
                 className="buyer-swatch"
-                style={{ backgroundColor: getSwatchColor(color) }}
-                title={color}
-                aria-label={`Rang: ${color}`}
+                style={{ backgroundColor: color.hex || getSwatchColor(color.name) }}
+                title={color.name}
+                aria-label={`Rang: ${color.name}`}
               />
             ))}
             {availableColors.length > 3 && (
