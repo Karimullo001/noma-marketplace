@@ -16,6 +16,8 @@ The connected Supabase project is `yanwcmsmdwrfunxzvhwi`. At audit time it was t
 - The code now fails closed when `VERCEL_ENV=preview` and the configured URL points to the known Production project reference. This is a guardrail, not a substitute for staging.
 - The new migration is forward-only. It does not include an automatic down migration.
 
+**Production snapshot observed on 2026-12-02 (read-only):** one store exists and none has an admin-verified map location; 5 profiles exist, 3 have linked Telegram IDs, and 0 have verified phone hashes; AI balance, AI usage, subscriptions, and orders currently have no rows. This is not test data and was not modified. Until SMS is configured/verified and the store location is confirmed, the free AI trial and checkout safeguards will block those flows by design.
+
 ## 2. Changes included in this branch
 
 ### Database and authorization
@@ -31,6 +33,7 @@ The connected Supabase project is `yanwcmsmdwrfunxzvhwi`. At audit time it was t
 - Adds checkout idempotency storage and an RPC wrapper: a retry with the same user/key/payload returns the original order; a different payload with the same key returns a conflict. Daily cleanup removes keys older than 30 days.
 - Allows `card_on_delivery` as a distinct order and payment-record method. It means card payment to the seller at delivery; it is not an online card gateway.
 - Enforces store coordinate pairs and valid latitude/longitude ranges in the database; store approval requires admin-verified coordinates.
+- Returns only known checkout business-rule errors to the buyer; unexpected SQL/constraint errors are logged as a SQLSTATE warning and returned as a generic server error.
 - Allows `payment` as a notification outbox bot type, fixes the outbox claim state, increments attempts when a lease is claimed, and dead-letters stale final attempts.
 - Adds an atomic database rate-limit RPC for shared Vercel/serverless instances.
 - Adds a service-role-only RPC for one-time Admin Telegram account linking.
@@ -55,6 +58,7 @@ The connected Supabase project is `yanwcmsmdwrfunxzvhwi`. At audit time it was t
 - The Admin dashboard now has a Telegram / 2FA setup page. It creates a one-time, 10-minute linking code; the code is stored as a hash.
 - Telegram update idempotency is fail-closed if the service-role client or database write is unavailable. If a webhook handler catches a processing failure after claiming an update, it releases that claim and returns HTTP 503 so Telegram can retry. A hard process termination before the catch handler runs can still leave a claim until the seven-day cleanup; a lease-based state machine remains future work.
 - The outbox is dispatched only after the worker claims a processing lease. Delivery semantics are **at-least-once**, not exactly-once: a process crash after Telegram accepts a message but before the database acknowledgement can result in a duplicate retry.
+- Daily cleanup deletes Telegram processed-update claims older than 7 days and checkout idempotency records older than 30 days. It returns 503 if database deletion or heartbeat persistence fails.
 - Jobs are intentionally not claimed until a real job-handler registry exists. The payment-SLA placeholder is explicitly reported as unimplemented rather than as a successful check.
 
 ### CI and backups
@@ -158,6 +162,7 @@ Run on staging with test accounts and test bots only:
 - **Catalog moderation:** an unapproved store and a pending/rejected/hidden product do not appear in public catalog queries; approved products in approved active stores do.
 - **Seller authorization:** a seller cannot directly update product moderation, rating, report, sales, store verification, store metrics, stock-reserved, profile role, Telegram IDs, or order payment state through the anon/authenticated Supabase keys.
 - **Checkout:** another customer's cart cannot be checked out by changing a request body; stock decrement remains atomic; pending/rejected/hidden products and unverified stores are rejected; delivery fee and distance match the configured zone; a repeated key with the same payload returns the same order response, while a different payload with that key returns 409.
+- **AI quota:** a new `subscriptions.period_end` resets monthly usage once; daily cap follows Asia/Tashkent date; an older-period refund cannot reduce the current period; failed generation refunds quota once.
 - **Store onboarding:** admin enters the seller's real Google Maps latitude/longitude, verifies the pin, and only then approves the store. Never use example or guessed coordinates.
 - **Order states:** exercise legacy status updates and v2 state transitions; verify the two order status columns stay in sync for delivery and pickup.
 - **Payment approval:** unauthenticated Telegram user, allow-listed user without active admin row, inactive admin, wrong role, or expired TOTP session cannot approve; active payment reviewer with fresh TOTP can approve exactly once.
