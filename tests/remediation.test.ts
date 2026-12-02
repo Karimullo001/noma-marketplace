@@ -262,6 +262,13 @@ describe("Phase 1 production remediation", () => {
     expect(sql).toContain("FROM public.orders");
     expect(sql).toContain("FOR UPDATE");
     expect(sql).toContain("UPDATE public.payment_records");
+    expect(sql).toContain("v_order.status = 'delivered'");
+    expect(sql).toContain("v_order.payment_method IN ('cash_on_delivery', 'card_on_delivery')");
+    expect(sql).toContain("FROM public.profiles");
+    expect(sql).toContain("INTO v_customer_chat_id");
+    expect(sql).toContain("INSERT INTO public.notifications_outbox");
+    expect(sql).toContain("'order_payment_received:' || p_order_id::text");
+    expect(sql).toContain("ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.transition_payment(UUID,UUID,TEXT)");
     expect(sql).toContain("v_total,p_payment_method,'pay_on_delivery'");
     expect(paymentApi).toContain('requireRole(["seller"])');
