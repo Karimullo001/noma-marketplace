@@ -5,7 +5,7 @@ import {
   answerTelegramCallbackQuery,
   editTelegramMessageText,
 } from "@/lib/telegram/client";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, releaseProcessedUpdate } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logEvent, hashForLog } from "@/lib/logger";
@@ -18,12 +18,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  let updateId: number | undefined;
   try {
     if (!verifyBotWebhookSecret("payment", req.headers.get("x-telegram-bot-api-secret-token"))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("payment", update.update_id);
       if (!claimed) {
@@ -208,11 +210,21 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     logEvent("error", "payment_webhook_error", {
       bot: "payment",
+      update_id: updateId,
       latency_ms: Date.now() - startedAt,
       error: err instanceof Error ? err.message : UZ_MESSAGES.common.tempError,
     });
-    const retryable = err instanceof Error && err.message === "TELEGRAM_IDEMPOTENCY_UNAVAILABLE";
-    return NextResponse.json({ ok: false }, { status: retryable ? 503 : 200 });
+    if (typeof updateId === "number") {
+      try {
+        await releaseProcessedUpdate("payment", updateId);
+      } catch (releaseError) {
+        logEvent("error", "payment_webhook_claim_release_failed", {
+          update_id: updateId,
+          error: releaseError instanceof Error ? releaseError.message : "Unknown release error",
+        });
+      }
+    }
+    return NextResponse.json({ ok: false, error: "Temporary processing failure" }, { status: 503 });
   }
 }
 
