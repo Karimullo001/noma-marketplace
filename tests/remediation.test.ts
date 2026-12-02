@@ -149,6 +149,29 @@ describe("Phase 1 production remediation", () => {
     expect(profileApi).not.toContain("computeBlindIndex(phone)");
   });
 
+  it("uses transactional checkout idempotency and validates catalog, stock and delivery", () => {
+    const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
+    const route = read("app/api/xaridor/checkout/route.ts");
+    const client = read("components/xaridor/checkout-client.tsx");
+
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS public.checkout_idempotency");
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.checkout_cart_idempotent");
+    expect(sql).toContain("ON CONFLICT(customer_id,idempotency_key) DO NOTHING");
+    expect(sql).toContain("idempotency_key_reused");
+    expect(sql).toContain("moderation_status <> 'approved'");
+    expect(sql).toContain("verification_status <> 'approved'");
+    expect(sql).toContain("stock_quantity-COALESCE(reserved,0)");
+    expect(sql).toContain("delivery_fee_zones");
+    expect(sql).toContain("location_verified_at");
+    expect(sql).toContain("'card_on_delivery'::text");
+    expect(route).toContain('rpc("checkout_cart_idempotent"');
+    expect(route).toContain('status === "idempotency_key_reused" ? 409 : 400');
+    expect(route).not.toContain('.from("app_settings")');
+    expect(client).toContain('X-Idempotency-Key');
+    expect(client).toContain("idempotencyRef.current");
+    expect(client).toContain("if (!coords)");
+  });
+
   it("fails backup when secrets or encrypted artifacts are missing", () => {
     const workflow = read(".github/workflows/backup.yml");
     expect(workflow).toContain("exit 1");
