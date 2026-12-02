@@ -126,7 +126,7 @@ export function SavatClient({ initialItems }: { initialItems: CartItem[] }) {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <div className="inline-flex items-center border border-border rounded-lg bg-background">
+                        <div className="buyer-cart-qty inline-flex items-center border border-border rounded-lg bg-background">
                           <button
                             type="button"
                             disabled={busyId === item.id}
@@ -164,7 +164,7 @@ export function SavatClient({ initialItems }: { initialItems: CartItem[] }) {
           ))}
         </div>
 
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-border p-6 space-y-4 sticky top-32">
+        <div className="buyer-cart-summary lg:col-span-4 bg-white rounded-2xl border border-border p-6 space-y-4 sticky top-32">
           <h2 className="text-base font-bold text-primary pb-3 border-b border-border">
             Savat xulosasi
           </h2>
@@ -183,7 +183,7 @@ export function SavatClient({ initialItems }: { initialItems: CartItem[] }) {
           </div>
           <Link
             href="/xaridor/buyurtma"
-            className="w-full py-3.5 rounded-xl bg-accent hover:bg-accent-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition"
+            className="buyer-cart-cta w-full py-3.5 rounded-xl bg-accent hover:bg-accent-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition"
           >
             Buyurtma berish <ArrowRight className="w-4 h-4" />
           </Link>
