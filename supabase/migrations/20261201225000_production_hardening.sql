@@ -562,7 +562,7 @@ BEGIN
 
   v_coords := regexp_match(
     p_delivery_address,
-    '\[Xarita:[[:space:]]*(-?[0-9]+(\.[0-9]+)?),[[:space:]]*(-?[0-9]+(\.[0-9]+)?)\]'
+    '[[]Xarita:[[:space:]]*(-?[0-9]+([.][0-9]+)?),[[:space:]]*(-?[0-9]+([.][0-9]+)?)[]]'
   );
   IF v_coords IS NULL THEN
     RETURN jsonb_build_object('success', false, 'message', 'Yetkazib berish manzilini xaritada belgilang.');
@@ -805,6 +805,201 @@ REVOKE EXECUTE ON FUNCTION public.checkout_cart_idempotent(TEXT,UUID,TEXT,TEXT,T
 GRANT EXECUTE ON FUNCTION public.checkout_cart_idempotent(TEXT,UUID,TEXT,TEXT,TEXT,TEXT,TEXT,TEXT)
   TO service_role;
 
-COMMIT;
+
+-- AI usage needs a real subscription-period boundary. Without this, monthly_used
+-- would remain exhausted forever after the first subscription period.
+ALTER TABLE public.look_usage
+  ADD COLUMN IF NOT EXISTS billing_period_end TIMESTAMPTZ;
+
+-- Preserve current-period usage while seeding the balance period for existing
+-- linked subscribers. New accounts will be initialized by consume_look().
+UPDATE public.ai_look_balances AS b
+SET monthly_period_end = s.period_end,
+    updated_at = NOW()
+FROM public.profiles AS p
+JOIN public.subscriptions AS s
+  ON s.owner_type = 'user'
+ AND s.owner_id = p.telegram_id
+ AND s.kind = 'ai_plan'
+ AND s.status IN ('active', 'grace')
+WHERE p.telegram_id IS NOT NULL
+  AND b.telegram_id = 'user:' || p.id::text
+  AND b.monthly_period_end IS NULL;
+
+-- Replace the old five-argument RPC. The API passes the active subscription
+-- period_end so the balance is reset exactly once per billing period.
+DROP FUNCTION IF EXISTS public.consume_look(TEXT,TEXT,INT,INT,TEXT);
+
+CREATE OR REPLACE FUNCTION public.consume_look(
+  p_telegram_id TEXT,
+  p_plan TEXT,
+  p_monthly_limit INT,
+  p_daily_cap INT,
+  p_model TEXT DEFAULT 'gpt-4o-mini',
+  p_period_end TIMESTAMPTZ DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $ai_consume$
+DECLARE
+  v_bal RECORD;
+  v_today DATE := (NOW() AT TIME ZONE 'Asia/Tashkent')::date;
+  v_daily INT;
+  v_chosen TEXT;
+  v_usage_id UUID;
+BEGIN
+  IF NULLIF(BTRIM(p_telegram_id), '') IS NULL
+     OR COALESCE(p_monthly_limit, 0) < 0
+     OR COALESCE(p_daily_cap, 0) < 0 THEN
+    RETURN jsonb_build_object('success', false, 'reason', 'invalid_quota_request');
+  END IF;
+
+  IF p_monthly_limit > 0 AND p_period_end IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'reason', 'subscription_period_missing');
+  END IF;
+
+  INSERT INTO public.ai_look_balances (telegram_id)
+  VALUES (p_telegram_id)
+  ON CONFLICT (telegram_id) DO NOTHING;
+
+  SELECT *
+  INTO v_bal
+  FROM public.ai_look_balances
+  WHERE telegram_id = p_telegram_id
+  FOR UPDATE;
+
+  IF p_monthly_limit > 0
+     AND v_bal.monthly_period_end IS DISTINCT FROM p_period_end THEN
+    UPDATE public.ai_look_balances
+    SET monthly_used = 0,
+        monthly_period_end = p_period_end,
+        updated_at = NOW()
+    WHERE telegram_id = p_telegram_id
+    RETURNING * INTO v_bal;
+  END IF;
+
+  v_daily := CASE
+    WHEN v_bal.daily_date = v_today THEN v_bal.daily_used
+    ELSE 0
+  END;
+
+  -- Trial balance is consumed first, as defined in the product rules.
+  IF v_bal.trial_remaining > 0 THEN
+    UPDATE public.ai_look_balances
+    SET trial_remaining = trial_remaining - 1,
+        updated_at = NOW()
+    WHERE telegram_id = p_telegram_id;
+    v_chosen := 'trial';
+
+  -- Paid monthly allowance is period-scoped and has a separate daily cap.
+  ELSIF p_monthly_limit > 0 AND v_bal.monthly_used < p_monthly_limit THEN
+    IF v_daily >= p_daily_cap THEN
+      RETURN jsonb_build_object('success', false, 'reason', 'daily_cap_reached');
+    END IF;
+
+    UPDATE public.ai_look_balances
+    SET monthly_used = monthly_used + 1,
+        daily_used = v_daily + 1,
+        daily_date = v_today,
+        updated_at = NOW()
+    WHERE telegram_id = p_telegram_id;
+    v_chosen := 'monthly';
+
+  -- Purchased packs are independent of monthly subscription quota.
+  ELSIF v_bal.pack_remaining > 0
+    AND (v_bal.pack_expires_at IS NULL OR v_bal.pack_expires_at > NOW()) THEN
+    UPDATE public.ai_look_balances
+    SET pack_remaining = pack_remaining - 1,
+        updated_at = NOW()
+    WHERE telegram_id = p_telegram_id;
+    v_chosen := 'pack';
+
+  ELSE
+    RETURN jsonb_build_object('success', false, 'reason', 'limit_exhausted');
+  END IF;
+
+  INSERT INTO public.look_usage (
+    telegram_id, balance_type, plan, model, billing_period_end
+  )
+  VALUES (
+    p_telegram_id, v_chosen, p_plan, COALESCE(p_model, 'gpt-4o-mini'),
+    CASE WHEN v_chosen = 'monthly' THEN p_period_end ELSE NULL END
+  )
+  RETURNING id INTO v_usage_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'usage_id', v_usage_id,
+    'balance_type', v_chosen
+  );
+END;
+$ai_consume$;
+
+CREATE OR REPLACE FUNCTION public.refund_look(p_usage_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $ai_refund$
+DECLARE
+  v_usage RECORD;
+  v_today DATE := (NOW() AT TIME ZONE 'Asia/Tashkent')::date;
+BEGIN
+  SELECT *
+  INTO v_usage
+  FROM public.look_usage
+  WHERE id = p_usage_id
+    AND refunded = FALSE
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN FALSE;
+  END IF;
+
+  IF v_usage.balance_type = 'trial' THEN
+    UPDATE public.ai_look_balances
+    SET trial_remaining = trial_remaining + 1,
+        updated_at = NOW()
+    WHERE telegram_id = v_usage.telegram_id;
+
+  ELSIF v_usage.balance_type = 'monthly' THEN
+    -- Do not decrement a newly renewed period for a failure from the previous
+    -- period. Daily usage is decremented only on the same Tashkent calendar day.
+    UPDATE public.ai_look_balances
+    SET monthly_used = GREATEST(0, monthly_used - 1),
+        daily_used = CASE
+          WHEN daily_date = v_today THEN GREATEST(0, daily_used - 1)
+          ELSE daily_used
+        END,
+        updated_at = NOW()
+    WHERE telegram_id = v_usage.telegram_id
+      AND monthly_period_end IS NOT DISTINCT FROM v_usage.billing_period_end;
+
+  ELSIF v_usage.balance_type = 'pack' THEN
+    UPDATE public.ai_look_balances
+    SET pack_remaining = pack_remaining + 1,
+        updated_at = NOW()
+    WHERE telegram_id = v_usage.telegram_id;
+  END IF;
+
+  UPDATE public.look_usage
+  SET refunded = TRUE,
+      is_fallback = TRUE
+  WHERE id = p_usage_id;
+
+  RETURN TRUE;
+END;
+$ai_refund$;
+
+REVOKE EXECUTE ON FUNCTION public.consume_look(TEXT,TEXT,INT,INT,TEXT,TIMESTAMPTZ)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_look(TEXT,TEXT,INT,INT,TEXT,TIMESTAMPTZ)
+  TO service_role;
+REVOKE EXECUTE ON FUNCTION public.refund_look(UUID)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.refund_look(UUID)
+  TO service_role;
 
 COMMIT;
