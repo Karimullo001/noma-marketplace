@@ -139,6 +139,10 @@ describe("Phase 1 production remediation", () => {
     expect(aiRoute).toContain('hidden_due_to_reports", false');
     expect(aiRoute).toContain('store.verification_status", "approved"');
     expect(aiRoute).toContain("stock_quantity");
+    expect(aiRoute).toContain("maxAttempts: 5");
+    expect(aiRoute).toContain("windowMinutes: 1");
+    expect(aiRoute).toContain("new Set(ids).size === ids.length");
+    expect(aiRoute).toContain('product.gender === "unisex"');
     expect(aiRoute).not.toContain('.from("audit_logs")');
     expect(aiRoute).not.toContain("5614 6803 0152 3011");
     expect(aiRoute).not.toContain("PAYMENT_CARD");
