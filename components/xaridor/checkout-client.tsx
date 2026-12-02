@@ -45,6 +45,8 @@ export function CheckoutClient({
   const [city, setCity] = useState(defaultAddr?.city || APP_CONFIG.defaultCity);
   const [address, setAddress] = useState(defaultAddr?.street_address || "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [latitudeInput, setLatitudeInput] = useState("");
+  const [longitudeInput, setLongitudeInput] = useState("");
   const [locating, setLocating] = useState(false);
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
@@ -71,6 +73,22 @@ export function CheckoutClient({
   const groups = Array.from(storeMap.values());
   const grandSubtotal = groups.reduce((s, g) => s + g.subtotal, 0);
 
+  const handleManualCoordinates = (latText: string, lngText: string) => {
+    setLatitudeInput(latText);
+    setLongitudeInput(lngText);
+    if (!latText.trim() || !lngText.trim()) {
+      setCoords(null);
+      return;
+    }
+    const lat = Number(latText);
+    const lng = Number(lngText);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setCoords(null);
+      return;
+    }
+    setCoords({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) });
+  };
+
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
       setError("Brauzeringiz joylashuvni aniqlashni qo'llab-quvvatlamaydi.");
@@ -83,6 +101,8 @@ export function CheckoutClient({
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         setCoords({ lat, lng });
+        setLatitudeInput(String(lat));
+        setLongitudeInput(String(lng));
         if (!address.trim()) {
           setAddress(`Namangan (${lat}, ${lng})`);
         }
@@ -246,7 +266,7 @@ export function CheckoutClient({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-50 text-accent-700 hover:bg-accent-100 text-[11px] font-bold transition"
               >
                 {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
-                <span>{locating ? "Aniqlanmoqda..." : "Xaritadan belgilash"}</span>
+                <span>{locating ? "Aniqlanmoqda..." : "Joriy joylashuvimni aniqlash"}</span>
               </button>
             </div>
             <input
@@ -257,6 +277,39 @@ export function CheckoutClient({
               placeholder="Masalan: Boburshoh ko'chasi, 14-uy, 2-xonadon"
               className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
             />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-primary block mb-1">Google Maps kenglik (latitude) *</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  min="-90"
+                  max="90"
+                  inputMode="decimal"
+                  value={latitudeInput}
+                  onChange={(e) => handleManualCoordinates(e.target.value, longitudeInput)}
+                  placeholder="40.998000"
+                  className="w-full h-10 rounded-xl border border-border px-3 text-sm font-mono bg-background"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-primary block mb-1">Google Maps uzunlik (longitude) *</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  min="-180"
+                  max="180"
+                  inputMode="decimal"
+                  value={longitudeInput}
+                  onChange={(e) => handleManualCoordinates(latitudeInput, e.target.value)}
+                  placeholder="71.672000"
+                  className="w-full h-10 rounded-xl border border-border px-3 text-sm font-mono bg-background"
+                />
+              </div>
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Uy manzilingizni aniq belgilash uchun Google Maps’dagi pin’dan koordinatalarni nusxalab kiriting.
+            </p>
             {coords && (
               <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-[11px] text-emerald-900">
                 <span>📍 Xarita nuqtasi belgilandi: {coords.lat}, {coords.lng}</span>
