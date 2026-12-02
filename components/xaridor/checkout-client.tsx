@@ -9,6 +9,7 @@ import {
   AlertCircle,
   MapPin,
   Banknote,
+  CreditCard,
   ShieldCheck,
   Loader2,
 } from "lucide-react";
