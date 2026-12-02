@@ -251,6 +251,22 @@ describe("Phase 1 production remediation", () => {
     expect(client).toContain("Google Maps uzunlik (longitude)");
   });
 
+  it("separates marketplace GMV from confirmed seller payments in admin analytics", () => {
+    const dashboard = read("components/admin/admin-dashboard-client.tsx");
+    const miniApi = read("app/api/admin/mini-app/route.ts");
+    const telegramAdmin = read("app/api/telegram/admin/webhook/route.ts");
+    const miniPage = read("app/admin/tg/page.tsx");
+
+    for (const source of [dashboard, miniApi, telegramAdmin]) {
+      expect(source).toContain('"paid_to_seller", "paid"');
+      expect(source).toContain("outstandingPayment");
+    }
+    expect(dashboard).toContain("Sotuvchiga to'langan");
+    expect(dashboard).toContain("To'lov kutilmoqda");
+    expect(miniPage).toContain("paidToSellerTotal");
+    expect(miniPage).toContain("Sotuvchiga tushgan to'lov");
+  });
+
   it("expires checkout idempotency records and fails closed on cleanup errors", () => {
     const cleanup = read("app/api/cron/cleanup/route.ts");
     expect(cleanup).toContain('.from("checkout_idempotency").delete()');
