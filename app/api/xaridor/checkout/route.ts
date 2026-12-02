@@ -72,13 +72,16 @@ export async function POST(request: Request) {
     });
   }
 
-  // Trigger non-blocking Telegram notifications for created store orders
+  // Keep this request alive until the seller/customer Telegram notifications
+  // have at least been attempted and persisted to the outbox.
   if (Array.isArray(result.orders)) {
     for (const ord of result.orders) {
       if (ord.order_id) {
-        notifyOrderCreated(ord.order_id).catch((err) => {
+        try {
+          await notifyOrderCreated(ord.order_id);
+        } catch (err) {
           console.error("[Checkout] Failed to dispatch telegram notification:", err);
-        });
+        }
       }
     }
   }

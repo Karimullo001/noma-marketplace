@@ -67,11 +67,14 @@ export async function enqueueTelegramNotification({
 
     const outboxId = data.id;
 
-    // Trigger non-blocking asynchronous dispatch
+    // Attempt immediate delivery before the request finishes. Failed deliveries remain
+    // persisted as failed outbox rows for the worker/retry path.
     if (delaySeconds <= 0) {
-      dispatchOutboxItem(outboxId).catch((err) => {
-        console.error(`[Outbox] Background dispatch failed for ${outboxId}:`, err);
-      });
+      try {
+        await dispatchOutboxItem(outboxId);
+      } catch (err) {
+        console.error(`[Outbox] Immediate dispatch failed for ${outboxId}:`, err);
+      }
     }
 
     return { success: true, outboxId };
