@@ -109,6 +109,18 @@ export function AdminDashboardClient({
   const gmv = orders
     .filter((o) => !["cancelled", "rejected"].includes(o.status))
     .reduce((s, o) => s + Number(o.total_amount), 0);
+  const paidToSellerTotal = orders
+    .filter((o) =>
+      !["cancelled", "rejected"].includes(o.status) &&
+      ["paid_to_seller", "paid"].includes(o.payment_status)
+    )
+    .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
+  const outstandingPaymentTotal = orders
+    .filter((o) =>
+      !["cancelled", "rejected"].includes(o.status) &&
+      !["paid_to_seller", "paid", "refunded"].includes(o.payment_status)
+    )
+    .reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
   const completedOrders = orders.filter((o) => o.status === "delivered").length;
   const cancelledOrders = orders.filter((o) => o.status === "cancelled" || o.status === "rejected").length;
   const activeStores = stores.filter((s) => s.status === "active").length;
@@ -201,6 +213,8 @@ export function AdminDashboardClient({
         {tab === "analytics" && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <MetricCard label="Jami GMV" value={formatPrice(gmv)} />
+            <MetricCard label="Sotuvchiga to'langan" value={formatPrice(paidToSellerTotal)} />
+            <MetricCard label="To'lov kutilmoqda" value={formatPrice(outstandingPaymentTotal)} />
             <MetricCard label="Faol / Jami do'konlar" value={`${activeStores} / ${stores.length}`} />
             <MetricCard label="Xaridorlar" value={`${customers.length} ta`} />
             <MetricCard label="Mahsulotlar" value={`${products.length} ta`} />
