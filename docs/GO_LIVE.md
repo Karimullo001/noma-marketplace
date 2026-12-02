@@ -18,3 +18,7 @@
 | 13 | 4 Telegram webhook uchun secret, getWebhookInfo, update retry, duplicate, callback latency va outbox delivery staging'da tekshirilgan | ⬜ | Muhandis |
 | 14 | Production'ga rollout oldidan encrypted backup + restore drill bajarilgan; Production migration faqat staging pass va migration diff tasdiqlangandan keyin | ⬜ | Egasi |
 | 15 | To'lov modeli foydalanuvchiga aniq ko'rsatilgan: `card_on_delivery` — kuryerga/sotuvchiga yetkazishda karta; Click/Payme online gateway, escrow va seller payout hali alohida loyiha | ⬜ | Egasi |
+
+| 16 | Seller COD payment smoke-test: faqat o'z do'koni, faqat delivered order, faqat naqd/karta-yetkazish; order + payment ledger + audit bitta tranzaksiyada yangilanadi; duplicate tasdiq qayta xabar yubormaydi | ⬜ | Muhandis |
+| 17 | Unpaid Click/Payme order delivered bo'lmasligi; seller delivery fee'ni checkout'da tasdiqlangan qiymatdan o'zgartira olmasligi staging'da tekshirilgan | ⬜ | Muhandis |
+| 18 | Admin analytics'da GMV, sotuvchiga to'langan va to'lov kutilayotgan summalar alohida; Telegram admin statistikasi bilan mos | ⬜ | Muhandis |
