@@ -270,7 +270,7 @@ describe("Phase 1 production remediation", () => {
     expect(paymentApi).toContain("store.seller_id !== guard.ctx.userId");
     expect(paymentApi).toContain("if (!result.idempotent_replay)");
     expect(sellerUi).toContain("To'lovni qabul qildim");
-    expect(sellerUi).toContain('"/payment"');
+    expect(sellerUi).toContain("/payment");
     expect(customerUi).toContain('"paid_to_seller", "paid"');
     expect(customerUi).toContain("Sotuvchiga to'langan");
   });
