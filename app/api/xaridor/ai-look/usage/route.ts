@@ -53,7 +53,7 @@ export async function GET() {
     const balanceId = `user:${authData.user.id}`;
     const { data: balance, error: balanceError } = await admin
       .from("ai_look_balances")
-      .select("trial_remaining, monthly_used, daily_used, daily_date, pack_remaining")
+      .select("trial_remaining, monthly_used, monthly_period_end, daily_used, daily_date, pack_remaining")
       .eq("telegram_id", balanceId)
       .maybeSingle();
     if (balanceError) {
@@ -62,8 +62,9 @@ export async function GET() {
     }
 
     let plan: AiPlanTier = "free";
+    let subscription: { plan: string; status: string; period_end: string; grace_until: string | null } | null = null;
     if (profile.telegram_id) {
-      const { data: subscription, error: subscriptionError } = await admin
+      const { data, error: subscriptionError } = await admin
         .from("subscriptions")
         .select("plan, status, period_end, grace_until")
         .eq("owner_type", "user")
@@ -74,14 +75,18 @@ export async function GET() {
         console.error("[AI Look Usage] Subscription lookup failed:", subscriptionError.message);
         return NextResponse.json({ ok: false, error: "Obuna holatini tekshirib bo'lmadi." }, { status: 503 });
       }
+      subscription = data;
       plan = activePlan(subscription);
     }
 
     const trialRemaining = Number(balance?.trial_remaining ?? V2_CONFIG.aiFreeTrialLooks);
     const planConfig = plan === "free" ? null : V2_CONFIG.aiPlans[plan];
+    const monthlyUsed = planConfig && subscription?.period_end === balance?.monthly_period_end
+      ? Number(balance?.monthly_used || 0)
+      : 0;
     const monthlyRemaining = planConfig
       ? Math.max(0, Math.min(
-          planConfig.monthlyLimit - Number(balance?.monthly_used || 0),
+          planConfig.monthlyLimit - monthlyUsed,
           planConfig.dailyCap - (
             balance?.daily_date === new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" })
               ? Number(balance?.daily_used || 0)
