@@ -19,12 +19,13 @@ const responseSchema = z.object({
   look_title: z.string().trim().min(2).max(120),
   description: z.string().trim().min(2).max(1200),
   styling_tips: z.array(z.string().trim().min(2).max(250)).max(4),
-  selected_product_ids: z.array(z.string().uuid()).max(4),
+  selected_product_ids: z.array(z.string().uuid()).max(4).refine((ids) => new Set(ids).size === ids.length, "Duplicate product IDs are not allowed."),
 });
 
 type ProductRow = {
   id: string;
   name: string;
+  gender: string;
   base_price: number;
   discount_price: number | null;
   images: string[] | null;
@@ -37,6 +38,7 @@ type ProductRow = {
 type Product = {
   id: string;
   title: string;
+  gender: string;
   price: number;
   category: string;
   images: string[];
@@ -64,6 +66,7 @@ function mapProduct(row: ProductRow): Product {
   return {
     id: row.id,
     title: row.name,
+    gender: row.gender,
     price: Number(row.discount_price ?? row.base_price) || 0,
     category: category?.name || "Kiyim",
     images: Array.isArray(row.images) ? row.images : [],
@@ -128,9 +131,9 @@ export async function POST(req: NextRequest) {
     const balanceId = `user:${userId}`;
 
     const rateLimit = await checkAndIncrementRateLimit(admin, `ai-look:${userId}`, {
-      maxAttempts: 12,
-      windowMinutes: 60,
-      lockoutMinutes: 15,
+      maxAttempts: 5,
+      windowMinutes: 1,
+      lockoutMinutes: 1,
     });
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -180,7 +183,7 @@ export async function POST(req: NextRequest) {
 
     const { data: dbProducts, error: productsError } = await admin
       .from("products")
-      .select("id, name, base_price, discount_price, images, description, category:categories(name), store:stores!inner(name,status,verification_status), variants:product_variants(stock_quantity,reserved)")
+      .select("id, name, gender, base_price, discount_price, images, description, category:categories(name), store:stores!inner(name,status,verification_status), variants:product_variants(stock_quantity,reserved)")
       .eq("is_active", true)
       .eq("is_archived", false)
       .eq("moderation_status", "approved")
@@ -198,14 +201,22 @@ export async function POST(req: NextRequest) {
       .filter((p) => Array.isArray(p.variants) && p.variants.some((v) => Number(v.stock_quantity) > Number(v.reserved || 0)))
       .map(mapProduct);
 
+    const genderFilteredProducts = !parsed.data.gender
+      ? visibleProducts
+      : visibleProducts.filter((product) =>
+          product.gender === "unisex" ||
+          (parsed.data.gender === "Erkaklar" && (product.gender === "men" || product.gender === "sport")) ||
+          (parsed.data.gender === "Ayollar" && product.gender === "women")
+        );
+
     const relevantCategories = getRelevantCategories(parsed.data.prompt);
     const filteredProducts = relevantCategories.length
-      ? visibleProducts.filter((p) => {
+      ? genderFilteredProducts.filter((p) => {
           const category = p.category.toLowerCase();
           const title = p.title.toLowerCase();
           return relevantCategories.some((term) => category.includes(term) || title.includes(term));
         })
-      : visibleProducts;
+      : genderFilteredProducts;
 
     if (filteredProducts.length === 0) {
       return NextResponse.json({
