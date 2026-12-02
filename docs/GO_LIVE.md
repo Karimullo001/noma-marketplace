@@ -9,3 +9,12 @@
 | 5 | To'lov rekviziti (`/rekvizit`) tekshirilgan va jonli 1 000 so'mlik sinov o'tkazmasi + `/qaytarish` bajarilgan | ⬜ | Egasi |
 | 6 | Feature flag'lar sukut bo'yicha `false` — bosqichma-bosqich yoqish (`pickup_nudge` → `ai_stylist_v2` → `seller_subscriptions`) | ✅ | Muhandis |
 | 7 | `scripts/smoke.mjs` va `.github/workflows/backup.yml` (GitHub Secrets) faollashtirilgan | ⬜ | Egasi |
+
+| 8 | Alohida Supabase staging loyihasi yaratilgan; Vercel Preview faqat staging URL/anon/service-role ishlatadi; migration history staging'da reconciled | ⬜ | Egasi |
+| 9 | `npm audit`, typecheck, Vitest, production build va migration-specific regressiya testlari PR head'da green | ⬜ | Muhandis |
+| 10 | SMS provider sozlangan; SMS OTP ishlaydi; test profilida `phone_hash` tasdiqlangan; free AI trial faqat shundan keyin yoqiladi | ⬜ | Egasi |
+| 11 | Admin do'konning haqiqiy Google Maps koordinatasini tekshirgan; `location_verified_at` bor; delivery_mode, max_delivery_km, delivery_fee_zones va free-delivery limit tasdiqlangan | ⬜ | Admin |
+| 12 | Checkout staging'da naqd/karta-yetkazish, bir nechta store, delivery fee, stock/rezerv, takroriy idempotency request va out-of-zone manzil bilan sinovdan o'tgan | ⬜ | Muhandis |
+| 13 | 4 Telegram webhook uchun secret, getWebhookInfo, update retry, duplicate, callback latency va outbox delivery staging'da tekshirilgan | ⬜ | Muhandis |
+| 14 | Production'ga rollout oldidan encrypted backup + restore drill bajarilgan; Production migration faqat staging pass va migration diff tasdiqlangandan keyin | ⬜ | Egasi |
+| 15 | To'lov modeli foydalanuvchiga aniq ko'rsatilgan: `card_on_delivery` — kuryerga/sotuvchiga yetkazishda karta; Click/Payme online gateway, escrow va seller payout hali alohida loyiha | ⬜ | Egasi |
