@@ -59,6 +59,8 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
       }
       setEditingId(null);
       router.refresh();
+    } catch {
+      setError("Server bilan bog'lanib bo'lmadi. Qayta urinib ko'ring.");
     } finally {
       setSaving(false);
     }
@@ -226,14 +228,18 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
                     </select>
                   </div>
                   <div>
-                    <label className="font-semibold block mb-1">Yetkazish narxi (so&apos;m)</label>
+                    <label className="font-semibold block mb-1">Yetkazish narxi (checkoutda tasdiqlangan)</label>
                     <input
                       type="number"
                       min={0}
                       value={deliveryFee}
-                      onChange={(e) => setDeliveryFee(e.target.value)}
-                      className="w-full h-9 rounded-lg border border-border px-2.5 bg-white font-bold"
+                      readOnly
+                      aria-readonly="true"
+                      className="w-full h-9 rounded-lg border border-border px-2.5 bg-zinc-100 text-zinc-600 font-bold cursor-not-allowed"
                     />
+                    <p className="mt-1 text-[10px] text-muted-foreground">
+                      Bu narxni sotuvchi bir tomonlama o&apos;zgartira olmaydi.
+                    </p>
                   </div>
                   <div>
                     <label className="font-semibold block mb-1">Taxminiy yetkazish vaqti</label>
