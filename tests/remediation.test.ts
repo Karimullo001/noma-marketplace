@@ -175,8 +175,9 @@ describe("Phase 1 production remediation", () => {
     expect(sql).toContain("delivery_fee_zones");
     expect(sql).toContain("location_verified_at");
     expect(sql).toContain("'card_on_delivery'::text");
+    expect(sql).toContain("payment_records_provider_check");
     expect(route).toContain('rpc("checkout_cart_idempotent"');
-    expect(route).toContain('status === "idempotency_key_reused" ? 409 : 400');
+    expect(route).toContain('result?.code === "idempotency_key_reused" ? 409 : 400');
     expect(route).not.toContain('.from("app_settings")');
     expect(client).toContain('X-Idempotency-Key');
     expect(client).toContain("idempotencyRef.current");
