@@ -1213,7 +1213,7 @@ BEGIN
         jsonb_build_object(
           'text',
           format(
-            '✅ <b>To''lov qabul qilindi</b>\nBuyurtma: <b>%s</b>\nSotuvchi to''lovni olganini tasdiqladi.',
+            E'✅ <b>To''lov qabul qilindi</b>\nBuyurtma: <b>%s</b>\nSotuvchi to''lovni olganini tasdiqladi.',
             v_order.order_number
           ),
           'parse_mode',
