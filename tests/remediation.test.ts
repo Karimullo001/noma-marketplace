@@ -188,6 +188,13 @@ describe("Phase 1 production remediation", () => {
     expect(sql).not.toContain("\nAS $\n");
   });
 
+  it("does not expose internal SQL errors from checkout to customers", () => {
+    const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
+    expect(sql).toContain("IF SQLSTATE = 'P0001' THEN");
+    expect(sql).toContain("RAISE WARNING 'Checkout transaction failed with SQLSTATE %'");
+    expect(sql).toContain("Buyurtmani rasmiylashtirishda ichki xatolik yuz berdi");
+  });
+
   it("resets paid AI quota per subscription period and refunds safely", () => {
     const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
     const aiRoute = read("app/api/xaridor/ai-look/route.ts");
