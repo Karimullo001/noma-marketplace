@@ -52,6 +52,19 @@ describe("Phase 1 production remediation", () => {
     expect(idempotency).not.toContain("if (!admin) return true");
   });
 
+  it("releases failed Telegram webhook claims and returns retryable 503 responses", () => {
+    const idempotency = read("lib/idempotency/index.ts");
+    expect(idempotency).toContain("export async function releaseProcessedUpdate");
+    expect(idempotency).toContain('.from("processed_updates")');
+    expect(idempotency).toContain('.delete()');
+    for (const bot of ["customer", "seller", "admin", "payment"]) {
+      const route = read(`app/api/telegram/${bot}/webhook/route.ts`);
+      expect(route).toContain("releaseProcessedUpdate");
+      expect(route).toContain('status: 503');
+      expect(route).not.toContain('retryable ? 503 : 200');
+    }
+  });
+
   it("does not claim jobs that have no executable handler and does not fake SLA success", () => {
     const worker = read("app/api/cron/worker/route.ts");
     expect(worker).toContain("No registered job handlers");
