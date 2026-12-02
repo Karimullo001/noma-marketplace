@@ -185,6 +185,7 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
                 </span>
               </div>
               {order.status === "delivered" &&
+                ["cash_on_delivery", "card_on_delivery"].includes(order.payment_method) &&
                 !["paid_to_seller", "paid", "refunded", "disputed"].includes(order.payment_status) && (
                   <div className="pt-3">
                     <button
