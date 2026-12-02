@@ -58,9 +58,9 @@ export async function POST(
     return NextResponse.json({ error: "Bu buyurtma sizning do'koningizga tegishli emas." }, { status: 403 });
   }
 
-  if (!["shipped", "delivered"].includes(order.status)) {
+  if (order.status !== "delivered") {
     return NextResponse.json(
-      { error: "To'lov faqat buyurtma jo'natilgandan yoki yetkazilgandan keyin tasdiqlanadi." },
+      { error: "To'lov faqat xaridor buyurtmani olganidan keyin tasdiqlanadi." },
       { status: 409 }
     );
   }
