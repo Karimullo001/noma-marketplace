@@ -21,8 +21,7 @@ jobs:
           node-version: "22"
           cache: "npm"
       - run: npm ci
-      - name: Dependency audit summary
-        continue-on-error: true
+      - name: Dependency security audit
         shell: bash
         run: |
           npm audit --json > /tmp/noma-npm-audit.json || true
@@ -44,6 +43,10 @@ jobs:
               `fixAvailable=${JSON.stringify(v.fixAvailable)}`,
               `via=${via.join("; ")}`,
             ].join("\t"));
+          }
+          if ((counts.total || 0) > 0) {
+            console.error("npm audit found dependency vulnerabilities; CI is blocked.");
+            process.exit(1);
           }
           NODE
       - run: npm run typecheck
