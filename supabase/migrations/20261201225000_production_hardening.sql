@@ -254,12 +254,12 @@ BEGIN
       c.schema_name, c.table_name, c.column_name
     );
   END LOOP;
-END $;
+END $$;
 
 -- Repair existing SECURITY DEFINER functions that wrote Tashkent wall-clock
 -- values into timestamptz columns. Keep presentation-only "AT TIME ZONE"
 -- expressions (for displaying local time) unchanged.
-DO $
+DO $$
 DECLARE
   fn RECORD;
   v_definition TEXT;
@@ -285,7 +285,7 @@ BEGIN
       EXECUTE v_definition;
     END IF;
   END LOOP;
-END $;
+END $$;
 
 -- Payment notifications use the existing payment bot; make the database enum/check agree.
 ALTER TABLE public.notifications_outbox
