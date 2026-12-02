@@ -520,7 +520,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $checkout$
 DECLARE
   v_cart_id UUID;
   v_checkout_group_id UUID := gen_random_uuid();
@@ -708,7 +708,7 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('success',false,'message',SQLERRM);
 END;
-$;
+$checkout$;
 
 CREATE TABLE IF NOT EXISTS public.checkout_idempotency (
   customer_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -738,7 +738,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $checkout$
 DECLARE
   v_hash TEXT;
   v_saved_hash TEXT;
@@ -784,7 +784,7 @@ BEGIN
 
   RETURN v_response;
 END;
-$;
+$checkout$;
 
 REVOKE EXECUTE ON FUNCTION public.checkout_cart(UUID,TEXT,TEXT,TEXT,TEXT,TEXT,TEXT)
   FROM PUBLIC,anon,authenticated;
