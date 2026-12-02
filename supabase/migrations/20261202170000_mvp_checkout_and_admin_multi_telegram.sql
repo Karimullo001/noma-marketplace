@@ -178,5 +178,4 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   RETURN jsonb_build_object('success', false, 'message', SQLERRM);
 END;
-$function$
-
+$function$;
