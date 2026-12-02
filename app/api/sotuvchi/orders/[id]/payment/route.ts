@@ -34,7 +34,7 @@ export async function POST(
 
   const { data: order, error: orderError } = await admin
     .from("orders")
-    .select("id, customer_id, status, payment_status, store_id")
+    .select("id, customer_id, status, payment_status, payment_method, store_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -61,6 +61,13 @@ export async function POST(
   if (order.status !== "delivered") {
     return NextResponse.json(
       { error: "To'lov faqat xaridor buyurtmani olganidan keyin tasdiqlanadi." },
+      { status: 409 }
+    );
+  }
+
+  if (!["cash_on_delivery", "card_on_delivery"].includes(order.payment_method)) {
+    return NextResponse.json(
+      { error: "Online to'lovlar gateway tasdig'i orqali yakunlanadi. Seller qo'lda paid belgilay olmaydi." },
       { status: 409 }
     );
   }
