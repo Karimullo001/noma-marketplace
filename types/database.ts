@@ -41,6 +41,8 @@ export interface Store {
   phone: string;
   social_links: Record<string, string>;
   status: StoreStatus;
+  verification_status?: "pending" | "approved" | "rejected" | "suspended";
+  rejection_reason?: string | null;
   rating: number;
   review_count: number;
   created_at: string;
@@ -117,6 +119,8 @@ export interface Product {
   images: string[];
   is_active: boolean;
   is_archived: boolean;
+  moderation_status?: "pending" | "approved" | "rejected";
+  moderation_reason?: string | null;
   rating: number;
   review_count: number;
   sales_count: number;

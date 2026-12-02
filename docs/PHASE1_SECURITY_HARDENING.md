@@ -17,7 +17,7 @@
 - Public store and product visibility requires store verification and product moderation approval. Checkout inserts are guarded against unapproved catalog rows.
 - Client-side updates to platform-managed profile, store, product, and variant fields are blocked by database triggers.
 - Jobs without registered handlers are not claimed and left stuck in processing. Unimplemented payment SLA monitoring is reported as skipped.
-- Checkout exposes only cash-on-delivery; unsupported card-on-delivery was removed rather than pretending it is integrated.
+- Checkout supports cash or card at hand-over. Online Click/Payme acquiring remains disabled until real merchant credentials are supplied.
 - ESLint is now configured and the current lint errors have been corrected.
 
 ## Database migration
@@ -65,7 +65,7 @@ The existing tests use mocked handlers and do not prove live Telegram delivery, 
 1. The Vercel Preview environment currently shares the Production Supabase URL and keys. There is no separate staging Supabase project or Vercel custom environment. A Preview deployment could mutate production data.
 2. The live admin_users table has no provisioned records, and the sole admin profile is not Telegram-linked. The first admin must be mapped and complete TOTP setup.
 3. The only store is currently status=active but verification_status=pending; the only product is moderation_status=pending. The new policy deliberately hides this catalog until an admin approves it.
-4. Click and Payme provider flows are not verified. Cash-on-delivery is the only checkout method enabled by this branch.
+4. Click and Payme online provider flows are not implemented. MVP card payment is recorded only as card-at-hand-over; it is not an online acquiring transaction.
 5. Delivery fees are still not calculated authoritatively by delivery zone at checkout.
 6. The worker still has no registered jobs dispatcher, and payment SLA checks remain unimplemented. These are reported as skipped rather than falsely successful.
 7. Checkout idempotency still uses a separate settings write rather than a single database transaction. The dual order status columns, mixed money representations, timestamp cleanup, and several performance/advisor findings remain follow-up work.
@@ -78,3 +78,16 @@ The existing tests use mocked handlers and do not prove live Telegram delivery, 
 3. Apply the migration to staging, run SQL permission/RLS tests, then browser and Telegram Mini App E2E tests.
 4. Test checkout, seller acceptance, delivery, manual payment review, returns, and outbox/job recovery end-to-end.
 5. Apply the reviewed migration to Production only after the staging evidence is satisfactory; then deploy and monitor Production.
+
+
+## MVP release scope (December 2026)
+
+The first launch focuses on the core marketplace loop:
+- Customer opens the Telegram Mini App, chooses an available product/variant, enters their phone and delivery address, and creates a seller-specific order.
+- Customer chooses cash or card at hand-over. Card-at-hand-over is recorded separately; Click/Payme online charging is not claimed as live.
+- Seller receives order number, products/variants/quantities, total, payment choice, customer phone and delivery address in the Seller Bot; seller can accept/reject and update fulfilment status.
+- Customer receives order confirmation/status notifications through the Customer Bot.
+- Two owner-controlled Telegram IDs may authenticate to the same existing admin profile. Each Telegram ID provisions and verifies its own TOTP secret.
+- Admin can approve stores/products, suspend stores, hide products, inspect orders and manage seller applications.
+
+Excluded from MVP: FBO/FBS/DBS warehouse routing, complex PIM/barcodes, advanced ML ranking, CPM/CPA advertising, BNPL, government/EDI integrations and online Click/Payme acquiring. These must not appear as active features until implemented and tested.

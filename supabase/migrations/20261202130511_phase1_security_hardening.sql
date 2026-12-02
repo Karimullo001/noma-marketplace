@@ -402,11 +402,13 @@ CREATE TRIGGER product_variants_protect_managed_columns
     'created_at'
   );
 
--- 8) Explicitly bind each Telegram admin identity to one admin profile.
+-- 8) Bind each allowlisted Telegram admin identity to the existing admin profile.
+-- Multiple owner-controlled Telegram IDs may map to the same profile; each ID keeps its own TOTP secret.
 ALTER TABLE public.admin_users
   ADD COLUMN IF NOT EXISTS profile_id UUID REFERENCES public.profiles(id) ON DELETE RESTRICT;
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_profile_id_unique
+DROP INDEX IF EXISTS public.idx_admin_users_profile_id_unique;
+CREATE INDEX IF NOT EXISTS idx_admin_users_profile_id_idx
   ON public.admin_users(profile_id)
   WHERE profile_id IS NOT NULL;
 

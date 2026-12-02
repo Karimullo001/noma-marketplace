@@ -5,7 +5,7 @@ import { z } from "zod";
 
 const adminProductSchema = z.object({
   product_id: z.string().uuid(),
-  action: z.enum(["deactivate", "activate", "delete"]),
+  action: z.enum(["approve", "reject", "deactivate", "activate", "delete"]),
 });
 
 export async function PATCH(request: Request) {
@@ -25,21 +25,33 @@ export async function PATCH(request: Request) {
   const parsed = adminProductSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Parametrlar noto'g'ri" }, { status: 400 });
 
-  if (parsed.data.action === "delete") {
-    await adminClient.from("products").delete().eq("id", parsed.data.product_id);
+  const { product_id, action } = parsed.data;
+  if (action === "delete") {
+    const { error } = await adminClient.from("products").delete().eq("id", product_id);
+    if (error) return NextResponse.json({ error: "Mahsulotni o'chirib bo'lmadi" }, { status: 400 });
   } else {
-    await adminClient
-      .from("products")
-      .update({ is_active: parsed.data.action === "activate" })
-      .eq("id", parsed.data.product_id);
+    const update: Record<string, unknown> = {};
+    if (action === "approve") {
+      update.moderation_status = "approved";
+      update.moderation_reason = null;
+      update.is_active = true;
+    } else if (action === "reject") {
+      update.moderation_status = "rejected";
+      update.moderation_reason = "Administrator tomonidan rad etildi";
+      update.is_active = false;
+    } else {
+      update.is_active = action === "activate";
+    }
+    const { error } = await adminClient.from("products").update(update).eq("id", product_id);
+    if (error) return NextResponse.json({ error: "Mahsulotni yangilab bo'lmadi" }, { status: 400 });
   }
 
   await writeAuditLog({
     actorId: guard.ctx.userId,
     actorEmail: guard.ctx.email,
-    action: `PRODUCT_${parsed.data.action.toUpperCase()}`,
+    action: `PRODUCT_${action.toUpperCase()}`,
     entityType: "product",
-    entityId: parsed.data.product_id,
+    entityId: product_id,
   });
 
   return NextResponse.json({ success: true });
