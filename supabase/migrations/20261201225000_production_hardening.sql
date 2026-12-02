@@ -511,6 +511,23 @@ ALTER TABLE public.payment_records
     'payme'::text
   ]));
 
+-- The legacy schema allowed only unpaid/pending/paid/refunded, while the
+-- implemented payment state machine uses these additional explicit states.
+ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_payment_status_check;
+ALTER TABLE public.orders
+  ADD CONSTRAINT orders_payment_status_check
+  CHECK (payment_status = ANY (ARRAY[
+    'unpaid'::text,
+    'pending'::text,
+    'paid'::text,
+    'awaiting_confirmation'::text,
+    'pay_on_delivery'::text,
+    'pay_at_store'::text,
+    'paid_to_seller'::text,
+    'disputed'::text,
+    'refunded'::text
+  ]));
+
 -- Rebuild checkout with authoritative moderation, stock reservation, geolocation,
 -- delivery-zone pricing and immutable order totals. All cart/order/stock mutations
 -- execute in one Postgres transaction.
