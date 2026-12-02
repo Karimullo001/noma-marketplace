@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, releaseProcessedUpdate } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTotpSecret, buildTotpUri, verifyTotpCode } from "@/lib/totp";
@@ -18,12 +18,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  let updateId: number | undefined;
   try {
     if (!verifyBotWebhookSecret("admin", req.headers.get("x-telegram-bot-api-secret-token"))) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("admin", update.update_id);
       if (!claimed) {
@@ -164,8 +166,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
     console.error("[Telegram Admin Webhook] Error:", err);
-    const retryable = err instanceof Error && err.message === "TELEGRAM_IDEMPOTENCY_UNAVAILABLE";
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: retryable ? 503 : 200 });
+    if (typeof updateId === "number") {
+      try {
+        await releaseProcessedUpdate("admin", updateId);
+      } catch (releaseError) {
+        console.error("[Telegram admin Webhook] Failed to release update claim:", releaseError);
+      }
+    }
+    return NextResponse.json({ ok: false, error: "Temporary processing failure" }, { status: 503 });
   }
 }
 
