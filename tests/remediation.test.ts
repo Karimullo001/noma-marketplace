@@ -285,7 +285,7 @@ describe("Phase 1 production remediation", () => {
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.transition_order_status");
     expect(sql).toContain("v_order.payment_status NOT IN ('paid_to_seller', 'pay_on_delivery', 'pay_at_store')");
     expect(sql).toContain("buyer_consent_required");
-    expect(sql).toContain("xaridor checkoutda tasdiqlagan yetkazish narxini sotuvchi bir tomonlama o'zgartira olmaydi");
+    expect(sql).toContain("Xaridor checkoutda tasdiqlagan yetkazish narxini sotuvchi bir tomonlama o'zgartira olmaydi.");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.transition_order_status(UUID,UUID,TEXT,NUMERIC,TEXT,TEXT,TEXT,TEXT)");
     expect(sellerUi).toContain("Yetkazish narxi (checkoutda tasdiqlangan)");
     expect(sellerUi).toContain("readOnly");
