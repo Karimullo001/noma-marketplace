@@ -251,6 +251,30 @@ describe("Phase 1 production remediation", () => {
     expect(client).toContain("Google Maps uzunlik (longitude)");
   });
 
+  it("wires seller cash-on-delivery payment confirmation to an ownership-checked ledger transition", () => {
+    const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
+    const paymentApi = read("app/api/sotuvchi/orders/[id]/payment/route.ts");
+    const sellerUi = read("components/sotuvchi/seller-orders-client.tsx");
+    const customerUi = read("components/xaridor/orders-client.tsx");
+
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.transition_payment");
+    expect(sql).toContain("v_actor.role = 'seller' AND v_seller_id = p_actor_id");
+    expect(sql).toContain("FROM public.orders");
+    expect(sql).toContain("FOR UPDATE");
+    expect(sql).toContain("UPDATE public.payment_records");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.transition_payment(UUID,UUID,TEXT)");
+    expect(sql).toContain("v_total,p_payment_method,'pay_on_delivery'");
+    expect(paymentApi).toContain('requireRole(["seller"])');
+    expect(paymentApi).toContain('rpc("transition_payment"');
+    expect(paymentApi).toContain('["shipped", "delivered"]');
+    expect(paymentApi).toContain("store.seller_id !== guard.ctx.userId");
+    expect(paymentApi).toContain("if (!result.idempotent_replay)");
+    expect(sellerUi).toContain("To'lovni qabul qildim");
+    expect(sellerUi).toContain('"/payment"');
+    expect(customerUi).toContain('"paid_to_seller", "paid"');
+    expect(customerUi).toContain("Sotuvchiga to'langan");
+  });
+
   it("separates marketplace GMV from confirmed seller payments in admin analytics", () => {
     const dashboard = read("components/admin/admin-dashboard-client.tsx");
     const miniApi = read("app/api/admin/mini-app/route.ts");
