@@ -186,12 +186,28 @@ export function CheckoutClient({
         </div>
         <div className="space-y-2 text-left">
           {createdOrders.map((o) => (
-            <div key={o.id} className="p-3 rounded-xl bg-muted/60 border border-border flex items-center justify-between text-xs">
-              <div>
-                <span className="font-mono font-bold text-primary block">{o.order_number}</span>
-                <span className="text-muted-foreground">{o.store_name}</span>
+            <div key={o.id} className="p-4 rounded-xl bg-muted/60 border border-border space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-mono font-bold text-primary block">{o.order_number}</span>
+                  <span className="text-muted-foreground">{o.store_name}</span>
+                </div>
+                <span className="text-[10px] text-muted-foreground">{Number(o.distance_km || 0).toFixed(2)} km</span>
               </div>
-              <span className="font-bold text-primary">{formatPrice(o.subtotal)}</span>
+              <div className="space-y-1 border-t border-border pt-2">
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>Mahsulotlar</span>
+                  <span>{formatPrice(o.subtotal)}</span>
+                </div>
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>Yetkazib berish</span>
+                  <span>{formatPrice(o.delivery_fee)}</span>
+                </div>
+                <div className="flex items-center justify-between font-black text-primary pt-1">
+                  <span>Jami</span>
+                  <span>{formatPrice(o.total_amount)}</span>
+                </div>
+              </div>
             </div>
           ))}
         </div>
