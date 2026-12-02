@@ -175,7 +175,7 @@ export function CheckoutClient({
   }
 
   return (
-    <form onSubmit={handleCheckout} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <form onSubmit={handleCheckout} className="buyer-checkout-form grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <div className="lg:col-span-7 space-y-6">
         {error && (
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
@@ -335,7 +335,7 @@ export function CheckoutClient({
         </div>
       </div>
 
-      <div className="lg:col-span-5 bg-white rounded-2xl border border-border p-6 space-y-4 sticky top-32">
+      <div className="buyer-checkout-summary lg:col-span-5 bg-white rounded-2xl border border-border p-6 space-y-4 sticky top-32">
         <h2 className="text-base font-bold text-primary pb-2 border-b border-border">
           Do&apos;konlar kesimida buyurtmalar ({groups.length} ta)
         </h2>
@@ -374,7 +374,7 @@ export function CheckoutClient({
         <button
           type="submit"
           disabled={submitting || !offerAccepted}
-          className="w-full py-3.5 rounded-xl bg-accent hover:bg-accent-700 disabled:opacity-50 text-white text-sm font-bold transition"
+          className="buyer-checkout-submit w-full py-3.5 rounded-xl bg-accent hover:bg-accent-700 disabled:opacity-50 text-white text-sm font-bold transition"
         >
           {submitting ? "Buyurtma yaratilmoqda..." : "Buyurtmani tasdiqlash"}
         </button>
