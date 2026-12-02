@@ -266,10 +266,13 @@ describe("Phase 1 production remediation", () => {
     expect(sql).toContain("v_total,p_payment_method,'pay_on_delivery'");
     expect(paymentApi).toContain('requireRole(["seller"])');
     expect(paymentApi).toContain('rpc("transition_payment"');
-    expect(paymentApi).toContain('["shipped", "delivered"]');
+    expect(paymentApi).toContain('order.status !== "delivered"');
+    expect(paymentApi).toContain('["cash_on_delivery", "card_on_delivery"]');
     expect(paymentApi).toContain("store.seller_id !== guard.ctx.userId");
     expect(paymentApi).toContain("if (!result.idempotent_replay)");
     expect(sellerUi).toContain("To'lovni qabul qildim");
+    expect(sellerUi).toContain('order.status === "delivered"');
+    expect(sellerUi).toContain('["cash_on_delivery", "card_on_delivery"]');
     expect(sellerUi).toContain("/payment");
     expect(customerUi).toContain('"paid_to_seller", "paid"');
     expect(customerUi).toContain("Sotuvchiga to'langan");
