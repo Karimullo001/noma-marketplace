@@ -241,6 +241,7 @@ export async function POST(req: NextRequest) {
       p_monthly_limit: monthlyLimit,
       p_daily_cap: dailyCap,
       p_model: model,
+      p_period_end: plan === "free" ? null : subscription?.period_end ?? null,
     });
 
     if (quotaError) {
@@ -395,7 +396,7 @@ Choose only IDs from this list.`;
 
     const { data: balance, error: balanceError } = await admin
       .from("ai_look_balances")
-      .select("trial_remaining, monthly_used, daily_used, pack_remaining")
+      .select("trial_remaining, monthly_used, monthly_period_end, daily_used, pack_remaining")
       .eq("telegram_id", balanceId)
       .maybeSingle();
     if (balanceError) console.error("[AI Look] Balance refresh failed:", balanceError.message);
