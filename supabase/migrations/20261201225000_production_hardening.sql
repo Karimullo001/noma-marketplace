@@ -501,6 +501,16 @@ ALTER TABLE public.orders
     'payme'::text
   ]));
 
+ALTER TABLE public.payment_records DROP CONSTRAINT IF EXISTS payment_records_provider_check;
+ALTER TABLE public.payment_records
+  ADD CONSTRAINT payment_records_provider_check
+  CHECK (provider = ANY (ARRAY[
+    'cash_on_delivery'::text,
+    'card_on_delivery'::text,
+    'click'::text,
+    'payme'::text
+  ]));
+
 -- Rebuild checkout with authoritative moderation, stock reservation, geolocation,
 -- delivery-zone pricing and immutable order totals. All cart/order/stock mutations
 -- execute in one Postgres transaction.
