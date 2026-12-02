@@ -707,7 +707,7 @@ BEGIN
       payment_method,payment_status,customer_name,customer_phone,delivery_city,delivery_address,delivery_notes
     ) VALUES(
       v_order_number,v_checkout_group_id,p_customer_id,v_store_rec.store_id,'pending',v_subtotal,
-      v_delivery_fee,v_total,p_payment_method,'unpaid',p_customer_name,p_customer_phone,
+      v_delivery_fee,v_total,p_payment_method,'pay_on_delivery',p_customer_name,p_customer_phone,
       p_delivery_city,p_delivery_address,p_delivery_notes
     ) RETURNING id INTO v_order_id;
 
@@ -1051,5 +1051,172 @@ REVOKE EXECUTE ON FUNCTION public.refund_look(UUID)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.refund_look(UUID)
   TO service_role;
+
+
+-- Harden the implemented payment state machine and keep the order status and
+-- payment_records ledger synchronized in the same transaction.
+CREATE OR REPLACE FUNCTION public.transition_payment(
+  p_order_id UUID,
+  p_actor_id UUID,
+  p_to_payment_status TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $payment_transition$
+DECLARE
+  v_order public.orders%ROWTYPE;
+  v_actor public.profiles%ROWTYPE;
+  v_seller_id UUID;
+  v_allowed BOOLEAN := FALSE;
+  v_payment_record_status TEXT;
+  v_updated_payment_record BOOLEAN := FALSE;
+BEGIN
+  IF p_order_id IS NULL OR p_actor_id IS NULL OR p_to_payment_status NOT IN (
+    'unpaid',
+    'awaiting_confirmation',
+    'pay_on_delivery',
+    'pay_at_store',
+    'paid_to_seller',
+    'disputed',
+    'refunded'
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'code', 'invalid_request', 'message', 'To''lov so''rovi noto''g''ri.');
+  END IF;
+
+  SELECT *
+  INTO v_actor
+  FROM public.profiles
+  WHERE id = p_actor_id;
+
+  IF NOT FOUND OR COALESCE(v_actor.is_suspended, FALSE) THEN
+    RETURN jsonb_build_object('success', false, 'code', 'actor_unavailable', 'message', 'Foydalanuvchi faol emas.');
+  END IF;
+
+  SELECT *
+  INTO v_order
+  FROM public.orders
+  WHERE id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'code', 'order_not_found', 'message', 'Buyurtma topilmadi.');
+  END IF;
+
+  SELECT seller_id
+  INTO v_seller_id
+  FROM public.stores
+  WHERE id = v_order.store_id;
+
+  IF v_actor.role = 'admin' THEN
+    v_allowed := TRUE;
+  ELSIF v_actor.role = 'seller' AND v_seller_id = p_actor_id THEN
+    v_allowed := p_to_payment_status IN ('paid_to_seller', 'disputed');
+  ELSIF v_actor.role = 'customer' AND v_order.customer_id = p_actor_id THEN
+    v_allowed := p_to_payment_status IN ('awaiting_confirmation', 'disputed');
+  END IF;
+
+  IF NOT v_allowed THEN
+    RETURN jsonb_build_object('success', false, 'code', 'forbidden', 'message', 'Ushbu to''lov amalini bajarishga ruxsat yo''q.');
+  END IF;
+
+  IF v_order.payment_status = p_to_payment_status THEN
+    RETURN jsonb_build_object(
+      'success', true,
+      'status', p_to_payment_status,
+      'idempotent_replay', true
+    );
+  END IF;
+
+  v_allowed := CASE v_order.payment_status
+    WHEN 'unpaid' THEN p_to_payment_status IN ('awaiting_confirmation', 'pay_on_delivery', 'pay_at_store', 'paid_to_seller')
+    WHEN 'awaiting_confirmation' THEN p_to_payment_status IN ('paid_to_seller', 'disputed', 'unpaid')
+    WHEN 'pay_on_delivery' THEN p_to_payment_status IN ('paid_to_seller', 'disputed')
+    WHEN 'pay_at_store' THEN p_to_payment_status IN ('paid_to_seller', 'disputed')
+    WHEN 'paid_to_seller' THEN p_to_payment_status IN ('disputed', 'refunded')
+    WHEN 'disputed' THEN p_to_payment_status IN ('paid_to_seller', 'refunded')
+    ELSE FALSE
+  END;
+
+  IF NOT v_allowed THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'code', 'invalid_transition',
+      'message', format('To''lov holatini %s dan %s ga o''tkazib bo''lmaydi.', v_order.payment_status, p_to_payment_status)
+    );
+  END IF;
+
+  UPDATE public.orders
+  SET payment_status = p_to_payment_status,
+      updated_at = NOW()
+  WHERE id = p_order_id;
+
+  v_payment_record_status := CASE p_to_payment_status
+    WHEN 'awaiting_confirmation' THEN 'pending'
+    WHEN 'unpaid' THEN 'unpaid'
+    WHEN 'paid_to_seller' THEN 'paid'
+    WHEN 'refunded' THEN 'refunded'
+    ELSE NULL
+  END;
+
+  IF v_payment_record_status IS NOT NULL THEN
+    UPDATE public.payment_records
+    SET status = v_payment_record_status,
+        updated_at = NOW()
+    WHERE id = (
+      SELECT id
+      FROM public.payment_records
+      WHERE order_id = p_order_id
+      ORDER BY created_at DESC, id DESC
+      LIMIT 1
+    );
+    v_updated_payment_record := FOUND;
+
+    IF NOT v_updated_payment_record THEN
+      INSERT INTO public.payment_records (
+        order_id, provider, amount, currency, status
+      )
+      VALUES (
+        p_order_id,
+        v_order.payment_method,
+        v_order.total_amount,
+        'UZS',
+        v_payment_record_status
+      );
+    END IF;
+  END IF;
+
+  INSERT INTO public.audit_logs (
+    actor_id, action, entity_type, entity_id, details
+  )
+  VALUES (
+    p_actor_id,
+    'payment_status_transition',
+    'order',
+    p_order_id::text,
+    jsonb_build_object(
+      'from', v_order.payment_status,
+      'to', p_to_payment_status,
+      'payment_record_status', v_payment_record_status,
+      'order_number', v_order.order_number
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'from', v_order.payment_status,
+    'to', p_to_payment_status,
+    'status', p_to_payment_status,
+    'idempotent_replay', false
+  );
+END;
+$payment_transition$;
+
+REVOKE EXECUTE ON FUNCTION public.transition_payment(UUID,UUID,TEXT)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.transition_payment(UUID,UUID,TEXT)
+  TO service_role;
+
 
 COMMIT;
