@@ -35,6 +35,7 @@ Bu fayl loyiha repozitoriysida `docs/NOMA_RULES.md` nomi bilan saqlanadi. Har fa
 - **AI quota implementatsiyasi:** har bir Supabase user UUID uchun `ai_look_balances` va atomik `consume_look()` ishlatiladi; usage `audit_logs` sanash orqali hisoblanmaydi. Free trial faqat `phone_hash` bilan tasdiqlangan telefon mavjud bo'lsa beriladi (`TRIAL_REQUIRES_PHONE=true`). Paid plan `subscriptions.period_end` bilan oylik limitni yangilaydi; kunlik cap Toshkent sanasi bo'yicha alohida. Model xatosida `refund_look()` kvotani faqat tegishli billing period ichida bir marta qaytaradi. Paid AI plan avtomatik xaridi checkout UI’ga ulanmaguncha mavjud deb ko'rsatilmaydi.
 - **D3. Buyurtma holati va to'lov holati alohida mashinalar** (8-bo'lim).
 - **Checkout idempotency:** har checkout urinishida `X-Idempotency-Key` UUID ishlatiladi. Key, request hash, stock decrement, orderlar va response bitta PostgreSQL transaction oqimida saqlanadi; aynan bir payload qayta yuborilsa avvalgi javob qaytadi, boshqa payload shu key bilan kelsa 409. `card_on_delivery` va `cash_on_delivery` order hamda payment_records CHECK constraint’larida alohida saqlanadi.
+- **COD to'lovini tasdiqlash:** checkout orderni `pay_on_delivery` holatida ochadi. Sotuvchi faqat o'z do'konining `delivered` holatidagi `cash_on_delivery` yoki `card_on_delivery` buyurtmasida, pulni haqiqatda qabul qilgach `paid_to_seller`ni belgilaydi. SQL actor + store ownership'ni qayta tekshiradi; `orders.payment_status`, `payment_records.status` va audit log bitta tranzaksiyada yangilanadi. Online Click/Payme buyurtmasini seller qo'lda paid qila olmaydi.
 - **D4. Yetkazishni sotuvchi bajaradi** (NOMA'ning kuryeri yo'q). Checkout faqat admin xaritada tasdiqlagan store koordinatalari bilan ishlaydi; xaridor delivery nuqtasini xaritada belgilaydi. Masofa Haversine formulasi bilan hisoblanadi, delivery fee do'konning 0–3/3–7/7+ km zonalari va free-delivery threshold asosida serverda hisoblanadi. Koordinata tasdiqlanmagan store checkout'dan o'tmaydi.
 - **D5. Auth/RLS modeli** 4-bo'limda.
 - **D6. Muhitlar:** development, staging, production alohida (3-bo'lim).
@@ -120,6 +121,7 @@ Terminal: `rejected` (sotuvchi), `expired` (`accept_deadline_at` gacha sotuvchi 
 
 **To'lov holati (`payment_status`, buyurtma holatidan mustaqil):**
 `unpaid → awaiting_confirmation → paid_to_seller`; naqd/do'konda to'lov: `pay_on_delivery`/`pay_at_store` → sotuvchi tasdiqlagach `paid_to_seller`. Boshqalar: `disputed`, `refunded`. Qoida: `delivered`/`picked_up` ga o'tish uchun `payment_status ∈ {paid_to_seller, pay_on_delivery, pay_at_store}`.
+- `delivered` statusiga SQL darajasida ham to'lov sharti qo'yilgan: faqat `paid_to_seller`, `pay_on_delivery` yoki `pay_at_store` holatlari ruxsat etiladi. Seller checkout'da xaridor tasdiqlagan delivery fee'ni bir tomonlama o'zgartira olmaydi; o'zgarish uchun buyer consent flow talab qilinadi.
 
 Boshqa mashinalar tegishli fazalarda: to'lov so'rovi (Faza 3), obuna (Faza 3), qaytarish (Faza 6), do'kon va mahsulot moderatsiyasi (Faza 5).
 
