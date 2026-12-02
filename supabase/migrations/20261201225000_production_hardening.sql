@@ -1372,7 +1372,7 @@ BEGIN
       END
   WHERE order_id = v_order.id;
 
-  IF v_actor.role = 'seller' THEN
+  IF v_actor.role = 'seller' AND v_order.status IS DISTINCT FROM p_new_status THEN
     INSERT INTO public.notifications (user_id, title, message, type, link)
     VALUES (
       v_order.customer_id,
