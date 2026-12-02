@@ -27,6 +27,10 @@ The connected Supabase project is `yanwcmsmdwrfunxzvhwi`. At audit time it was t
 - Corrects the seller store UPDATE policy's uncorrelated self-comparison.
 - Synchronizes the legacy `orders.status` and newer `orders.order_status` fields while both state models remain in the application.
 - Replaces the `set_updated_at` trigger implementation with absolute `NOW()` timestamps and fixes future defaults that cast Tashkent wall-clock time into `timestamptz`.
+- Rebuilds checkout as a server-only transaction: product/store moderation is checked again, stock availability subtracts reserved units, customer/store map coordinates are validated, and delivery fee is computed from the store's configured 0–3 / 3–7 / 7+ km zones plus free-delivery threshold.
+- Adds checkout idempotency storage and an RPC wrapper: a retry with the same user/key/payload returns the original order; a different payload with the same key returns a conflict. Daily cleanup removes keys older than 30 days.
+- Allows `card_on_delivery` as a distinct order and payment-record method. It means card payment to the seller at delivery; it is not an online card gateway.
+- Enforces store coordinate pairs and valid latitude/longitude ranges in the database; store approval requires admin-verified coordinates.
 - Allows `payment` as a notification outbox bot type, fixes the outbox claim state, increments attempts when a lease is claimed, and dead-letters stale final attempts.
 - Adds an atomic database rate-limit RPC for shared Vercel/serverless instances.
 - Adds a service-role-only RPC for one-time Admin Telegram account linking.
@@ -34,6 +38,11 @@ The connected Supabase project is `yanwcmsmdwrfunxzvhwi`. At audit time it was t
 - Routes seller store/product/variant/inventory writes through server-side service-role clients only after seller role and store ownership checks; newly created/edited products enter pending moderation.
 - Moves seller working hours into the normalized weekly `stores.working_hours` JSONB column instead of `social_links`.
 - Customer profile phone updates are server-side, use AES-256-GCM ciphertext + a keyed blind index, and reject duplicates; ordinary authenticated users still cannot update protected phone metadata.
+
+- AI Stylist quota is keyed by authenticated Supabase user UUID (`user:<profiles.id>`); it is no longer keyed by guest-supplied IDs or inferred from audit logs.
+- Free AI trial requires an SMS-verified `profiles.phone_hash` when `TRIAL_REQUIRES_PHONE=true`. The Production project currently has no verified phone hashes, so the SMS provider must be configured before enabling trials.
+- Paid AI plan entitlement currently comes from the manual Telegram payment flow and is stored against the linked `profiles.telegram_id`. The customer must link their Telegram account to the NOMA profile for the web AI Stylist to detect that subscription.
+- Monthly AI usage is bound to `subscriptions.period_end`; a new billing period resets monthly usage once. Daily caps use the Tashkent calendar date. Refunds affect only the billing period and day on which the usage was reserved.
 
 ### Telegram and server-side code
 
@@ -44,13 +53,13 @@ The connected Supabase project is `yanwcmsmdwrfunxzvhwi`. At audit time it was t
 - Admin Telegram webhook authorization checks the actual Telegram sender and rejects group chats for privileged admin actions.
 - Payment approval now requires the sender to be in the admin allow-list, an active `admin_users` entry with the correct role, TOTP enabled, and an unexpired TOTP session.
 - The Admin dashboard now has a Telegram / 2FA setup page. It creates a one-time, 10-minute linking code; the code is stored as a hash.
-- Telegram update idempotency is fail-closed if the service-role client or database write is unavailable; webhooks return HTTP 503 for that specific condition so Telegram can retry.
+- Telegram update idempotency is fail-closed if the service-role client or database write is unavailable. If a webhook handler catches a processing failure after claiming an update, it releases that claim and returns HTTP 503 so Telegram can retry. A hard process termination before the catch handler runs can still leave a claim until the seven-day cleanup; a lease-based state machine remains future work.
 - The outbox is dispatched only after the worker claims a processing lease. Delivery semantics are **at-least-once**, not exactly-once: a process crash after Telegram accepts a message but before the database acknowledgement can result in a duplicate retry.
 - Jobs are intentionally not claimed until a real job-handler registry exists. The payment-SLA placeholder is explicitly reported as unimplemented rather than as a successful check.
 
 ### CI and backups
 
-- CI runs Node 22, dependency installation, TypeScript typecheck, Vitest, and a Next.js production build with dummy non-production configuration.
+- CI runs Node 22, dependency installation, a hard-gated `npm audit`, TypeScript typecheck, Vitest, and a Next.js production build with dummy non-production configuration.
 - The encrypted backup workflow fails when required GitHub secrets are missing. It encrypts the dump, decrypts it for archive-structure verification, and requires a non-empty uploaded artifact.
 - `.env.example` has been aligned with the actual runtime variables.
 
@@ -148,7 +157,8 @@ Run on staging with test accounts and test bots only:
 
 - **Catalog moderation:** an unapproved store and a pending/rejected/hidden product do not appear in public catalog queries; approved products in approved active stores do.
 - **Seller authorization:** a seller cannot directly update product moderation, rating, report, sales, store verification, store metrics, stock-reserved, profile role, Telegram IDs, or order payment state through the anon/authenticated Supabase keys.
-- **Checkout:** another customer's cart cannot be checked out by changing a request body; stock decrement remains atomic; repeated idempotency key returns the same order response.
+- **Checkout:** another customer's cart cannot be checked out by changing a request body; stock decrement remains atomic; pending/rejected/hidden products and unverified stores are rejected; delivery fee and distance match the configured zone; a repeated key with the same payload returns the same order response, while a different payload with that key returns 409.
+- **Store onboarding:** admin enters the seller's real Google Maps latitude/longitude, verifies the pin, and only then approves the store. Never use example or guessed coordinates.
 - **Order states:** exercise legacy status updates and v2 state transitions; verify the two order status columns stay in sync for delivery and pickup.
 - **Payment approval:** unauthenticated Telegram user, allow-listed user without active admin row, inactive admin, wrong role, or expired TOTP session cannot approve; active payment reviewer with fresh TOTP can approve exactly once.
 - **Admin link:** a valid one-time admin code links only the matching admin profile; reused, expired, mismatched, or non-private-chat attempts fail.
@@ -183,12 +193,12 @@ The remediation branch deliberately does not claim that these product capabiliti
 2. Payment SLA checking is a placeholder and is now reported as not implemented.
 3. Returns/exchanges have database state transitions but no complete buyer/seller API and UI workflow was present in the audited branch.
 4. Seller credit accrual/settlements exist in SQL, but a complete seller payout workflow/provider reconciliation is not implemented.
-5. No live Click/Payme checkout gateway or escrow/split-settlement flow was verified. `card_on_delivery` is currently represented as cash-on-delivery plus a note; this must be corrected as a separate payment product decision.
-6. Checkout still needs to apply configured delivery zones/fees with buyer-visible confirmation. Do not infer the delivery fee from store settings unless the checkout code is changed and tested.
-7. Telegram idempotency now fails closed if storage is unavailable, but the table still records a claimed update before the entire business action is durably completed. A full processing/complete/retry lease state machine is a separate enhancement.
+5. No live Click/Payme checkout gateway or escrow/split-settlement flow was verified. `card_on_delivery` is now a distinct method meaning card payment to the seller at delivery; it is not an online payment gateway, escrow, or split settlement.
+6. Checkout now applies configured delivery zones server-side and shows the returned subtotal, delivery fee, distance, and total. It requires a customer map coordinate and an admin-verified store coordinate. The current Production store has no verified coordinates, so checkout remains blocked until an administrator verifies its real location.
+7. Telegram webhook failures caught by the route now release the claim and return 503; successful claims are retained for seven days. A hard process crash that bypasses the route catch can still leave a claim until cleanup, so a durable lease-based state machine remains a separate enhancement.
 8. The timestamp migration corrects future defaults and trigger writes; existing historic `timestamptz` values are not automatically backfilled. Audit existing data before any conversion.
 9. The GitHub repository remains public. This branch removes hard-coded admin ID fallbacks and weak link-code pepper fallbacks, but repository visibility and a full historical secret scan still need owner review. Rotate any real credential ever committed to Git.
-10. The existing dependency installation reported npm audit vulnerabilities. Do not use `npm audit fix --force` blindly; review the advisory paths and update dependencies in a separate tested change.
+10. The normal PR CI now fails if `npm audit` reports any vulnerability. Re-run CI on the exact final PR head before merge; the audit check alone does not prove all runtime dependencies and external services are safe.
 
 ## 8. Rollback and incident handling
 
