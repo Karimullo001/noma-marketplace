@@ -72,8 +72,19 @@ export function ProfileClient({
     router.refresh();
   };
 
+  const displayName = profile.full_name || "NOMA xaridori";
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="buyer-profile-layout space-y-5">
+      <section className="buyer-profile-card">
+        <div className="buyer-profile-avatar" aria-hidden="true">{displayName.trim().charAt(0).toLocaleUpperCase()}</div>
+        <div className="min-w-0">
+          <span>SHAXSIY KABINET</span>
+          <h2>{displayName}</h2>
+          <p>{profile.email || "Profil ma’lumotlari"}</p>
+        </div>
+      </section>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <form onSubmit={saveProfile} className="bg-white rounded-2xl border border-border p-6 space-y-4">
         <h2 className="text-base font-bold text-primary">Shaxsiy ma&apos;lumotlar</h2>
         {savedMsg && (
@@ -223,6 +234,7 @@ export function ProfileClient({
             Adminga yuborish
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

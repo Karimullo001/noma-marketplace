@@ -1,4 +1,5 @@
 import React from "react";
+import "./xaridor-theme.css";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { XaridorHeader } from "@/components/xaridor/xaridor-header";
 import { XaridorFooter } from "@/components/xaridor/xaridor-footer";
@@ -64,7 +65,7 @@ export default async function XaridorLayout({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="buyer-shell min-h-screen flex flex-col bg-background">
       <RealtimeRefresh
         channelName="marketplace-live-updates"
         subscriptions={[
