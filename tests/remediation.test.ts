@@ -278,6 +278,20 @@ describe("Phase 1 production remediation", () => {
     expect(customerUi).toContain("Sotuvchiga to'langan");
   });
 
+  it("blocks unpaid online delivery and unilateral seller delivery-fee changes", () => {
+    const sql = read("supabase/migrations/20261201225000_production_hardening.sql");
+    const sellerUi = read("components/sotuvchi/seller-orders-client.tsx");
+
+    expect(sql).toContain("CREATE OR REPLACE FUNCTION public.transition_order_status");
+    expect(sql).toContain("v_order.payment_status NOT IN ('paid_to_seller', 'pay_on_delivery', 'pay_at_store')");
+    expect(sql).toContain("buyer_consent_required");
+    expect(sql).toContain("xaridor checkoutda tasdiqlagan yetkazish narxini sotuvchi bir tomonlama o'zgartira olmaydi");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.transition_order_status(UUID,UUID,TEXT,NUMERIC,TEXT,TEXT,TEXT,TEXT)");
+    expect(sellerUi).toContain("Yetkazish narxi (checkoutda tasdiqlangan)");
+    expect(sellerUi).toContain("readOnly");
+    expect(sellerUi).toContain("cursor-not-allowed");
+  });
+
   it("separates marketplace GMV from confirmed seller payments in admin analytics", () => {
     const dashboard = read("components/admin/admin-dashboard-client.tsx");
     const miniApi = read("app/api/admin/mini-app/route.ts");
