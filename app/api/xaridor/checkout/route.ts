@@ -76,9 +76,10 @@ export async function POST(request: Request) {
   // have at least been attempted and persisted to the outbox.
   if (Array.isArray(result.orders)) {
     for (const ord of result.orders) {
-      if (ord.order_id) {
+      const orderId = typeof ord.id === "string" ? ord.id : typeof ord.order_id === "string" ? ord.order_id : null;
+      if (orderId) {
         try {
-          await notifyOrderCreated(ord.order_id);
+          await notifyOrderCreated(orderId);
         } catch (err) {
           console.error("[Checkout] Failed to dispatch telegram notification:", err);
         }
