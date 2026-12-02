@@ -738,7 +738,18 @@ BEGIN
   DELETE FROM public.cart_items WHERE cart_id=v_cart_id;
   RETURN jsonb_build_object('success',true,'checkout_group_id',v_checkout_group_id,'orders',v_created_orders);
 EXCEPTION WHEN OTHERS THEN
-  RETURN jsonb_build_object('success',false,'message',SQLERRM);
+  IF SQLSTATE = 'P0001' THEN
+    -- Explicit business-rule failures (stock, moderation, delivery area) are safe to show.
+    RETURN jsonb_build_object('success',false,'message',SQLERRM);
+  END IF;
+
+  -- Do not expose SQL, schema, or constraint details to the customer.
+  RAISE WARNING 'Checkout transaction failed with SQLSTATE %', SQLSTATE;
+  RETURN jsonb_build_object(
+    'success',false,
+    'code','checkout_failed',
+    'message','Buyurtmani rasmiylashtirishda ichki xatolik yuz berdi. Savatingiz saqlab qolindi; qayta urinib ko''ring.'
+  );
 END;
 $checkout$;
 
