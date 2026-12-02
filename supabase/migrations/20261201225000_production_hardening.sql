@@ -514,6 +514,28 @@ ALTER TABLE public.payment_records
 -- Rebuild checkout with authoritative moderation, stock reservation, geolocation,
 -- delivery-zone pricing and immutable order totals. All cart/order/stock mutations
 -- execute in one Postgres transaction.
+
+-- Store coordinates must be an all-or-nothing, in-range pair. A verified
+-- location without coordinates is invalid; coordinates may exist as unverified
+-- until an administrator explicitly confirms them.
+ALTER TABLE public.stores
+  DROP CONSTRAINT IF EXISTS stores_location_coordinates_check;
+ALTER TABLE public.stores
+  ADD CONSTRAINT stores_location_coordinates_check
+  CHECK (
+    (
+      lat IS NULL
+      AND lng IS NULL
+      AND location_verified_at IS NULL
+    )
+    OR (
+      lat IS NOT NULL
+      AND lng IS NOT NULL
+      AND lat BETWEEN -90 AND 90
+      AND lng BETWEEN -180 AND 180
+    )
+  );
+
 -- The order items are inserted only after the order is created. Replace the
 -- checkout function above with a safe two-pass implementation so each item
 -- receives its exact order_id and no temporary NULL foreign key is used.
