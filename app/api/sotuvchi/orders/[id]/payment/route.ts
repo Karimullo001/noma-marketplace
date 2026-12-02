@@ -88,16 +88,18 @@ export async function POST(
     return NextResponse.json({ error: result?.message || "To'lov holatini yangilab bo'lmadi." }, { status });
   }
 
-  const { error: notificationError } = await admin.from("notifications").insert({
-    user_id: order.customer_id,
-    title: "To'lov holati yangilandi",
-    message: "Sotuvchi buyurtma bo'yicha to'lovni qabul qilingan deb tasdiqladi.",
-    type: "payment",
-    link: "/xaridor/buyurtmalar",
-  });
-
-  if (notificationError) {
-    console.error("[Seller Payment API] Customer notification failed:", notificationError.message);
+  if (!result.idempotent_replay) {
+    const { error: notificationError } = await admin.from("notifications").insert({
+      user_id: order.customer_id,
+      title: "To'lov holati yangilandi",
+      message: "Sotuvchi buyurtma bo'yicha to'lovni qabul qilingan deb tasdiqladi.",
+      type: "payment",
+      link: "/xaridor/buyurtmalar",
+    });
+  
+    if (notificationError) {
+      console.error("[Seller Payment API] Customer notification failed:", notificationError.message);
+    }
   }
 
   return NextResponse.json({
