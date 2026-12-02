@@ -290,8 +290,8 @@
   display:grid; place-items:center; border-radius:50%; color:#fff; background:var(--buyer-navy);
   font-size:12px; font-weight:800;
 }
-.buyer-shell .hover\\:bg-accent-700:hover,
-.buyer-shell .hover\\:bg-accent:hover { background-color:var(--buyer-navy) !important; }
+.buyer-shell [class*="hover:bg-accent-700"]:hover,
+.buyer-shell [class*="hover:bg-accent"]:hover { background-color:var(--buyer-navy) !important; }
 .buyer-shell .text-accent-700, .buyer-shell .text-accent-800,
 .buyer-shell .text-accent-600 { color:var(--buyer-ink) !important; }
 .buyer-shell .bg-accent-50, .buyer-shell .bg-accent-100 { background:#f0f2f5 !important; }
