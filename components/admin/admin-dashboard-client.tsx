@@ -305,8 +305,13 @@ export function AdminDashboardClient({
                 {stores.map((s) => (
                   <tr key={s.id}>
                     <td className="py-3 px-4 font-bold text-primary">{s.name}</td>
-                    <td className="py-3 px-4 text-muted-foreground">
-                      {s.city}, {s.address} • {s.phone}
+                    <td className="py-3 px-4 text-muted-foreground space-y-1">
+                      <div>{s.city}, {s.address} • {s.phone}</div>
+                      <div className={`text-[10px] font-semibold ${s.location_verified_at ? "text-emerald-700" : "text-amber-700"}`}>
+                        {s.location_verified_at
+                          ? `Xarita tasdiqlangan: ${Number(s.lat).toFixed(5)}, ${Number(s.lng).toFixed(5)}`
+                          : "Xarita manzili tasdiqlanmagan"}
+                      </div>
                     </td>
                     <td className="py-3 px-4 space-y-1">
                       <span className={`block px-2 py-0.5 rounded-full text-[10px] font-bold w-fit ${
@@ -325,18 +330,47 @@ export function AdminDashboardClient({
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-y-1">
-                      {s.verification_status !== "approved" && (
+                      {!s.location_verified_at && (
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => runAction("/api/admin/stores", "PATCH", {
-                            store_id: s.id,
-                            verification_status: "approved",
-                          })}
-                          className="block ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold disabled:opacity-50"
+                          onClick={() => {
+                            const raw = window.prompt("Google Maps'dan do'kon koordinatalarini kiriting: kenglik, uzunlik (masalan: 40.998, 71.672)");
+                            if (!raw) return;
+                            const parts = raw.split(",").map((part) => Number(part.trim()));
+                            if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1]) ||
+                                parts[0] < -90 || parts[0] > 90 || parts[1] < -180 || parts[1] > 180) {
+                              window.alert("Koordinata formati noto'g'ri. Kenglik, uzunlik ko'rinishida kiriting.");
+                              return;
+                            }
+                            runAction("/api/admin/stores", "PATCH", {
+                              store_id: s.id,
+                              lat: parts[0],
+                              lng: parts[1],
+                              verify_location: true,
+                            });
+                          }}
+                          className="block ml-auto px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 font-bold disabled:opacity-50"
                         >
-                          Tasdiqlash
+                          Xarita manzilini tasdiqlash
                         </button>
+                      )}
+                      {s.verification_status !== "approved" && (
+                        s.location_verified_at ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => runAction("/api/admin/stores", "PATCH", {
+                              store_id: s.id,
+                              verification_status: "approved",
+                            })}
+                            className="block ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold disabled:opacity-50"
+                          >
+                            Tasdiqlash
+                          </button>
+                        ) : (
+                          <span className="block text-[10px] text-amber-700">Avval xarita manzilini tasdiqlang</span>
+                        )
                       )}
                       {s.verification_status === "pending" && (
                         <button
