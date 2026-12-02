@@ -201,7 +201,7 @@ async function sendAdminStatistics(chatId: string | number) {
   const [storesRes, prodsRes, ordersRes, appsRes] = await Promise.all([
     admin.from("stores").select("id, status"),
     admin.from("products").select("id", { count: "exact" }).eq("is_active", true).eq("is_archived", false),
-    admin.from("orders").select("id, total_amount, status"),
+    admin.from("orders").select("id, total_amount, status, payment_status"),
     admin.from("seller_applications").select("id", { count: "exact" }).eq("status", "pending"),
   ]);
 
@@ -214,8 +214,13 @@ async function sendAdminStatistics(chatId: string | number) {
 
   const allOrders = ordersRes.data || [];
   const totalOrders = allOrders.length;
-  const totalGMV = allOrders
-    .filter((o) => o.status !== "rejected" && o.status !== "cancelled")
+  const validOrders = allOrders.filter((o) => o.status !== "rejected" && o.status !== "cancelled");
+  const totalGMV = validOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+  const paidToSeller = validOrders
+    .filter((o) => ["paid_to_seller", "paid"].includes(o.payment_status))
+    .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+  const outstandingPayments = validOrders
+    .filter((o) => !["paid_to_seller", "paid", "refunded"].includes(o.payment_status))
     .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
   const text = `📊 <b>NOMA Platformasi Ko'rsatkichlari:</b>\n\n` +
@@ -226,7 +231,9 @@ async function sendAdminStatistics(chatId: string | number) {
     `👗 <b>Mahsulotlar:</b> <b>${totalProducts}</b> ta faol tovar\n` +
     `📝 <b>Kutilayotgan arizalar:</b> <b>${pendingApps}</b> ta yangi sotuvchi\n\n` +
     `📦 <b>Buyurtmalar:</b> <b>${totalOrders}</b> ta\n` +
-    `💰 <b>Umumiy aylanma (GMV):</b> <b>${formatPrice(totalGMV)}</b>`;
+    `💰 <b>Umumiy aylanma (GMV):</b> <b>${formatPrice(totalGMV)}</b>\n` +
+    `✅ <b>Sotuvchiga to'langan:</b> <b>${formatPrice(paidToSeller)}</b>\n` +
+    `⏳ <b>To'lov kutilmoqda:</b> <b>${formatPrice(outstandingPayments)}</b>`;
 
   await sendTelegramMessage("admin", chatId, {
     text,
