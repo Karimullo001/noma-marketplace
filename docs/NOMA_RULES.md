@@ -30,11 +30,12 @@ Bu fayl loyiha repozitoriysida `docs/NOMA_RULES.md` nomi bilan saqlanadi. Har fa
 - NOMA daromadi (AI obunalari, sotuvchi obunalari, boost) hozircha egasining kartasiga to'g'ridan-to'g'ri tushadi. Webhook yo'q, shuning uchun to'lovni **admin chek orqali qo'lda tasdiqlaydi**. Kod kelajakda Payme/Click ga o'tishga tayyor (`PaymentProvider` adapteri).
 
 **Qabul qilingan qarorlar (ziddiyatlarni yopish)**
-- **D1. Identifikatsiya:** Free trial, limit va suiiste'molga qarshi nazoratning yagona kaliti = **`telegram_id`** (`profiles.telegram_id` unique). `profiles.id` unga 1:1 bog'liq.
+- **D1. Identifikatsiya:** Web xaridorining canonical identity va quota kaliti = **Supabase `profiles.id` UUID**. Telegram ID shu profilga optional bog'lanadi va alohida quota yaratmaydi. `ai_look_balances.telegram_id` ustuni hozir tarixiy nom bilan qolgan, lekin qiymat `user:<profiles.id>` ko'rinishidagi subject key bo'ladi.
 - **D2. Free va Trial:** "Free" = hech qanday tarifi yo'q foydalanuvchi. Unga umr bo'yi **jami 3 ta Trial look** beriladi. Trial tugagach Free'da look 0; look olish uchun tarif yoki paket kerak.
-- **AI quota implementatsiyasi:** har bir Supabase user ID uchun `ai_look_balances` va atomik `consume_look()` ishlatiladi; usage `audit_logs` sanash orqali hisoblanmaydi. Free trial faqat `phone_hash` bilan tasdiqlangan telefon mavjud bo'lsa beriladi (`TRIAL_REQUIRES_PHONE=true`). Model xatosida `refund_look()` kvotani bir marta qaytaradi.
+- **AI quota implementatsiyasi:** har bir Supabase user UUID uchun `ai_look_balances` va atomik `consume_look()` ishlatiladi; usage `audit_logs` sanash orqali hisoblanmaydi. Free trial faqat `phone_hash` bilan tasdiqlangan telefon mavjud bo'lsa beriladi (`TRIAL_REQUIRES_PHONE=true`). Model xatosida `refund_look()` kvotani bir marta qaytaradi. Paid AI plan avtomatik xaridi checkout UI’ga ulanmaguncha mavjud deb ko'rsatilmaydi.
 - **D3. Buyurtma holati va to'lov holati alohida mashinalar** (8-bo'lim).
-- **D4. Yetkazishni sotuvchi bajaradi** (NOMA'ning kuryeri yo'q). Har do'konda yetkazish sozlamasi bor (Faza 2).
+- **Checkout idempotency:** har checkout urinishida `X-Idempotency-Key` UUID ishlatiladi. Key, request hash, stock decrement, orderlar va response bitta PostgreSQL transaction oqimida saqlanadi; aynan bir payload qayta yuborilsa avvalgi javob qaytadi, boshqa payload shu key bilan kelsa 409. `card_on_delivery` va `cash_on_delivery` order hamda payment_records CHECK constraint’larida alohida saqlanadi.
+- **D4. Yetkazishni sotuvchi bajaradi** (NOMA'ning kuryeri yo'q). Checkout faqat admin xaritada tasdiqlagan store koordinatalari bilan ishlaydi; xaridor delivery nuqtasini xaritada belgilaydi. Masofa Haversine formulasi bilan hisoblanadi, delivery fee do'konning 0–3/3–7/7+ km zonalari va free-delivery threshold asosida serverda hisoblanadi. Koordinata tasdiqlanmagan store checkout'dan o'tmaydi.
 - **D5. Auth/RLS modeli** 4-bo'limda.
 - **D6. Muhitlar:** development, staging, production alohida (3-bo'lim).
 - **D7. Karta ma'lumoti minimal:** sotuvchi kartasi faqat xaridorga ko'rsatish uchun saqlanadi, shifrlangan.
