@@ -4,6 +4,13 @@ CREATE INDEX IF NOT EXISTS idx_admin_users_profile_id_idx
   ON public.admin_users(profile_id)
   WHERE profile_id IS NOT NULL;
 
+ALTER TABLE public.payment_records
+  DROP CONSTRAINT IF EXISTS payment_records_provider_check;
+
+ALTER TABLE public.payment_records
+  ADD CONSTRAINT payment_records_provider_check
+  CHECK (provider = ANY (ARRAY['cash_on_delivery', 'card_on_delivery', 'click', 'payme']));
+
 ALTER TABLE public.orders
   DROP CONSTRAINT IF EXISTS orders_payment_method_check;
 
