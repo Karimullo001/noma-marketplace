@@ -203,7 +203,9 @@ describe("Phase 1 production remediation", () => {
     expect(aiRoute).toContain("monthly_period_end");
     expect(usageRoute).toContain("monthly_period_end");
     expect(usageRoute).toContain("subscription?.period_end === balance?.monthly_period_end");
-    expect((sql.match(/\\nCOMMIT;/g) || []).length).toBe(1);
+    expect(sql.split("\\nCOMMIT;").length - 1).toBe(1);
+    expect((sql.match(/\\$ai_consume\\$/g) || []).length).toBe(2);
+    expect((sql.match(/\\$ai_refund\\$/g) || []).length).toBe(2);
   });
 
   it("uses transactional checkout idempotency and validates catalog, stock and delivery", () => {
