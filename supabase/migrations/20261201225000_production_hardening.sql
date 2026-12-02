@@ -1113,7 +1113,13 @@ BEGIN
   IF v_actor.role = 'admin' THEN
     v_allowed := TRUE;
   ELSIF v_actor.role = 'seller' AND v_seller_id = p_actor_id THEN
-    v_allowed := p_to_payment_status IN ('paid_to_seller', 'disputed');
+    v_allowed :=
+      p_to_payment_status = 'disputed'
+      OR (
+        p_to_payment_status = 'paid_to_seller'
+        AND v_order.status = 'delivered'
+        AND v_order.payment_method IN ('cash_on_delivery', 'card_on_delivery')
+      );
   ELSIF v_actor.role = 'customer' AND v_order.customer_id = p_actor_id THEN
     v_allowed := p_to_payment_status IN ('awaiting_confirmation', 'disputed');
   END IF;
