@@ -234,6 +234,12 @@ describe("Phase 1 production remediation", () => {
     expect(sql).toContain("lng BETWEEN -180 AND 180");
     expect(sql).toContain("'card_on_delivery'::text");
     expect(sql).toContain("payment_records_provider_check");
+    expect(sql).toContain("orders_payment_status_check");
+    expect(sql).toContain("'awaiting_confirmation'::text");
+    expect(sql).toContain("'pay_on_delivery'::text");
+    expect(sql).toContain("'pay_at_store'::text");
+    expect(sql).toContain("'paid_to_seller'::text");
+    expect(sql).toContain("'disputed'::text");
     expect(route).toContain('rpc("checkout_cart_idempotent"');
     expect(route).toContain('result?.code === "idempotency_key_reused" ? 409 : 400');
     expect(route).not.toContain('.from("app_settings")');
