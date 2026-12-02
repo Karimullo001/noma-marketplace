@@ -5,7 +5,7 @@ import {
   answerTelegramCallbackQuery,
   editTelegramMessageText,
 } from "@/lib/telegram/client";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, releaseProcessedUpdate } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logEvent, hashForLog } from "@/lib/logger";
@@ -135,8 +135,17 @@ export async function POST(req: NextRequest) {
       latency_ms: Date.now() - startedAt,
       error: err instanceof Error ? err.message : "Unknown error",
     });
-    const retryable = err instanceof Error && err.message === "TELEGRAM_IDEMPOTENCY_UNAVAILABLE";
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: retryable ? 503 : 200 });
+    if (typeof updateId === "number") {
+      try {
+        await releaseProcessedUpdate("customer", updateId);
+      } catch (releaseError) {
+        logEvent("error", "customer_webhook_claim_release_failed", {
+          update_id: updateId,
+          error: releaseError instanceof Error ? releaseError.message : "Unknown release error",
+        });
+      }
+    }
+    return NextResponse.json({ ok: false, error: "Temporary processing failure" }, { status: 503 });
   }
 }
 
