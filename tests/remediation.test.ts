@@ -104,6 +104,17 @@ describe("Phase 1 production remediation", () => {
     expect(dashboard).toContain('action: "reject"');
   });
 
+  it("requires administrator-verified store coordinates before approval", () => {
+    const storeApi = read("app/api/admin/stores/route.ts");
+    const dashboard = read("components/admin/admin-dashboard-client.tsx");
+    expect(storeApi).toContain("verify_location: z.boolean().optional()");
+    expect(storeApi).toContain("location_verified_at");
+    expect(storeApi).toContain("verification_status === \"approved\" && !hasVerifiedLocation");
+    expect(dashboard).toContain("Xarita manzilini tasdiqlash");
+    expect(dashboard).toContain("verify_location: true");
+    expect(dashboard).toContain("Avval xarita manzilini tasdiqlang");
+  });
+
   it("allows phone changes only after SMS OTP and stores them encrypted", () => {
     const profileApi = read("app/api/xaridor/profile/route.ts");
     const smsVerifyApi = read("app/api/auth/sms/verify/route.ts");
