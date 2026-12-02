@@ -1219,4 +1219,178 @@ GRANT EXECUTE ON FUNCTION public.transition_payment(UUID,UUID,TEXT)
   TO service_role;
 
 
+
+-- Enforce the order/payment boundary at the database layer. The legacy
+-- transition_order_status API is still used by the seller dashboard, so it
+-- must not allow an unpaid online order to be marked delivered or silently
+-- change the delivery price after the buyer accepted checkout.
+CREATE OR REPLACE FUNCTION public.transition_order_status(
+  p_order_id UUID,
+  p_actor_id UUID,
+  p_new_status TEXT,
+  p_delivery_fee NUMERIC DEFAULT NULL,
+  p_estimated_time TEXT DEFAULT NULL,
+  p_delivery_method TEXT DEFAULT NULL,
+  p_courier_contact TEXT DEFAULT NULL,
+  p_tracking_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $order_transition$
+DECLARE
+  v_order public.orders%ROWTYPE;
+  v_store public.stores%ROWTYPE;
+  v_actor public.profiles%ROWTYPE;
+  v_item RECORD;
+  v_is_allowed BOOLEAN := FALSE;
+  v_new_fee NUMERIC(14,2);
+BEGIN
+  IF p_order_id IS NULL OR p_actor_id IS NULL OR p_new_status NOT IN (
+    'pending', 'accepted', 'rejected', 'preparing', 'ready', 'shipped', 'delivered', 'cancelled'
+  ) THEN
+    RETURN jsonb_build_object('success', false, 'code', 'invalid_request', 'message', 'Buyurtma so''rovi noto''g''ri.');
+  END IF;
+
+  SELECT *
+  INTO v_actor
+  FROM public.profiles
+  WHERE id = p_actor_id;
+
+  IF NOT FOUND OR COALESCE(v_actor.is_suspended, FALSE) THEN
+    RETURN jsonb_build_object('success', false, 'code', 'actor_unavailable', 'message', 'Foydalanuvchi faol emas.');
+  END IF;
+
+  SELECT *
+  INTO v_order
+  FROM public.orders
+  WHERE id = p_order_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'code', 'order_not_found', 'message', 'Buyurtma topilmadi.');
+  END IF;
+
+  SELECT *
+  INTO v_store
+  FROM public.stores
+  WHERE id = v_order.store_id;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'code', 'store_not_found', 'message', 'Do''kon topilmadi.');
+  END IF;
+
+  IF v_actor.role = 'admin' THEN
+    v_is_allowed := TRUE;
+  ELSIF v_actor.role = 'seller' AND v_store.seller_id = p_actor_id THEN
+    v_is_allowed :=
+      (v_order.status = 'pending' AND p_new_status IN ('accepted', 'rejected'))
+      OR (v_order.status = 'accepted' AND p_new_status IN ('preparing', 'cancelled'))
+      OR (v_order.status = 'preparing' AND p_new_status IN ('ready', 'cancelled'))
+      OR (v_order.status = 'ready' AND p_new_status IN ('shipped', 'cancelled'))
+      OR (v_order.status = 'shipped' AND p_new_status = 'delivered')
+      OR (v_order.status = p_new_status);
+  ELSIF v_actor.role = 'customer' AND v_order.customer_id = p_actor_id THEN
+    v_is_allowed :=
+      (v_order.status IN ('pending', 'accepted') AND p_new_status = 'cancelled')
+      OR (v_order.status = 'shipped' AND p_new_status = 'delivered');
+  END IF;
+
+  IF NOT v_is_allowed THEN
+    RETURN jsonb_build_object('success', false, 'code', 'forbidden', 'message', 'Ushbu holatga o''tishga ruxsat yo''q.');
+  END IF;
+
+  IF p_new_status = 'delivered'
+     AND v_order.payment_status NOT IN ('paid_to_seller', 'pay_on_delivery', 'pay_at_store') THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'code', 'payment_required',
+      'message', 'Buyurtmani topshirishdan oldin to''lov holati tasdiqlanishi kerak.'
+    );
+  END IF;
+
+  IF p_delivery_fee IS NOT NULL
+     AND (p_delivery_fee < 0 OR p_delivery_fee > 1000000) THEN
+    RETURN jsonb_build_object('success', false, 'code', 'invalid_delivery_fee', 'message', 'Yetkazish narxi noto''g''ri.');
+  END IF;
+
+  IF v_actor.role = 'seller'
+     AND p_delivery_fee IS NOT NULL
+     AND p_delivery_fee <> v_order.delivery_fee THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'code', 'buyer_consent_required',
+      'message', 'Xaridor checkoutda tasdiqlagan yetkazish narxini sotuvchi bir tomonlama o''zgartira olmaydi.'
+    );
+  END IF;
+
+  IF p_new_status IN ('rejected', 'cancelled')
+     AND v_order.status NOT IN ('rejected', 'cancelled', 'delivered') THEN
+    FOR v_item IN
+      SELECT *
+      FROM public.order_items
+      WHERE order_id = v_order.id
+    LOOP
+      UPDATE public.product_variants
+      SET stock_quantity = stock_quantity + v_item.quantity
+      WHERE id = v_item.variant_id;
+
+      UPDATE public.products
+      SET sales_count = GREATEST(0, sales_count - v_item.quantity)
+      WHERE id = v_item.product_id;
+    END LOOP;
+  END IF;
+
+  v_new_fee := COALESCE(p_delivery_fee, v_order.delivery_fee);
+
+  UPDATE public.orders
+  SET status = p_new_status,
+      delivery_fee = v_new_fee,
+      total_amount = v_order.subtotal + v_new_fee,
+      customer_confirmed_at = CASE
+        WHEN v_order.customer_id = p_actor_id AND p_new_status = 'delivered'
+          THEN NOW()
+        ELSE customer_confirmed_at
+      END,
+      updated_at = NOW()
+  WHERE id = v_order.id;
+
+  UPDATE public.deliveries
+  SET delivery_fee = v_new_fee,
+      estimated_time = COALESCE(p_estimated_time, estimated_time),
+      delivery_method = COALESCE(p_delivery_method, delivery_method),
+      courier_contact = COALESCE(p_courier_contact, courier_contact),
+      tracking_note = COALESCE(p_tracking_note, tracking_note),
+      shipped_at = CASE
+        WHEN p_new_status = 'shipped' AND shipped_at IS NULL THEN NOW()
+        ELSE shipped_at
+      END,
+      delivered_at = CASE
+        WHEN p_new_status = 'delivered' AND delivered_at IS NULL THEN NOW()
+        ELSE delivered_at
+      END
+  WHERE order_id = v_order.id;
+
+  IF v_actor.role = 'seller' THEN
+    INSERT INTO public.notifications (user_id, title, message, type, link)
+    VALUES (
+      v_order.customer_id,
+      'Buyurtma holati yangilandi: ' || v_order.order_number,
+      v_store.name || ' buyurtmangiz holatini "' || p_new_status || '" ga o''zgartirdi.',
+      'order',
+      '/xaridor/buyurtmalar'
+    );
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'status', p_new_status);
+END;
+$order_transition$;
+
+REVOKE EXECUTE ON FUNCTION public.transition_order_status(UUID,UUID,TEXT,NUMERIC,TEXT,TEXT,TEXT,TEXT)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.transition_order_status(UUID,UUID,TEXT,NUMERIC,TEXT,TEXT,TEXT,TEXT)
+  TO service_role;
+
+
 COMMIT;
