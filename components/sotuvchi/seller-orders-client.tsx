@@ -184,7 +184,7 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
                   {getPaymentStatusLabel(order.payment_status)}
                 </span>
               </div>
-              {["shipped", "delivered"].includes(order.status) &&
+              {order.status === "delivered" &&
                 !["paid_to_seller", "paid", "refunded", "disputed"].includes(order.payment_status) && (
                   <div className="pt-3">
                     <button
