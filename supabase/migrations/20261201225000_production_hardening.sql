@@ -1072,6 +1072,7 @@ DECLARE
   v_allowed BOOLEAN := FALSE;
   v_payment_record_status TEXT;
   v_updated_payment_record BOOLEAN := FALSE;
+  v_customer_chat_id TEXT;
 BEGIN
   IF p_order_id IS NULL OR p_actor_id IS NULL OR p_to_payment_status NOT IN (
     'unpaid',
@@ -1184,6 +1185,42 @@ BEGIN
         'UZS',
         v_payment_record_status
       );
+    END IF;
+  END IF;
+
+  -- Enqueue the customer Telegram receipt in the same transaction as the
+  -- payment ledger update. The outbox worker owns delivery and retries.
+  IF p_to_payment_status = 'paid_to_seller' THEN
+    SELECT telegram_chat_id
+    INTO v_customer_chat_id
+    FROM public.profiles
+    WHERE id = v_order.customer_id;
+
+    IF NULLIF(BTRIM(v_customer_chat_id), '') IS NOT NULL THEN
+      INSERT INTO public.notifications_outbox (
+        bot_type, chat_id, payload, status, attempts, max_attempts,
+        next_attempt_at, deliver_after, dedupe_key
+      )
+      VALUES (
+        'customer',
+        v_customer_chat_id,
+        jsonb_build_object(
+          'text',
+          format(
+            '✅ <b>To''lov qabul qilindi</b>\nBuyurtma: <b>%s</b>\nSotuvchi to''lovni olganini tasdiqladi.',
+            v_order.order_number
+          ),
+          'parse_mode',
+          'HTML'
+        ),
+        'pending',
+        0,
+        8,
+        NOW(),
+        NOW(),
+        'order_payment_received:' || p_order_id::text
+      )
+      ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING;
     END IF;
   END IF;
 
