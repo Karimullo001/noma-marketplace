@@ -182,6 +182,9 @@ describe("Phase 1 production remediation", () => {
     expect(client).toContain('X-Idempotency-Key');
     expect(client).toContain("idempotencyRef.current");
     expect(client).toContain("if (!coords)");
+    expect(client).toContain("handleManualCoordinates");
+    expect(client).toContain("Google Maps kenglik (latitude)");
+    expect(client).toContain("Google Maps uzunlik (longitude)");
   });
 
   it("fails backup when secrets or encrypted artifacts are missing", () => {
