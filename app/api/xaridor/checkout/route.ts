@@ -40,11 +40,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const paymentLabel =
-    parsed.data.payment_method === "card_on_delivery"
-      ? "To'lov: Karta orqali"
-      : "To'lov: Naqd pul";
-  const combinedNotes = [paymentLabel, parsed.data.delivery_notes?.trim()]
+  const combinedNotes = ["To'lov: Naqd pul", parsed.data.delivery_notes?.trim()]
     .filter(Boolean)
     .join(" | ");
 

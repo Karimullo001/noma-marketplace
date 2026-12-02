@@ -23,11 +23,10 @@ export function generateOneTimeSellerCode(): string {
  */
 export function hashInvitationCode(plaintextCode: string): string {
   const normalized = plaintextCode.trim().toUpperCase();
-  const pepper =
-    process.env.CODE_HASH_PEPPER ||
-    process.env.INVITATION_PEPPER ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    "noma-pepper-fallback";
+  const pepper = (process.env.CODE_HASH_PEPPER || process.env.INVITATION_PEPPER)?.trim();
+  if (!pepper || pepper.length < 32) {
+    throw new Error("CODE_HASH_PEPPER must be configured with at least 32 characters");
+  }
   return crypto
     .createHmac("sha256", pepper)
     .update(normalized)

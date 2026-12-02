@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
-import { validateTelegramWebAppDataMultiToken } from "@/lib/telegram/crypto";
+import { validateTelegramWebAppData } from "@/lib/telegram/crypto";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -16,12 +16,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "initData mavjud emas" }, { status: 400 });
     }
 
-    // Cryptographic validation — try customer token first, then all others
-    const validation = validateTelegramWebAppDataMultiToken(
-      initData,
-      TELEGRAM_CONFIG.customerBotToken,
-      86400 // 24 hours max age
-    );
+    // Accept signatures only from the customer bot that opened this Mini App.
+    const validation = validateTelegramWebAppData(initData, TELEGRAM_CONFIG.customerBotToken, 300);
 
     if (!validation.valid || !validation.user) {
       return NextResponse.json(

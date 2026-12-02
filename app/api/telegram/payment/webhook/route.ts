@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
+import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import {
   sendTelegramMessage,
   answerTelegramCallbackQuery,
   editTelegramMessageText,
 } from "@/lib/telegram/client";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, failProcessedUpdate, completeProcessedResponse } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { logEvent, hashForLog } from "@/lib/logger";
@@ -18,12 +18,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  let updateId: number | undefined;
   try {
     if (!verifyBotWebhookSecret("payment", req.headers.get("x-telegram-bot-api-secret-token"))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return completeProcessedResponse("payment", updateId, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("payment", update.update_id);
       if (!claimed) {
@@ -36,35 +38,77 @@ export async function POST(req: NextRequest) {
       const chatId = cb.message?.chat.id ?? cb.from.id;
       if (!claimCallbackTap(chatId, cb.message?.message_id, cb.data)) {
         await answerTelegramCallbackQuery("payment", cb.id);
-        return NextResponse.json({ ok: true, debounced: true });
+        return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true, debounced: true }));
       }
 
       if (cb.data?.startsWith("pay_approve:")) {
-        const reqId = cb.data.replace("pay_approve:", "");
+        const reqId = cb.data.slice("pay_approve:".length);
         const admin = createAdminSupabaseClient();
-        if (admin) {
-          const { data: rpcRes } = await admin.rpc("approve_payment_request", {
-            p_request_id: reqId,
-            p_admin_tg_id: cb.from.id.toString(),
-          });
-          if (rpcRes?.already_decided) {
-            await answerTelegramCallbackQuery(
-              "payment",
-              cb.id,
-              `Allaqachon ko'rib chiqilgan (${rpcRes.decided_by})`,
-              true
-            );
-            return NextResponse.json({ ok: true });
-          }
-          await answerTelegramCallbackQuery("payment", cb.id, "To'lov tasdiqlandi!");
-          if (cb.message?.message_id && cb.message?.text) {
-            await editTelegramMessageText(
-              "payment",
-              chatId,
-              cb.message.message_id,
-              cb.message.text + `\n\n✅ <b>TASDIQLANDI</b> (${cb.from.id})`
-            );
-          }
+        if (!admin) {
+          throw new Error("Supabase admin client is not configured");
+        }
+
+        const adminTelegramId = String(cb.from.id);
+        if (!isAdminChatId(adminTelegramId)) {
+          await answerTelegramCallbackQuery("payment", cb.id, "Sizda to'lovni tasdiqlash ruxsati yo'q.", true);
+          return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }));
+        }
+
+        const { data: adminIdentity, error: adminLookupError } = await admin
+          .from("admin_users")
+          .select("telegram_id, role, is_active, totp_enabled")
+          .eq("telegram_id", adminTelegramId)
+          .eq("is_active", true)
+          .maybeSingle();
+
+        if (adminLookupError) throw adminLookupError;
+        if (
+          !adminIdentity ||
+          !adminIdentity.totp_enabled ||
+          !["superadmin", "payment_reviewer"].includes(adminIdentity.role)
+        ) {
+          await answerTelegramCallbackQuery("payment", cb.id, "Faol 2FA to'lov administratori topilmadi.", true);
+          return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }));
+        }
+
+        const { data: rpcRes, error: rpcError } = await admin.rpc("approve_payment_request", {
+          p_request_id: reqId,
+          p_admin_tg_id: adminTelegramId,
+        });
+
+        if (rpcError) {
+          console.error("[Payment Webhook] Payment approval RPC failed:", rpcError);
+          throw new Error("Payment approval could not be completed");
+        }
+
+        if (rpcRes?.already_decided) {
+          await answerTelegramCallbackQuery(
+            "payment",
+            cb.id,
+            `Allaqachon ko'rib chiqilgan (${rpcRes.decided_by})`,
+            true
+          );
+          return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true }));
+        }
+
+        if (rpcRes?.success !== true) {
+          await answerTelegramCallbackQuery(
+            "payment",
+            cb.id,
+            "To'lov tasdiqlanmadi. Ariza holatini tekshiring.",
+            true
+          );
+          return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: false, error: "Approval rejected" }, { status: 409 }));
+        }
+
+        await answerTelegramCallbackQuery("payment", cb.id, "To'lov tasdiqlandi!");
+        if (cb.message?.message_id && cb.message?.text) {
+          await editTelegramMessageText(
+            "payment",
+            chatId,
+            cb.message.message_id,
+            cb.message.text + `\n\n✅ <b>TASDIQLANDI</b> (${cb.from.id})`
+          );
         }
       } else {
         await answerTelegramCallbackQuery("payment", cb.id);
@@ -76,11 +120,11 @@ export async function POST(req: NextRequest) {
         user_hash: hashForLog(cb.from.id),
         latency_ms: Date.now() - startedAt,
       });
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true }));
     }
 
     const message = update.message;
-    if (!message) return NextResponse.json({ ok: true });
+    if (!message) return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true }));
     const chatId = message.chat.id;
     const text = message.text?.trim() || "";
 
@@ -99,7 +143,7 @@ export async function POST(req: NextRequest) {
             await sendTelegramMessage("payment", chatId, {
               text: "❌ To'lov havolasi topilmadi yoki sizga tegishli emas.",
             });
-            return NextResponse.json({ ok: true });
+            return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true }));
           }
 
           await sendTelegramMessage("payment", chatId, {
@@ -109,7 +153,7 @@ export async function POST(req: NextRequest) {
               `Izoh kodi: <code>${reqRow.reference_code}</code>\n\n` +
               `To'lovni amalga oshirgach, chek rasmini (yoki PDF) shu chatga yuboring.`,
           });
-          return NextResponse.json({ ok: true });
+          return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true }));
         }
       }
 
@@ -126,14 +170,15 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ ok: true });
+    return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true }));
   } catch (err: unknown) {
+    if (updateId !== undefined) await failProcessedUpdate("payment", updateId, err instanceof Error ? err.message : "Webhook handler failed");
     logEvent("error", "payment_webhook_error", {
       bot: "payment",
       latency_ms: Date.now() - startedAt,
       error: err instanceof Error ? err.message : UZ_MESSAGES.common.tempError,
     });
-    return NextResponse.json({ ok: false }, { status: 200 });
+    return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: false }, { status: 503 }));
   }
 }
 

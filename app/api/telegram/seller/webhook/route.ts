@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
 import { hashTelegramLinkCode } from "@/lib/telegram/crypto";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, failProcessedUpdate, completeProcessedResponse } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { enqueueTelegramNotification } from "@/lib/telegram/outbox";
 import { logEvent, hashForLog } from "@/lib/logger";
-import { formatPrice, formatDateTashkent, ORDER_STATUS_UZ } from "@/lib/utils";
+import { ORDER_STATUS_UZ } from "@/lib/utils";
 import type { TelegramUpdate, InlineKeyboardMarkup } from "@/lib/telegram/types";
 
 export const dynamic = "force-dynamic";
@@ -15,12 +15,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  let updateId: number | undefined;
   try {
     if (!verifyBotWebhookSecret("seller", req.headers.get("x-telegram-bot-api-secret-token"))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("seller", update.update_id);
       if (!claimed) {
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
       const chatId = cb.message?.chat.id || cb.from.id;
       if (!claimCallbackTap(chatId, cb.message?.message_id, cb.data)) {
         await answerTelegramCallbackQuery("seller", cb.id);
-        return NextResponse.json({ ok: true, debounced: true });
+        return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true, debounced: true }));
       }
       await handleSellerCallback(cb);
       logEvent("info", "seller_callback_handled", {
@@ -43,13 +45,13 @@ export async function POST(req: NextRequest) {
         user_hash: hashForLog(cb.from.id),
         latency_ms: Date.now() - startedAt,
       });
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
     }
 
     // 2. Handle Text Messages
     const message = update.message;
     if (!message || !message.text) {
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
     }
 
     const chatId = message.chat.id;
@@ -64,17 +66,17 @@ export async function POST(req: NextRequest) {
       if (maybeCode) {
         // Seller is attempting to link store via one-time code
         await handleSellerLinking(chatId, from, maybeCode);
-        return NextResponse.json({ ok: true });
+        return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
       }
 
       // No code provided: check if already linked
       await handleSellerStatus(chatId, from?.id);
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
     }
 
     if (text === "/ombor") {
       await handleSellerLowStock(chatId, from?.id);
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
     }
 
     if (text === "/yordam") {
@@ -87,13 +89,14 @@ export async function POST(req: NextRequest) {
           `Do'kon kabinetingiz: <a href="${siteUrl}/sotuvchi">${siteUrl}/sotuvchi</a>`,
         disable_web_page_preview: true,
       });
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
     }
 
-    return NextResponse.json({ ok: true });
+    return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
   } catch (err: unknown) {
+    if (updateId !== undefined) await failProcessedUpdate("seller", updateId, err instanceof Error ? err.message : "Webhook handler failed");
     console.error("[Telegram Seller Webhook] Error:", err);
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
+    return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: false, error: "Internal error" }, { status: 503 }));
   }
 }
 

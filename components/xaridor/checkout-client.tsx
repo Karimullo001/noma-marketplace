@@ -9,7 +9,6 @@ import {
   AlertCircle,
   MapPin,
   Banknote,
-  CreditCard,
   ShieldCheck,
   Loader2,
 } from "lucide-react";
@@ -43,7 +42,7 @@ export function CheckoutClient({
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [notes, setNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
+  const paymentMethod = "cash_on_delivery" as const;
   const [offerAccepted, setOfferAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [idempotencyKey] = useState(() =>
@@ -287,7 +286,6 @@ export function CheckoutClient({
               type="radio"
               name="payment_method"
               checked={paymentMethod === "cash_on_delivery"}
-              onChange={() => setPaymentMethod("cash_on_delivery")}
               className="mt-0.5"
             />
             <Banknote className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -297,26 +295,6 @@ export function CheckoutClient({
             </div>
           </label>
 
-          <label
-            className={`flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition ${
-              paymentMethod === "card_on_delivery"
-                ? "border-accent bg-accent-50/40"
-                : "border-border bg-white hover:bg-muted/30"
-            }`}
-          >
-            <input
-              type="radio"
-              name="payment_method"
-              checked={paymentMethod === "card_on_delivery"}
-              onChange={() => setPaymentMethod("card_on_delivery")}
-              className="mt-0.5"
-            />
-            <CreditCard className="w-4 h-4 text-accent-600 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-bold text-primary">Karta orqali (Uzcard / Humo)</div>
-              <div className="text-muted-foreground">Yetkazib berishda terminal yoki karta o&apos;tkazmasi orqali to&apos;lang.</div>
-            </div>
-          </label>
         </div>
 
         {/* Ommaviy oferta */}

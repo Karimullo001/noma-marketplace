@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { TELEGRAM_CONFIG, isAdminChatId } from "@/lib/telegram/config";
-import { validateTelegramWebAppDataMultiToken } from "@/lib/telegram/crypto";
+import { validateTelegramWebAppData } from "@/lib/telegram/crypto";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +16,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "initData mavjud emas" }, { status: 400 });
     }
 
-    const validation = validateTelegramWebAppDataMultiToken(
-      initData,
-      TELEGRAM_CONFIG.adminBotToken,
-      86400
-    );
+    const validation = validateTelegramWebAppData(initData, TELEGRAM_CONFIG.adminBotToken, 300);
 
     if (!validation.valid || !validation.user) {
       return NextResponse.json(
@@ -44,13 +40,43 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Supabase ulanmagan" }, { status: 500 });
     }
 
-    // Find an existing admin profile to bind the session
-    const { data: adminProfile } = await admin
+    const telegramId = String(tgUser.id);
+    const { data: adminIdentity, error: adminIdentityError } = await admin
+      .from("admin_users")
+      .select("telegram_id, profile_id, role, is_active, totp_enabled")
+      .eq("telegram_id", telegramId)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (adminIdentityError) {
+      console.error("[Telegram Admin WebApp Auth] Admin lookup failed:", adminIdentityError);
+      return NextResponse.json({ ok: false, error: "Admin ruxsati tekshirilmadi" }, { status: 503 });
+    }
+
+    if (!adminIdentity || !["superadmin", "moderator"].includes(adminIdentity.role)) {
+      return NextResponse.json({ ok: false, error: "Faol administrator yozuvi topilmadi" }, { status: 403 });
+    }
+
+    if (!adminIdentity.totp_enabled) {
+      return NextResponse.json({ ok: false, error: "Avval administrator uchun 2FA sozlanishi kerak" }, { status: 403 });
+    }
+
+    // The Telegram ID must be explicitly mapped to an admin profile; never select an arbitrary admin.
+    if (!adminIdentity.profile_id) {
+      return NextResponse.json({ ok: false, error: "Telegram administratori uchun profil bog'lanmagan" }, { status: 403 });
+    }
+
+    const { data: adminProfile, error: profileError } = await admin
       .from("profiles")
       .select("id, email, full_name")
+      .eq("id", adminIdentity.profile_id)
       .eq("role", "admin")
-      .limit(1)
       .maybeSingle();
+
+    if (profileError) {
+      console.error("[Telegram Admin WebApp Auth] Profile lookup failed:", profileError);
+      return NextResponse.json({ ok: false, error: "Admin profili tekshirilmadi" }, { status: 503 });
+    }
 
     if (!adminProfile?.email) {
       return NextResponse.json(

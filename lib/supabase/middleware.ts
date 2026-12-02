@@ -2,13 +2,6 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdminEmail, isSupabaseConfigured } from "@/lib/config";
 
-const PUBLIC_CUSTOMER_PREFIXES = [
-  "/xaridor/kirish",
-  "/xaridor/katalog",
-  "/xaridor/mahsulot",
-  "/xaridor/dokon",
-];
-
 const PRIVATE_CUSTOMER_PREFIXES = [
   "/xaridor/savat",
   "/xaridor/buyurtma",
@@ -18,7 +11,7 @@ const PRIVATE_CUSTOMER_PREFIXES = [
 ];
 
 export async function updateSessionAndGuardRoutes(request: NextRequest) {
-  let response = NextResponse.next({
+  const response = NextResponse.next({
     request: {
       headers: request.headers,
     },

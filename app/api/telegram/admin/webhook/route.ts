@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
 import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
-import { claimProcessedUpdate } from "@/lib/idempotency";
+import { claimProcessedUpdate, failProcessedUpdate, completeProcessedResponse } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTotpSecret, buildTotpUri, verifyTotpCode } from "@/lib/totp";
@@ -17,12 +17,14 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
+  let updateId: number | undefined;
   try {
     if (!verifyBotWebhookSecret("admin", req.headers.get("x-telegram-bot-api-secret-token"))) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
     }
 
     const update: TelegramUpdate = await req.json();
+    updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("admin", update.update_id);
       if (!claimed) {
@@ -36,14 +38,14 @@ export async function POST(req: NextRequest) {
 
     if (!senderChatId || !isAdminChatId(senderChatId)) {
       // Silently ignore unauthorized chats
-      return NextResponse.json({ ok: true, ignored: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true, ignored: true }));
     }
 
     // 2. Handle Callback Queries with Confirmation Steps
     if (update.callback_query) {
       if (!claimCallbackTap(senderChatId, update.callback_query.message?.message_id, update.callback_query.data)) {
         await answerTelegramCallbackQuery("admin", update.callback_query.id);
-        return NextResponse.json({ ok: true, debounced: true });
+        return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true, debounced: true }));
       }
       await handleAdminCallback(update.callback_query, senderChatId);
       logEvent("info", "admin_callback_handled", {
@@ -52,13 +54,13 @@ export async function POST(req: NextRequest) {
         user_hash: hashForLog(senderChatId),
         latency_ms: Date.now() - startedAt,
       });
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
     // 3. Handle Admin Commands
     const message = update.message;
     if (!message || !message.text) {
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
     const text = message.text.trim();
@@ -95,12 +97,12 @@ export async function POST(req: NextRequest) {
           ],
         },
       });
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
     if (text === "/statistika") {
       await sendAdminStatistics(senderChatId);
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
     if (text === "/panel") {
@@ -108,24 +110,25 @@ export async function POST(req: NextRequest) {
         text: `🌐 <b>NOMA Veb Admin Paneli:</b>\n<a href="${TELEGRAM_CONFIG.siteUrl}/admin">${TELEGRAM_CONFIG.siteUrl}/admin</a>`,
         disable_web_page_preview: true,
       });
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
     if (text === "/2fa_sozlash") {
       await handleAdmin2FASetup(senderChatId);
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
     if (text.startsWith("/tasdiq")) {
       const code = text.split(/\s+/)[1] || "";
       await handleAdmin2FAVerify(senderChatId, code);
-      return NextResponse.json({ ok: true });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
-    return NextResponse.json({ ok: true });
+    return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
   } catch (err: unknown) {
+    if (updateId !== undefined) await failProcessedUpdate("admin", updateId, err instanceof Error ? err.message : "Webhook handler failed");
     console.error("[Telegram Admin Webhook] Error:", err);
-    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 200 });
+    return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: false, error: "Internal error" }, { status: 503 }));
   }
 }
 
@@ -288,18 +291,63 @@ async function handleAdminCallback(
   }
 }
 
+function getMappedAdminEmail(telegramId: string): string | null {
+  const raw = process.env.ADMIN_TELEGRAM_EMAIL_MAP;
+  if (!raw) return null;
+
+  try {
+    const map = JSON.parse(raw) as Record<string, unknown>;
+    const value = map[telegramId];
+    return typeof value === "string" && value.trim()
+      ? value.trim().toLowerCase()
+      : null;
+  } catch {
+    console.error("[Admin 2FA] ADMIN_TELEGRAM_EMAIL_MAP is not valid JSON");
+    return null;
+  }
+}
+
 async function handleAdmin2FASetup(chatId: string | number) {
   const admin = createAdminSupabaseClient();
   if (!admin) return;
 
   const tgId = chatId.toString();
+  const mappedEmail = getMappedAdminEmail(tgId);
+  if (!mappedEmail) {
+    await sendTelegramMessage("admin", chatId, {
+      text: "Administrator profilini bog'lash uchun ADMIN_TELEGRAM_EMAIL_MAP sozlanmagan.",
+    });
+    return;
+  }
+
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("email", mappedEmail)
+    .eq("role", "admin")
+    .maybeSingle();
+
+  if (profileError || !profile) {
+    await sendTelegramMessage("admin", chatId, {
+      text: "Mos administrator profili topilmadi. Email va admin rolini tekshiring.",
+    });
+    return;
+  }
+
   const { data: existing } = await admin
     .from("admin_users")
-    .select("id, totp_secret_encrypted, totp_enabled")
+    .select("id, profile_id, totp_secret_encrypted, totp_enabled")
     .eq("telegram_id", tgId)
     .maybeSingle();
 
-  // Security rule: /2fa_sozlash only works when totp_secret IS NULL / not enabled
+  if (existing?.profile_id && existing.profile_id !== profile.id) {
+    await sendTelegramMessage("admin", chatId, {
+      text: "Bu Telegram hisob allaqachon boshqa administrator profiliga bog'langan.",
+    });
+    return;
+  }
+
+  // Security rule: /2fa_sozlash only works when no TOTP secret is configured.
   if (existing?.totp_enabled || existing?.totp_secret_encrypted) {
     await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpAlreadyEnabled });
     return;
@@ -312,6 +360,7 @@ async function handleAdmin2FASetup(chatId: string | number) {
   await admin.from("admin_users").upsert(
     {
       telegram_id: tgId,
+      profile_id: profile.id,
       role: "superadmin",
       totp_secret_encrypted: encrypted.ciphertext,
       totp_key_version: encrypted.keyVersion,
@@ -342,11 +391,11 @@ async function handleAdmin2FAVerify(chatId: string | number, code: string) {
 
   const { data: adminRow } = await admin
     .from("admin_users")
-    .select("id, totp_secret_encrypted, totp_key_version, totp_enabled")
+    .select("id, profile_id, totp_secret_encrypted, totp_key_version, totp_enabled")
     .eq("telegram_id", tgId)
     .maybeSingle();
 
-  if (!adminRow?.totp_secret_encrypted || !adminRow.totp_key_version) {
+  if (!adminRow?.profile_id || !adminRow.totp_secret_encrypted || !adminRow.totp_key_version) {
     await sendTelegramMessage("admin", chatId, { text: "Avval /2fa_sozlash buyrug'ini bering." });
     return;
   }

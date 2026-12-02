@@ -1,3 +1,10 @@
+
+vi.mock("@/lib/idempotency", () => ({
+  claimProcessedUpdate: vi.fn(async () => true),
+  completeProcessedResponse: vi.fn(async (_bot: string, _updateId: number | undefined, response: Response) => response),
+  failProcessedUpdate: vi.fn(async () => undefined),
+}));
+
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { UZ_MESSAGES } from "@/lib/messages/uz";

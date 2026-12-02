@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTelegramLinkCode } from "@/lib/telegram/crypto";
@@ -28,7 +28,7 @@ export async function GET() {
  * POST /api/sotuvchi/telegram-link
  * Generates a one-time 10-minute link code for the active seller.
  */
-export async function POST(req: NextRequest) {
+export async function POST() {
   const ctx = await getAuthenticatedContext();
   if (!ctx || ctx.profile?.role !== "seller") {
     return NextResponse.json({ error: "Faqat sotuvchilar uchun" }, { status: 401 });

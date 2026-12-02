@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+
+process.env.CODE_HASH_PEPPER ||= "unit-test-only-pepper-should-never-be-used-in-production";
 import {
   generateOneTimeSellerCode,
   hashInvitationCode,
@@ -75,7 +77,7 @@ describe("Zod Validation Schemas", () => {
       payment_method: "card_on_delivery",
       offer_accepted: true,
     });
-    expect(validCard.success).toBe(true);
+    expect(validCard.success).toBe(false);
 
     const invalidMethod = checkoutSchema.safeParse({
       customer_name: "Ali Valiyev",
