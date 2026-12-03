@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal, ShoppingBag } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/xaridor/product-card";
 import type { Brand, Category, Product, Store } from "@/types/database";
@@ -21,6 +21,7 @@ interface SearchParams {
   inStock?: string;
   discount?: string;
   sort?: string;
+  filters?: string;
 }
 
 export default async function KatalogPage({
@@ -30,6 +31,7 @@ export default async function KatalogPage({
 }) {
   const supabase = await createServerSupabaseClient();
 
+  let allActiveProducts: Product[] = [];
   let products: Product[] = [];
   let categories: Category[] = [];
   let stores: Store[] = [];
@@ -53,7 +55,8 @@ export default async function KatalogPage({
     categories = (catRes.data as Category[]) || [];
     stores = (storeRes.data as Store[]) || [];
     brands = (brandRes.data as Brand[]) || [];
-    let rows = (prodRes.data as Product[]) || [];
+    allActiveProducts = (prodRes.data as Product[]) || [];
+    let rows = [...allActiveProducts];
 
     if (userRes.data?.user) {
       const { data: favs } = await supabase
@@ -63,7 +66,6 @@ export default async function KatalogPage({
       favoriteIds = new Set((favs || []).map((f) => f.product_id));
     }
 
-    // Apply comprehensive filters cleanly
     const q = searchParams.q?.trim().toLowerCase();
     if (q) {
       rows = rows.filter(
@@ -112,16 +114,12 @@ export default async function KatalogPage({
 
     if (searchParams.minPrice) {
       const min = Number(searchParams.minPrice);
-      if (!Number.isNaN(min)) {
-        rows = rows.filter((p) => (p.discount_price ?? p.base_price) >= min);
-      }
+      if (!Number.isNaN(min)) rows = rows.filter((p) => (p.discount_price ?? p.base_price) >= min);
     }
 
     if (searchParams.maxPrice) {
       const max = Number(searchParams.maxPrice);
-      if (!Number.isNaN(max)) {
-        rows = rows.filter((p) => (p.discount_price ?? p.base_price) <= max);
-      }
+      if (!Number.isNaN(max)) rows = rows.filter((p) => (p.discount_price ?? p.base_price) <= max);
     }
 
     if (searchParams.minRating) {
@@ -137,7 +135,6 @@ export default async function KatalogPage({
       rows = rows.filter((p) => p.discount_price != null && p.discount_price < p.base_price);
     }
 
-    // Sorting
     const sort = searchParams.sort || "recommended";
     if (sort === "price_asc") {
       rows.sort((a, b) => (a.discount_price ?? a.base_price) - (b.discount_price ?? b.base_price));
@@ -154,51 +151,90 @@ export default async function KatalogPage({
     products = rows;
   }
 
+  const topCategories = categories.filter((c) => !c.parent_id);
+  const categoryStats = topCategories.map((cat) => {
+    const childIds = categories.filter((c) => c.parent_id === cat.id).map((c) => c.id);
+    const validIds = new Set([cat.id, ...childIds]);
+    const catProducts = allActiveProducts.filter((p) => validIds.has(p.category_id));
+    const sampleImg = catProducts.find((p) => p.images?.[0])?.images?.[0] || null;
+    return { cat, count: catProducts.length, sampleImg };
+  });
+
+  const hasActiveFilter = Boolean(
+    searchParams.q ||
+      searchParams.category ||
+      searchParams.gender ||
+      searchParams.store ||
+      searchParams.brand ||
+      searchParams.size ||
+      searchParams.color ||
+      searchParams.minPrice ||
+      searchParams.maxPrice ||
+      searchParams.discount === "1"
+  );
+
+  const showFilterForm = searchParams.filters === "1";
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-10 space-y-5">
+      {/* Image 7 Header */}
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-black text-primary">Katalog</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Topilgan mahsulotlar soni: <strong className="text-primary">{products.length} ta</strong>
-          </p>
+          <h1 className="text-2xl font-black text-[#0F172A]">Katalog</h1>
+          {hasActiveFilter && (
+            <p className="text-xs text-slate-500 mt-0.5">
+              Topildi: <strong className="text-[#0F172A]">{products.length} ta tovar</strong>
+            </p>
+          )}
         </div>
+        <Link
+          href={showFilterForm ? "/xaridor/katalog" : "/xaridor/katalog?filters=1"}
+          aria-label="Filtrlar"
+          className={`w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition ${
+            showFilterForm
+              ? "bg-[#0F172A] text-white border-[#0F172A]"
+              : "bg-white text-[#0F172A] border-slate-200/70"
+          }`}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-        {/* Server-driven GET Filter Form (instant, zero JS hydration errors, bookmarkable URLs) */}
+      {/* Image 7 Search Bar */}
+      <form action="/xaridor/katalog" method="GET" className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          name="q"
+          defaultValue={searchParams.q || ""}
+          placeholder="Tovarlarni qidirish..."
+          className="w-full h-12 pl-11 pr-4 rounded-2xl bg-white border border-slate-200/70 shadow-sm text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
+        />
+      </form>
+
+      {/* Expandable Filter Form (always visible on lg desktop, toggleable on mobile) */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
         <form
           method="GET"
           action="/xaridor/katalog"
-          className="bg-white p-5 rounded-2xl border border-border space-y-4 lg:sticky lg:top-32"
+          className={`${showFilterForm ? "block" : "hidden lg:block"} bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4 lg:sticky lg:top-24`}
         >
-          <div className="flex items-center justify-between pb-3 border-b border-border">
-            <span className="text-sm font-bold text-primary inline-flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-accent" />
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <span className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4" />
               Filtrlar
             </span>
-            <Link href="/xaridor/katalog" className="text-xs text-accent hover:underline font-medium">
+            <Link href="/xaridor/katalog" className="text-xs text-slate-500 hover:text-[#0F172A] font-medium">
               Tozalash
             </Link>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Qidiruv</label>
-            <input
-              type="text"
-              name="q"
-              defaultValue={searchParams.q || ""}
-              placeholder="Nom, brend, do'kon..."
-              className="w-full h-9 rounded-lg border border-border px-3 text-xs bg-background"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Saralash</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Saralash</label>
             <select
               name="sort"
               defaultValue={searchParams.sort || "recommended"}
-              className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+              className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
             >
               <option value="recommended">Tavsiya etilgan</option>
               <option value="price_asc">Avval arzonlari</option>
@@ -210,11 +246,11 @@ export default async function KatalogPage({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Bo&apos;lim</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Bo&apos;lim</label>
             <select
               name="category"
               defaultValue={searchParams.category || ""}
-              className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+              className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
             >
               <option value="">Barcha bo&apos;limlar</option>
               {categories.map((c) => (
@@ -226,70 +262,54 @@ export default async function KatalogPage({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Jinsi / Yo&apos;nalish</label>
-            <select
-              name="gender"
-              defaultValue={searchParams.gender || ""}
-              className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
-            >
-              <option value="">Barchasi</option>
-              <option value="men">Erkaklar</option>
-              <option value="women">Ayollar</option>
-              <option value="children">Bolalar</option>
-              <option value="sport">Sport</option>
-              <option value="accessories">Aksessuarlar</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Narx (so&apos;m)</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Narx (so&apos;m)</label>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="number"
                 name="minPrice"
                 defaultValue={searchParams.minPrice || ""}
                 placeholder="Dan"
-                className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+                className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
               <input
                 type="number"
                 name="maxPrice"
                 defaultValue={searchParams.maxPrice || ""}
                 placeholder="Gacha"
-                className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+                className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-xs font-semibold text-primary block mb-1">O&apos;lcham</label>
+              <label className="text-xs font-semibold text-[#0F172A] block mb-1">O&apos;lcham</label>
               <input
                 type="text"
                 name="size"
                 defaultValue={searchParams.size || ""}
                 placeholder="M, L, 42..."
-                className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+                className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-primary block mb-1">Rang</label>
+              <label className="text-xs font-semibold text-[#0F172A] block mb-1">Rang</label>
               <input
                 type="text"
                 name="color"
                 defaultValue={searchParams.color || ""}
                 placeholder="Qora, Oq..."
-                className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+                className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Do&apos;kon</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Do&apos;kon</label>
             <select
               name="store"
               defaultValue={searchParams.store || ""}
-              className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+              className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
             >
               <option value="">Barcha do&apos;konlar</option>
               {stores.map((s) => (
@@ -302,11 +322,11 @@ export default async function KatalogPage({
 
           {brands.length > 0 && (
             <div>
-              <label className="text-xs font-semibold text-primary block mb-1">Brend</label>
+              <label className="text-xs font-semibold text-[#0F172A] block mb-1">Brend</label>
               <select
                 name="brand"
                 defaultValue={searchParams.brand || ""}
-                className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
+                className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               >
                 <option value="">Barcha brendlar</option>
                 {brands.map((b) => (
@@ -317,19 +337,6 @@ export default async function KatalogPage({
               </select>
             </div>
           )}
-
-          <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Minimal reyting</label>
-            <select
-              name="minRating"
-              defaultValue={searchParams.minRating || ""}
-              className="w-full h-9 rounded-lg border border-border px-2.5 text-xs bg-background"
-            >
-              <option value="">Farqi yo&apos;q</option>
-              <option value="4">4.0 ★ va yuqori</option>
-              <option value="4.5">4.5 ★ va yuqori</option>
-            </select>
-          </div>
 
           <div className="space-y-2 pt-1 text-xs">
             <label className="flex items-center gap-2 cursor-pointer">
@@ -344,33 +351,68 @@ export default async function KatalogPage({
 
           <button
             type="submit"
-            className="w-full h-10 rounded-xl bg-accent hover:bg-accent-700 text-white text-xs font-bold transition"
+            className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition"
           >
             Filtrlarni qo&apos;llash
           </button>
         </form>
 
-        {/* Product Grid */}
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-3 space-y-6">
+          {/* Image 7 Category Cards Grid (shown when no specific filter is active) */}
+          {!hasActiveFilter && categoryStats.length > 0 && (
+            <div className="grid grid-cols-2 gap-3.5">
+              {categoryStats.map(({ cat, count, sampleImg }) => (
+                <Link
+                  key={cat.id}
+                  href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
+                  className="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-3.5 flex items-center justify-between gap-2 hover:shadow-md transition min-h-[104px]"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="text-sm font-black text-[#0F172A] leading-tight line-clamp-2">
+                      {cat.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 font-medium">
+                      {count} ta tovar
+                    </p>
+                  </div>
+                  <div className="w-16 h-16 rounded-xl bg-[#F3F5F9] overflow-hidden shrink-0 flex items-center justify-center">
+                    {sampleImg ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={sampleImg} alt={cat.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <ShoppingBag className="w-6 h-6 text-slate-300" />
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          {/* Products Grid */}
           {products.length === 0 ? (
-            <div className="p-12 rounded-2xl bg-white border border-border text-center space-y-3">
-              <Search className="w-10 h-10 text-muted-foreground mx-auto opacity-60" />
-              <h3 className="text-base font-bold text-primary">Mos mahsulot topilmadi</h3>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+            <div className="p-12 rounded-2xl bg-white border border-slate-200/70 text-center space-y-3">
+              <Search className="w-10 h-10 text-slate-400 mx-auto opacity-60" />
+              <h3 className="text-base font-bold text-[#0F172A]">Mos mahsulot topilmadi</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 Qidiruv so&apos;rovingiz yoki filtrlaringiz bo&apos;yicha hozircha mahsulot yo&apos;q.
               </p>
               <Link
                 href="/xaridor/katalog"
-                className="inline-block px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold"
+                className="inline-block px-5 py-2.5 rounded-full bg-[#0F172A] text-white text-xs font-semibold"
               >
                 Filtrlarni tozalash
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-5">
-              {products.map((p) => (
-                <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
-              ))}
+            <div className="space-y-3">
+              {!hasActiveFilter && (
+                <h2 className="text-base font-black text-[#0F172A]">Barcha tovarlar</h2>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5">
+                {products.map((p) => (
+                  <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
+                ))}
+              </div>
             </div>
           )}
         </div>

@@ -5,13 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
-  Store as StoreIcon,
   AlertCircle,
   MapPin,
   Banknote,
   CreditCard,
-  ShieldCheck,
+  Truck,
+  Store as StoreIcon,
+  ArrowRight,
+  Check,
   Loader2,
+  ShoppingBag,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { APP_CONFIG } from "@/lib/config";
@@ -38,7 +41,8 @@ export function CheckoutClient({
 
   const [customerName, setCustomerName] = useState(profile.full_name || "");
   const [customerPhone, setCustomerPhone] = useState(defaultAddr?.phone || profile.phone || "+998");
-  const [city, setCity] = useState(defaultAddr?.city || APP_CONFIG.defaultCity);
+  const [fulfillmentType, setFulfillmentType] = useState<"delivery" | "pickup">("delivery");
+  const [city] = useState(defaultAddr?.city || APP_CONFIG.defaultCity);
   const [address, setAddress] = useState(defaultAddr?.street_address || "");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -54,7 +58,6 @@ export function CheckoutClient({
   const [error, setError] = useState<string | null>(null);
   const [createdOrders, setCreatedOrders] = useState<CreatedOrderSummary[] | null>(null);
 
-  // Group items by store
   const storeMap = new Map<string, { store: Store; items: CartItem[]; subtotal: number }>();
   for (const item of items) {
     const s = item.product.store;
@@ -84,7 +87,7 @@ export function CheckoutClient({
         const lng = Number(pos.coords.longitude.toFixed(6));
         setCoords({ lat, lng });
         if (!address.trim()) {
-          setAddress(`Namangan (${lat}, ${lng})`);
+          setAddress(`${city} (${lat}, ${lng})`);
         }
         setLocating(false);
       },
@@ -96,20 +99,42 @@ export function CheckoutClient({
     );
   };
 
-  const handleCheckout = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
+    if (!customerName.trim() || customerName.trim().length < 2) {
+      setError("Ism familiyangizni kiriting.");
+      return;
+    }
+    if (!/^\+998\d{9}$/.test(customerPhone.trim())) {
+      setError("Telefon raqami +998XXXXXXXXX formatida bo'lishi kerak.");
+      return;
+    }
+    if (fulfillmentType === "delivery" && address.trim().length < 5) {
+      setError("Yetkazib berish manzilini to'liq kiriting.");
+      return;
+    }
     if (!offerAccepted) {
-      setError("Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring.");
+      setError("Buyurtma berish uchun Ommaviy Oferta shartlariga rozilik bildiring.");
       return;
     }
 
     setSubmitting(true);
     try {
-      const fullAddress = coords
-        ? `${address.trim()} [Xarita: ${coords.lat}, ${coords.lng}]`
-        : address.trim();
+      const resolvedAddress =
+        fulfillmentType === "pickup"
+          ? `Do'kondan olib ketish (Pickup) — ${city}`
+          : coords
+          ? `${address.trim()} [Xarita: ${coords.lat}, ${coords.lng}]`
+          : address.trim();
+
+      const combinedNotes = [
+        fulfillmentType === "pickup" ? "Olish: Do'kondan olib ketish" : "Olish: Yetkazib berish",
+        notes.trim(),
+      ]
+        .filter(Boolean)
+        .join(" | ");
 
       const res = await fetch("/api/xaridor/checkout", {
         method: "POST",
@@ -118,11 +143,11 @@ export function CheckoutClient({
           "X-Idempotency-Key": idempotencyKey,
         },
         body: JSON.stringify({
-          customer_name: customerName,
-          customer_phone: customerPhone,
+          customer_name: customerName.trim(),
+          customer_phone: customerPhone.trim(),
           delivery_city: city,
-          delivery_address: fullAddress,
-          delivery_notes: notes || undefined,
+          delivery_address: resolvedAddress,
+          delivery_notes: combinedNotes || undefined,
           payment_method: paymentMethod,
           offer_accepted: true,
         }),
@@ -143,242 +168,271 @@ export function CheckoutClient({
 
   if (createdOrders) {
     return (
-      <div className="max-w-xl mx-auto bg-white rounded-3xl border border-border p-8 text-center space-y-5">
+      <div className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center space-y-5 shadow-sm">
         <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-8 h-8" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-2xl font-black text-primary">Buyurtmalaringiz yuborildi!</h2>
-          <p className="text-xs text-muted-foreground">
-            Buyurtmangiz sotuvchiga yuborildi. Sotuvchi tasdiqlaganidan so&apos;ng sizga xabar beriladi.
+          <h2 className="text-xl font-black text-[#0F172A]">Buyurtmalaringiz yuborildi!</h2>
+          <p className="text-xs text-slate-500">
+            Buyurtmangiz do&apos;konga yuborildi. Sotuvchi tasdiqlaganidan so&apos;ng sizga xabar beriladi.
           </p>
         </div>
         <div className="space-y-2 text-left">
           {createdOrders.map((o) => (
-            <div key={o.id} className="p-3 rounded-xl bg-muted/60 border border-border flex items-center justify-between text-xs">
+            <div key={o.id} className="p-3 rounded-2xl bg-[#F3F5F9] flex items-center justify-between text-xs">
               <div>
-                <span className="font-mono font-bold text-primary block">{o.order_number}</span>
-                <span className="text-muted-foreground">{o.store_name}</span>
+                <div className="font-bold text-[#0F172A]">{o.order_number}</div>
+                <div className="text-slate-500">{o.store_name}</div>
               </div>
-              <span className="font-bold text-primary">{formatPrice(o.subtotal)}</span>
+              <div className="font-black text-[#0F172A]">{formatPrice(o.subtotal)}</div>
             </div>
           ))}
         </div>
-        <Link
-          href="/xaridor/buyurtmalar"
-          className="inline-block px-6 py-3 rounded-xl bg-accent hover:bg-accent-700 text-white text-xs font-bold"
-        >
-          Buyurtmalarni kuzatish
-        </Link>
+        <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
+          <Link
+            href="/xaridor/buyurtmalar"
+            className="px-6 py-3 rounded-2xl bg-[#0F172A] text-white text-xs font-bold"
+          >
+            Buyurtmalarimni ko&apos;rish
+          </Link>
+          <Link
+            href="/xaridor"
+            className="px-6 py-3 rounded-2xl bg-slate-100 text-[#0F172A] text-xs font-bold"
+          >
+            Asosiy sahifaga
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleCheckout} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      <div className="lg:col-span-7 space-y-6">
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {error && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-        <div className="bg-white rounded-2xl border border-border p-6 space-y-4">
-          <h2 className="text-base font-bold text-primary">1. Qabul qiluvchi va manzil</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-semibold text-primary block mb-1">Ism familiya *</label>
-              <input
-                type="text"
-                required
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-primary block mb-1">Telefon raqami *</label>
-              <input
-                type="tel"
-                required
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="+998901234567"
-                className="w-full h-10 rounded-xl border border-border px-3 text-sm font-mono bg-background"
-              />
-            </div>
-          </div>
+      {/* Image 5 Card 1: Contact info */}
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3.5">
+        <h2 className="text-base font-black text-[#0F172A]">Aloqa ma&apos;lumotlari</h2>
 
-          <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Shahar *</label>
-            <select
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
-            >
-              {APP_CONFIG.supportedCities.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
+        <div>
+          <label className="text-xs font-medium text-slate-500 block mb-1">Ism familiya *</label>
+          <input
+            type="text"
+            required
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            placeholder="Ismingiz"
+            className="w-full h-11 rounded-xl bg-[#ECEEF2] px-3.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
+          />
+        </div>
 
+        <div>
+          <label className="text-xs font-medium text-slate-500 block mb-1">Telefon *</label>
+          <input
+            type="tel"
+            required
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
+            placeholder="+998901234567"
+            className="w-full h-11 rounded-xl bg-[#ECEEF2] px-3.5 text-sm font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
+          />
+        </div>
+      </div>
+
+      {/* Image 5 Card 2: Fulfillment Method (Delivery / Pickup) */}
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3.5">
+        <h2 className="text-base font-black text-[#0F172A]">Olish usuli</h2>
+
+        <div className="grid grid-cols-2 p-1 rounded-xl bg-[#ECEEF2]">
+          <button
+            type="button"
+            onClick={() => setFulfillmentType("delivery")}
+            className={`h-10 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+              fulfillmentType === "delivery"
+                ? "bg-[#0F172A] text-white shadow-sm"
+                : "text-slate-500 hover:text-[#0F172A]"
+            }`}
+          >
+            <Truck className="w-4 h-4" />
+            <span>Yetkazib berish</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFulfillmentType("pickup")}
+            className={`h-10 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+              fulfillmentType === "pickup"
+                ? "bg-[#0F172A] text-white shadow-sm"
+                : "text-slate-500 hover:text-[#0F172A]"
+            }`}
+          >
+            <StoreIcon className="w-4 h-4" />
+            <span>Olib ketish</span>
+          </button>
+        </div>
+
+        {fulfillmentType === "delivery" ? (
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-primary">
-                Yetkazib berish manzili (qo&apos;lda yoki xaritadan) *
-              </label>
-              <button
-                type="button"
-                onClick={handleDetectLocation}
-                disabled={locating}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-50 text-accent-700 hover:bg-accent-100 text-[11px] font-bold transition"
-              >
-                {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
-                <span>{locating ? "Aniqlanmoqda..." : "Xaritadan belgilash"}</span>
-              </button>
-            </div>
+            <label className="text-xs font-medium text-slate-500 block">Manzil *</label>
             <input
               type="text"
               required
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="Masalan: Boburshoh ko'chasi, 14-uy, 2-xonadon"
-              className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
+              placeholder="Shahar, ko'cha, uy, mo'ljal"
+              className="w-full h-11 rounded-xl bg-[#ECEEF2] px-3.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
             />
-            {coords && (
-              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-[11px] text-emerald-900">
-                <span>📍 Xarita nuqtasi belgilandi: {coords.lat}, {coords.lng}</span>
-                <a
-                  href={`https://maps.google.com/?q=${coords.lat},${coords.lng}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-bold underline"
-                >
-                  Xaritada ko&apos;rish
-                </a>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={handleDetectLocation}
+              disabled={locating}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0F172A] pt-1"
+            >
+              {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
+              <span>{coords ? `Joylashuv aniqlandi (${coords.lat}, ${coords.lng})` : "Xaritadan belgilash (ixtiyoriy)"}</span>
+            </button>
           </div>
-
-          <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Kuryer uchun izoh</label>
-            <textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Mo'ljal yoki qulay vaqt..."
-              className="w-full rounded-xl border border-border p-3 text-sm bg-background"
-            />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-border p-6 space-y-3">
-          <h2 className="text-base font-bold text-primary">2. To&apos;lov usuli</h2>
-
-          <label className={paymentMethod === "cash_on_delivery" ? "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-accent bg-accent-50/40" : "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-border bg-white hover:bg-muted/30"}>
-            <input
-              type="radio"
-              name="payment_method"
-              value="cash_on_delivery"
-              checked={paymentMethod === "cash_on_delivery"}
-              onChange={() => setPaymentMethod("cash_on_delivery")}
-              className="mt-0.5"
-            />
-            <Banknote className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-bold text-primary">Naqd pul</div>
-              <div className="text-muted-foreground">Buyurtma yetkazilganda naqd pul bilan to&apos;lang.</div>
-            </div>
-          </label>
-
-          <label className={paymentMethod === "card_on_delivery" ? "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-accent bg-accent-50/40" : "flex items-start gap-3 p-3.5 rounded-xl border text-xs cursor-pointer transition border-border bg-white hover:bg-muted/30"}>
-            <input
-              type="radio"
-              name="payment_method"
-              value="card_on_delivery"
-              checked={paymentMethod === "card_on_delivery"}
-              onChange={() => setPaymentMethod("card_on_delivery")}
-              className="mt-0.5"
-            />
-            <CreditCard className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-bold text-primary">Karta orqali</div>
-              <div className="text-muted-foreground">
-                To&apos;lovni mahsulot topshirilganda sotuvchi bilan kelishilgan karta usulida amalga oshiring.
-                Click/Payme orqali oldindan onlayn to&apos;lov hozircha ulanmagan.
-              </div>
-            </div>
-          </label>
-        </div>
-
-        {/* Ommaviy oferta */}
-        <div className="bg-amber-50/80 rounded-2xl border border-amber-200 p-5 space-y-3">
-          <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
-            <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>Ommaviy Oferta Shartlari</span>
-          </div>
-          <p className="text-xs text-amber-900/90 leading-relaxed">
-            Buyurtma tasdiqlangandan so&apos;ng kuryer mahsulotni manzilingizga yetkazadi. Agar xaridor buyurtmani yetkazib berilganda sababsiz rad etsa yoki qabul qilmasa, yetkazib berish (kuryer) xarajatini to&apos;lab berishi shart.
+        ) : (
+          <p className="text-xs text-slate-500 bg-[#F3F5F9] p-3 rounded-xl">
+            Buyurtmangiz do&apos;konda tayyorlangach olib ketish kodi yuboriladi. Yetkazib berish haqi olinmaydi.
           </p>
-          <label className="flex items-start gap-2.5 cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={offerAccepted}
-              onChange={(e) => setOfferAccepted(e.target.checked)}
-              className="mt-0.5 w-4 h-4 rounded border-amber-400 text-accent-600 focus:ring-accent-500"
-            />
-            <span className="text-xs font-bold text-amber-950">
-              Ommaviy oferta shartlari bilan tanishdim va roziman
-            </span>
-          </label>
-        </div>
+        )}
       </div>
 
-      <div className="lg:col-span-5 bg-white rounded-2xl border border-border p-6 space-y-4 sticky top-32">
-        <h2 className="text-base font-bold text-primary pb-2 border-b border-border">
-          Do&apos;konlar kesimida buyurtmalar ({groups.length} ta)
-        </h2>
-        <div className="space-y-3">
-          {groups.map((g) => (
-            <div key={g.store.id} className="p-3 rounded-xl bg-muted/50 border border-border space-y-1.5 text-xs">
-              <div className="flex justify-between font-bold text-primary">
-                <span className="inline-flex items-center gap-1">
-                  <StoreIcon className="w-3.5 h-3.5 text-accent" />
-                  {g.store.name}
-                </span>
-                <span>{formatPrice(g.subtotal)}</span>
-              </div>
-              {g.items.map((item) => (
-                <div key={item.id} className="flex justify-between text-[11px] text-muted-foreground">
-                  <span className="truncate max-w-[200px]">
-                    {item.product.name} ({item.variant.size}, {item.variant.color}) × {item.quantity}
-                  </span>
-                  <span>
-                    {formatPrice((item.product.discount_price ?? item.product.base_price) * item.quantity)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <div className="pt-3 border-t border-border flex justify-between items-baseline">
-          <span className="text-sm font-bold text-primary">Mahsulotlar jami:</span>
-          <span className="text-xl font-black text-accent">{formatPrice(grandSubtotal)}</span>
-        </div>
-        <p className="text-[11px] text-muted-foreground">
-          Yetkazib berish haqini har bir sotuvchi buyurtmani qabul qilganda belgilaydi.
-        </p>
+      {/* Image 6 Card 3: Payment Method */}
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-black text-[#0F172A]">To&apos;lov usuli</h2>
 
         <button
-          type="submit"
-          disabled={submitting || !offerAccepted}
-          className="w-full py-3.5 rounded-xl bg-accent hover:bg-accent-700 disabled:opacity-50 text-white text-sm font-bold transition"
+          type="button"
+          onClick={() => setPaymentMethod("cash_on_delivery")}
+          className="w-full h-12 px-3.5 rounded-xl bg-[#ECEEF2] flex items-center justify-between text-sm font-semibold text-[#0F172A]"
         >
-          {submitting ? "Buyurtma yaratilmoqda..." : "Buyurtmani tasdiqlash"}
+          <span className="inline-flex items-center gap-2.5">
+            <Banknote className="w-4 h-4 text-[#0F172A]" />
+            Naqd pul
+          </span>
+          <span
+            className={`w-5 h-5 rounded-full flex items-center justify-center border ${
+              paymentMethod === "cash_on_delivery"
+                ? "bg-[#0F172A] border-[#0F172A] text-white"
+                : "border-slate-300 bg-white"
+            }`}
+          >
+            {paymentMethod === "cash_on_delivery" && <Check className="w-3 h-3" />}
+          </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setPaymentMethod("card_on_delivery")}
+          className="w-full h-12 px-3.5 rounded-xl bg-[#ECEEF2] flex items-center justify-between text-sm font-semibold text-[#0F172A]"
+        >
+          <span className="inline-flex items-center gap-2.5">
+            <CreditCard className="w-4 h-4 text-[#0F172A]" />
+            Karta orqali
+          </span>
+          <span
+            className={`w-5 h-5 rounded-full flex items-center justify-center border ${
+              paymentMethod === "card_on_delivery"
+                ? "bg-[#0F172A] border-[#0F172A] text-white"
+                : "border-slate-300 bg-white"
+            }`}
+          >
+            {paymentMethod === "card_on_delivery" && <Check className="w-3 h-3" />}
+          </span>
+        </button>
+
+        <div>
+          <label className="text-xs font-medium text-slate-500 block mb-1">Izoh (ixtiyoriy)</label>
+          <input
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Kuryer uchun izoh..."
+            className="w-full h-11 rounded-xl bg-[#ECEEF2] px-3.5 text-sm text-[#0F172A] focus:outline-none"
+          />
+        </div>
+
+        <label className="flex items-start gap-2.5 pt-1 text-xs text-slate-600 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={offerAccepted}
+            onChange={(e) => setOfferAccepted(e.target.checked)}
+            className="mt-0.5 rounded border-slate-300"
+          />
+          <span>
+            <strong>Ommaviy Oferta</strong> shartlariga roziman: buyurtmani sababsiz qabul qilmasam, yetkazib berish xarajatini qoplash majburiyatini olaman.
+          </span>
+        </label>
       </div>
+
+      {/* Image 6 Card 4: Order Summary */}
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-black text-[#0F172A]">Buyurtma</h2>
+
+        <div className="space-y-2.5">
+          {items.map((item) => {
+            const unitPrice = item.product.discount_price ?? item.product.base_price;
+            const img = item.product.images?.[0];
+            return (
+              <div key={item.id} className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-[#ECEEF2] overflow-hidden shrink-0 flex items-center justify-center">
+                  {img ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={img} alt={item.product.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <ShoppingBag className="w-4 h-4 text-slate-300" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-bold text-[#0F172A] truncate">{item.product.name}</p>
+                  <p className="text-[11px] text-slate-400">
+                    {item.variant.size} · {item.quantity}x
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-[#0F172A] shrink-0">
+                  {formatPrice(unitPrice * item.quantity)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="border-t border-slate-100 pt-3 space-y-1.5 text-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span>Tovarlar</span>
+            <span className="font-semibold text-[#0F172A]">{formatPrice(grandSubtotal)}</span>
+          </div>
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-base font-black text-[#0F172A]">Jami</span>
+            <span className="text-lg font-black text-[#0F172A]">{formatPrice(grandSubtotal)}</span>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition"
+      >
+        {submitting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Yuborilmoqda...</span>
+          </>
+        ) : (
+          <>
+            <span>Buyurtma berish</span>
+            <ArrowRight className="w-4 h-4" />
+          </>
+        )}
+      </button>
     </form>
   );
 }

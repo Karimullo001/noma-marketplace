@@ -1,5 +1,6 @@
 import React from "react";
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SavatClient } from "@/components/xaridor/savat-client";
 import type { CartItem } from "@/types/database";
@@ -8,33 +9,63 @@ export const dynamic = "force-dynamic";
 
 export default async function SavatPage() {
   const supabase = await createServerSupabaseClient();
-  if (!supabase) redirect("/xaridor/kirish");
+  if (!supabase) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-8 text-center text-xs text-slate-500">
+        Tizim bazasi ulanmagan.
+      </div>
+    );
+  }
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/xaridor/kirish?next=/xaridor/savat");
-
-  const { data: cart } = await supabase
-    .from("carts")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
 
   let items: CartItem[] = [];
-  if (cart) {
-    const { data } = await supabase
-      .from("cart_items")
-      .select("id, cart_id, product_id, variant_id, quantity, product:products(*, store:stores(*)), variant:product_variants(*)")
-      .eq("cart_id", cart.id)
-      .order("created_at", { ascending: true });
-    items = (data as unknown as CartItem[]) || [];
+  if (user) {
+    const { data: cart } = await supabase
+      .from("carts")
+      .select("id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (cart) {
+      const { data } = await supabase
+        .from("cart_items")
+        .select("id, cart_id, product_id, variant_id, quantity, product:products(*, store:stores(*)), variant:product_variants(*)")
+        .eq("cart_id", cart.id)
+        .order("created_at", { ascending: true });
+      items = (data as unknown as CartItem[]) || [];
+    }
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <h1 className="text-2xl font-black text-primary">Xarid savati</h1>
-      <SavatClient initialItems={items} />
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-5">
+      <div className="flex items-center justify-between">
+        <Link
+          href="/xaridor"
+          aria-label="Orqaga"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-[#0F172A] hover:bg-white transition"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </Link>
+        <h1 className="text-lg font-black text-[#0F172A]">Savatim</h1>
+        <div className="w-9" />
+      </div>
+
+      {!user ? (
+        <div className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center space-y-4 shadow-sm">
+          <p className="text-sm font-bold text-[#0F172A]">Savatni ko&apos;rish uchun tizimga kiring</p>
+          <Link
+            href="/xaridor/kirish?next=/xaridor/savat"
+            className="inline-flex items-center justify-center px-6 py-3 rounded-2xl bg-[#0F172A] text-white text-xs font-bold"
+          >
+            Kirish
+          </Link>
+        </div>
+      ) : (
+        <SavatClient initialItems={items} />
+      )}
     </div>
   );
 }

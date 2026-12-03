@@ -1,15 +1,14 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles, Store as StoreIcon, Tag, Clock, ShoppingBag, Database } from "lucide-react";
+import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Sparkles } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { APP_CONFIG, isSupabaseConfigured } from "@/lib/config";
 import { ProductCard } from "@/components/xaridor/product-card";
+import { formatPrice } from "@/lib/utils";
 import type { Category, Product, Store } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
 export default async function XaridorHomePage() {
-  const supabaseReady = isSupabaseConfigured();
   const supabase = await createServerSupabaseClient();
 
   let categories: Category[] = [];
@@ -17,8 +16,8 @@ export default async function XaridorHomePage() {
   let popularProducts: Product[] = [];
   let discountProducts: Product[] = [];
   let stores: Store[] = [];
-  let recentlyViewed: Product[] = [];
   let favoriteIds = new Set<string>();
+  let greetingName = "Xaridor";
 
   if (supabase) {
     const [catRes, newRes, popRes, discRes, storeRes, userRes] = await Promise.all([
@@ -48,7 +47,7 @@ export default async function XaridorHomePage() {
         .not("discount_price", "is", null)
         .order("created_at", { ascending: false })
         .limit(8),
-      supabase.from("stores").select("*").eq("status", "active").order("rating", { ascending: false }).limit(6),
+      supabase.from("stores").select("*").eq("status", "active").order("rating", { ascending: false }).limit(20),
       supabase.auth.getUser(),
     ]);
 
@@ -60,234 +59,202 @@ export default async function XaridorHomePage() {
 
     const user = userRes.data?.user;
     if (user) {
-      const [favRes, rvRes] = await Promise.all([
+      const [favRes, profRes] = await Promise.all([
         supabase.from("favorites").select("product_id").eq("user_id", user.id),
-        supabase
-          .from("recently_viewed")
-          .select("product:products(*, store:stores(*), brand:brands(*), variants:product_variants(*))")
-          .eq("user_id", user.id)
-          .order("viewed_at", { ascending: false })
-          .limit(4),
+        supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
       ]);
       favoriteIds = new Set((favRes.data || []).map((f) => f.product_id));
-      recentlyViewed = (rvRes.data || [])
-        .map((r) => r.product as unknown as Product)
-        .filter((p) => p && p.is_active && !p.is_archived);
+      if (profRes.data?.full_name) {
+        greetingName = profRes.data.full_name;
+      }
     }
   }
 
+  const featuredProducts = newArrivals.slice(0, 5);
+  const gridNewArrivals = newArrivals.slice(0, 4);
+  const gridDiscounts = (discountProducts.length > 0 ? discountProducts : popularProducts).slice(0, 4);
+
   return (
-    <div className="space-y-12 pb-16">
-      {/* Configuration notice only when Supabase env is not yet provided */}
-      {!supabaseReady && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 py-3">
-          <div className="max-w-7xl mx-auto flex items-center gap-2.5 text-xs text-amber-900">
-            <Database className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>
-              <strong>Ma&apos;lumotlar bazasi ulanmagan:</strong> Haqiqiy mahsulotlar va autentifikatsiya ishlashi uchun{" "}
-              <code className="bg-white px-1.5 py-0.5 rounded border border-amber-200">.env.local</code> da Supabase kalitlarini kiriting va migratsiyalarni ishga tushiring.
-            </span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
+      {/* Image 1 Top Greeting Bar */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-2xl bg-[#0F172A] text-white flex items-center justify-center font-black text-lg shrink-0 shadow-sm">
+            N
           </div>
+          <div className="min-w-0">
+            <p className="text-[11px] text-slate-400 font-medium truncate">
+              Salom, {greetingName}
+            </p>
+            <h1 className="text-lg font-black text-[#0F172A] leading-tight">
+              Xush kelibsiz
+            </h1>
+          </div>
+        </div>
+
+        <Link
+          href="/xaridor/buyurtmalar"
+          aria-label="Buyurtmalar va bildirishnomalar"
+          className="w-11 h-11 rounded-full bg-white border border-slate-200/70 shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-slate-50 transition shrink-0"
+        >
+          <Bell className="w-5 h-5" />
+        </Link>
+      </div>
+
+      {/* Image 1 Pill Search Bar */}
+      <form action="/xaridor/katalog" method="GET" className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          name="q"
+          placeholder="Qidirish..."
+          className="w-full h-12 pl-11 pr-4 rounded-2xl bg-white border border-slate-200/70 shadow-sm text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
+        />
+      </form>
+
+      {/* Image 1 Horizontal Category Pills */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <Link
+          href="/xaridor/katalog"
+          className="shrink-0 px-4 py-2 rounded-full bg-[#0F172A] text-white text-xs font-bold shadow-sm"
+        >
+          Barchasi
+        </Link>
+        {categories.map((cat) => (
+          <Link
+            key={cat.id}
+            href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
+            className="shrink-0 px-4 py-2 rounded-full bg-white border border-slate-200/70 text-[#0F172A] text-xs font-semibold shadow-sm hover:bg-slate-50 transition"
+          >
+            {cat.name}
+          </Link>
+        ))}
+      </div>
+
+      {/* Image 1 Featured Horizontal Carousel */}
+      {featuredProducts.length > 0 && (
+        <div className="flex gap-3.5 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
+          {featuredProducts.map((p) => {
+            const price = p.discount_price ?? p.base_price;
+            const img = p.images?.[0];
+            return (
+              <Link
+                key={p.id}
+                href={`/xaridor/mahsulot/${p.slug}`}
+                className="snap-start shrink-0 w-[82%] sm:w-[340px] bg-white rounded-3xl border border-slate-200/70 shadow-sm overflow-hidden flex flex-col"
+              >
+                <div className="relative aspect-[4/3] w-full bg-[#ECEEF2] overflow-hidden">
+                  {img ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={img} alt={p.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-400">
+                      <ShoppingBag className="w-10 h-10 opacity-40" />
+                    </div>
+                  )}
+                  <span className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 shadow-sm flex items-center justify-center text-[#0F172A]">
+                    <Heart className={`w-4 h-4 ${favoriteIds.has(p.id) ? "fill-rose-500 text-rose-500" : ""}`} />
+                  </span>
+                </div>
+
+                <div className="p-4 grid grid-cols-2 gap-3 items-center">
+                  <div className="min-w-0 pr-2 border-r border-slate-100">
+                    <p className="text-[11px] text-slate-400 font-medium">Yangi kelgan</p>
+                    <p className="text-sm font-black text-[#0F172A] truncate">{p.name}</p>
+                  </div>
+                  <div className="min-w-0 pl-1">
+                    <p className="text-[11px] text-slate-400 font-medium">Narx</p>
+                    <p className="text-sm font-black text-[#0F172A] truncate">{formatPrice(price)}</p>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
 
-      {/* Compact Uzum-inspired Promo Banner */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3">
-        <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-primary via-primary/95 to-accent-900 text-white p-5 sm:p-8 shadow-md relative overflow-hidden">
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-2 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-accent-200 text-[11px] font-bold">
-                <Sparkles className="w-3 h-3 text-amber-300" />
-                {APP_CONFIG.defaultCity} Moda Marketi
-              </span>
-              <h1 className="text-xl sm:text-3xl font-black tracking-tight leading-snug">
-                Namangan do&apos;konlari endi bitta ilovada
-              </h1>
-              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                Real ombor qoldiqlari, aniq o&apos;lchamlar va eshikgacha yetkazib berish.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2.5 shrink-0">
-              <Link
-                href="/xaridor/ai-stilist"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-black transition shadow-sm active:scale-95"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>AI Stilist</span>
-              </Link>
-              <Link
-                href="/xaridor/katalog"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-accent-600 hover:bg-accent-700 text-white text-xs font-bold transition shadow-sm active:scale-95"
-              >
-                <span>Katalog</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-          <div className="absolute -right-10 -bottom-10 w-44 h-44 bg-accent-500/20 rounded-full blur-2xl pointer-events-none" />
-        </div>
-      </section>
-
-      {/* Uzum-style Horizontal Quick Category Strip */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2.5 overflow-x-auto pb-2 no-scrollbar">
-          {[
-            { label: "✨ AI Stilist", href: "/xaridor/ai-stilist", highlight: true },
-            { label: "👔 Erkaklar", href: "/xaridor/katalog?gender=men" },
-            { label: "👗 Ayollar", href: "/xaridor/katalog?gender=women" },
-            { label: "👟 Oyoq kiyim", href: "/xaridor/katalog?category=poyabzal" },
-            { label: "🏃 Sport", href: "/xaridor/katalog?gender=sport" },
-            { label: "🏷️ Chegirmalar", href: "/xaridor/katalog?discount=1" },
-            ...categories.map((c) => ({
-              label: c.name,
-              href: `/xaridor/katalog?category=${encodeURIComponent(c.slug)}`,
-              highlight: false,
-            })),
-          ].map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
-                item.highlight
-                  ? "bg-accent-50 border-accent-200 text-accent-800 hover:bg-accent-100"
-                  : "bg-white border-border text-primary hover:border-accent"
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* New Arrivals */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+      {/* Image 1 "Yangi tovarlar" 2-Column Grid */}
+      <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl sm:text-2xl font-bold text-primary">Yangi kelganlar</h2>
-          <Link href="/xaridor/katalog?sort=newest" className="text-xs font-semibold text-accent hover:underline">
-            Barchasini ko&apos;rish &rarr;
+          <h2 className="text-lg font-black text-[#0F172A]">Yangi tovarlar</h2>
+          <Link href="/xaridor/katalog?sort=newest" className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]">
+            Barchasini ko&apos;rish
           </Link>
         </div>
 
-        {newArrivals.length === 0 ? (
-          <EmptySectionState
-            title="Hozircha mahsulotlar joylanmagan"
-            description="Do'konlar o'z mahsulotlarini qo'shganda bu yerda avtomatik paydo bo'ladi."
-          />
+        {gridNewArrivals.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200/70 p-8 text-center text-xs text-slate-500">
+            Hozircha yangi mahsulotlar qo&apos;shilmagan.
+          </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            {newArrivals.map((p) => (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            {gridNewArrivals.map((p) => (
               <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
             ))}
           </div>
         )}
       </section>
 
-      {/* Discounts */}
-      {discountProducts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl sm:text-2xl font-bold text-primary inline-flex items-center gap-2">
-              <Tag className="w-5 h-5 text-accent" />
-              Chegirmadagi liboslar
-            </h2>
-            <Link href="/xaridor/katalog?discount=1" className="text-xs font-semibold text-accent hover:underline">
-              Barcha chegirmalar &rarr;
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            {discountProducts.map((p) => (
-              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Popular Products */}
-      {popularProducts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl sm:text-2xl font-bold text-primary">Ommabop mahsulotlar</h2>
-            <Link href="/xaridor/katalog?sort=popular" className="text-xs font-semibold text-accent hover:underline">
-              Barchasi &rarr;
-            </Link>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            {popularProducts.map((p) => (
-              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Active Stores */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+      {/* Image 2 AI Stilist & Chegirmalar Section */}
+      <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl sm:text-2xl font-bold text-primary">
-            {APP_CONFIG.defaultCity} do&apos;konlari
+          <h2 className="text-lg font-black text-[#0F172A]">
+            {discountProducts.length > 0 ? "Chegirmalar" : "Ommabop tovarlar"}
           </h2>
+          <Link
+            href={discountProducts.length > 0 ? "/xaridor/katalog?discount=1" : "/xaridor/katalog?sort=popular"}
+            className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]"
+          >
+            Barchasini ko&apos;rish
+          </Link>
         </div>
 
-        {stores.length === 0 ? (
-          <EmptySectionState
-            title="Hozircha faol do'konlar yo'q"
-            description="Sotuvchilar taklif kodi orqali ro'yxatdan o'tgach, ularning do'konlari shu yerda ko'rinadi."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {stores.map((store) => (
-              <Link
-                key={store.id}
-                href={`/xaridor/dokon/${store.slug}`}
-                className="p-5 rounded-2xl bg-white border border-border hover:border-accent transition flex items-center gap-4"
-              >
-                <div className="w-14 h-14 rounded-xl bg-muted overflow-hidden shrink-0 flex items-center justify-center border border-border">
-                  {store.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={store.logo_url} alt={store.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <StoreIcon className="w-6 h-6 text-accent" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-bold text-sm text-primary truncate">{store.name}</h3>
-                  <p className="text-xs text-muted-foreground truncate">{store.address}</p>
-                  <span className="text-[11px] font-semibold text-accent mt-1 inline-block">
-                    {store.category} • ★ {Number(store.rating || 0).toFixed(1)}
-                  </span>
-                </div>
-              </Link>
+        {gridDiscounts.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            {gridDiscounts.map((p) => (
+              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
             ))}
           </div>
         )}
       </section>
 
-      {/* Recently Viewed */}
-      {recentlyViewed.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-          <h2 className="text-xl font-bold text-primary inline-flex items-center gap-2">
-            <Clock className="w-5 h-5 text-accent" />
-            Yaqinda ko&apos;rilganlar
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {recentlyViewed.map((p) => (
-              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
-            ))}
+      {/* AI Stilist Quick Banner */}
+      <Link
+        href="/xaridor/ai-stilist"
+        className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-md transition"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-amber-300 flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5" />
           </div>
-        </section>
-      )}
-    </div>
-  );
-}
+          <div>
+            <p className="text-sm font-black text-[#0F172A]">NOMA AI Stilist</p>
+            <p className="text-[11px] text-slate-500">Tadbir va didingizga mos tayyor obraz yig&apos;ing</p>
+          </div>
+        </div>
+        <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+      </Link>
 
-function EmptySectionState({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="p-10 rounded-2xl bg-white border border-border text-center space-y-2">
-      <div className="w-12 h-12 rounded-xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
-        <ShoppingBag className="w-6 h-6" />
-      </div>
-      <h3 className="text-sm font-bold text-primary">{title}</h3>
-      <p className="text-xs text-muted-foreground max-w-md mx-auto">{description}</p>
+      {/* Image 2 Dark Navy Stores Banner (real DB store count) */}
+      <Link
+        href="/xaridor/katalog"
+        className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#0F172A] text-white shadow-md hover:bg-[#1E293B] transition"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+            <StoreIcon className="w-5 h-5 text-white" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-black truncate">
+              {stores.length} ta faol do&apos;kon
+            </p>
+            <p className="text-[11px] text-slate-300 truncate">
+              Har kuni ishlaydi • Yetkazib berish va olib ketish
+            </p>
+          </div>
+        </div>
+        <ArrowRight className="w-5 h-5 text-slate-300 shrink-0" />
+      </Link>
     </div>
   );
 }

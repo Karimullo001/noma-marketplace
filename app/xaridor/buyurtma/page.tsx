@@ -1,5 +1,7 @@
 import React from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { CheckoutClient } from "@/components/xaridor/checkout-client";
 import type { Address, CartItem, Profile } from "@/types/database";
@@ -33,8 +35,19 @@ export default async function CheckoutPage() {
   if (items.length === 0) redirect("/xaridor/savat");
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <h1 className="text-2xl font-black text-primary">Buyurtmani rasmiylashtirish</h1>
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-5">
+      <div className="flex items-center justify-between">
+        <Link
+          href="/xaridor/savat"
+          aria-label="Orqaga"
+          className="w-9 h-9 rounded-full flex items-center justify-center text-[#0F172A] hover:bg-white transition"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </Link>
+        <h1 className="text-lg font-black text-[#0F172A]">Rasmiylashtirish</h1>
+        <div className="w-9" />
+      </div>
+
       <CheckoutClient
         profile={profile as Profile}
         items={items}

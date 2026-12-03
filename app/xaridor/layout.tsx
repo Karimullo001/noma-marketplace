@@ -64,7 +64,7 @@ export default async function XaridorLayout({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-screen flex flex-col bg-[#F3F5F9] md:bg-background">
       <RealtimeRefresh
         channelName="marketplace-live-updates"
         subscriptions={[
@@ -73,16 +73,20 @@ export default async function XaridorLayout({
           { table: "stores" },
         ]}
       />
-      <XaridorHeader
-        categories={categories}
-        profile={profile}
-        cartCount={cartCount}
-        favoritesCount={favoritesCount}
-      />
-      <main className="flex-1 pb-16 md:pb-0">{children}</main>
+      <div className="hidden md:block">
+        <XaridorHeader
+          categories={categories}
+          profile={profile}
+          cartCount={cartCount}
+          favoritesCount={favoritesCount}
+        />
+      </div>
+      <main className="flex-1 pb-24 md:pb-0">{children}</main>
       <PhonePromptModal />
       <MobileBottomNav cartCount={cartCount} />
-      <XaridorFooter />
+      <div className="hidden md:block">
+        <XaridorFooter />
+      </div>
     </div>
   );
 }
