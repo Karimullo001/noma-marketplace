@@ -7,32 +7,44 @@ import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, AlertCircle } from "lucid
 import { formatPrice } from "@/lib/utils";
 import type { CartItem } from "@/types/database";
 
-export function SavatClient({ initialItems }: { initialItems: CartItem[] }) {
+export type BuyerCartItem = Omit<CartItem, "product" | "variant"> & {
+  product: CartItem["product"] | null;
+  variant: CartItem["variant"] | null;
+};
+
+export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] }) {
   const router = useRouter();
-  const [items, setItems] = useState<CartItem[]>(initialItems);
+  const [items, setItems] = useState<BuyerCartItem[]>(initialItems);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const updateQty = async (itemId: string, quantity: number) => {
     setBusyId(itemId);
     setError(null);
+
     try {
       const res = await fetch("/api/xaridor/cart", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item_id: itemId, quantity }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        setError(data.error || "Miqdorni yangilab bo'lmadi");
+        setError(data.error || "Savatni yangilab bo'lmadi. Qayta urinib ko'ring.");
         return;
       }
+
       if (quantity === 0) {
-        setItems((prev) => prev.filter((i) => i.id !== itemId));
+        setItems((prev) => prev.filter((item) => item.id !== itemId));
       } else {
-        setItems((prev) => prev.map((i) => (i.id === itemId ? { ...i, quantity } : i)));
+        setItems((prev) =>
+          prev.map((item) => (item.id === itemId ? { ...item, quantity } : item))
+        );
       }
       router.refresh();
+    } catch {
+      setError("Internet bilan bog'liq xatolik. Qayta urinib ko'ring.");
     } finally {
       setBusyId(null);
     }
@@ -58,14 +70,16 @@ export function SavatClient({ initialItems }: { initialItems: CartItem[] }) {
     );
   }
 
+  const hasUnavailableItems = items.some((item) => !item.product || !item.variant);
   let totalBase = 0;
   let totalFinal = 0;
+
   for (const item of items) {
-    const base = item.product.base_price * item.quantity;
-    const active = (item.product.discount_price ?? item.product.base_price) * item.quantity;
-    totalBase += base;
-    totalFinal += active;
+    if (!item.product || !item.variant) continue;
+    totalBase += item.product.base_price * item.quantity;
+    totalFinal += (item.product.discount_price ?? item.product.base_price) * item.quantity;
   }
+
   const totalDiscount = Math.max(0, totalBase - totalFinal);
 
   return (
@@ -77,81 +91,118 @@ export function SavatClient({ initialItems }: { initialItems: CartItem[] }) {
         </div>
       )}
 
-      {/* Image 4 Item Cards */}
+      {hasUnavailableItems && (
+        <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            Savatingizda hozir xarid uchun mavjud bo&apos;lmagan mahsulot bor. Uni olib tashlang;
+            shundan keyin buyurtma berishingiz mumkin.
+          </span>
+        </div>
+      )}
+
       <div className="space-y-3">
         {items.map((item) => {
-          const unitPrice = item.product.discount_price ?? item.product.base_price;
-          const img = item.product.images?.[0];
+          const product = item.product;
+          const variant = item.variant;
+          const unitPrice = product
+            ? product.discount_price ?? product.base_price
+            : 0;
+          const img = product?.images?.[0];
+
           return (
             <div
               key={item.id}
               className="bg-white rounded-2xl border border-slate-200/70 p-3.5 shadow-sm flex items-center gap-3.5"
             >
-              <Link
-                href={`/xaridor/mahsulot/${item.product.slug}`}
-                className="w-20 h-20 rounded-xl bg-[#ECEEF2] overflow-hidden shrink-0"
-              >
-                {img ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img} alt={item.product.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-300">
-                    <ShoppingBag className="w-6 h-6" />
-                  </div>
-                )}
-              </Link>
+              {product ? (
+                <Link
+                  href={`/xaridor/mahsulot/${product.slug}`}
+                  className="w-20 h-20 rounded-xl bg-[#ECEEF2] overflow-hidden shrink-0"
+                >
+                  {img ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={img} alt={product.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-300">
+                      <ShoppingBag className="w-6 h-6" />
+                    </div>
+                  )}
+                </Link>
+              ) : (
+                <div className="w-20 h-20 rounded-xl bg-[#ECEEF2] overflow-hidden shrink-0 flex items-center justify-center text-slate-300">
+                  <ShoppingBag className="w-6 h-6" />
+                </div>
+              )}
 
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-start justify-between gap-2">
-                  <Link
-                    href={`/xaridor/mahsulot/${item.product.slug}`}
-                    className="text-sm font-bold text-[#0F172A] truncate hover:underline"
-                  >
-                    {item.product.name}
-                  </Link>
+                  {product ? (
+                    <Link
+                      href={`/xaridor/mahsulot/${product.slug}`}
+                      className="text-sm font-bold text-[#0F172A] truncate hover:underline"
+                    >
+                      {product.name}
+                    </Link>
+                  ) : (
+                    <span className="text-sm font-bold text-[#0F172A]">
+                      Mahsulot hozir mavjud emas
+                    </span>
+                  )}
                   <button
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => updateQty(item.id, 0)}
-                    aria-label="O'chirish"
-                    className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
+                    aria-label="Savatdan olib tashlash"
+                    className="text-slate-400 hover:text-rose-600 p-1 shrink-0 disabled:opacity-50"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
 
-                <p className="text-xs text-slate-400">
-                  {item.variant.size} · {item.variant.color}
-                </p>
+                {variant ? (
+                  <p className="text-xs text-slate-400">
+                    {variant.size} · {variant.color}
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Bu mahsulot yoki tanlangan varianti katalogda tasdiqlanmagan yoki mavjud emas.
+                  </p>
+                )}
 
                 <div className="flex items-center justify-between pt-1">
-                  <span className="text-sm font-black text-[#0F172A]">
-                    {formatPrice(unitPrice * item.quantity)}
-                  </span>
-
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      disabled={busyId === item.id}
-                      onClick={() => updateQty(item.id, item.quantity - 1)}
-                      aria-label="Kamaytirish"
-                      className="w-7 h-7 rounded-full bg-slate-100 text-[#0F172A] flex items-center justify-center hover:bg-slate-200 transition"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="text-xs font-bold text-[#0F172A] w-4 text-center">
-                      {item.quantity}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={busyId === item.id || item.quantity >= item.variant.stock_quantity}
-                      onClick={() => updateQty(item.id, item.quantity + 1)}
-                      aria-label="Ko'paytirish"
-                      className="w-7 h-7 rounded-full bg-[#0F172A] text-white flex items-center justify-center hover:bg-[#1E293B] disabled:opacity-40 transition"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {product && variant ? (
+                    <>
+                      <span className="text-sm font-black text-[#0F172A]">
+                        {formatPrice(unitPrice * item.quantity)}
+                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => updateQty(item.id, item.quantity - 1)}
+                          aria-label="Kamaytirish"
+                          className="w-7 h-7 rounded-full bg-slate-100 text-[#0F172A] flex items-center justify-center hover:bg-slate-200 transition disabled:opacity-40"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-xs font-bold text-[#0F172A] w-4 text-center">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyId === item.id || item.quantity >= variant.stock_quantity}
+                          onClick={() => updateQty(item.id, item.quantity + 1)}
+                          aria-label="Ko&apos;paytirish"
+                          className="w-7 h-7 rounded-full bg-[#0F172A] text-white flex items-center justify-center hover:bg-[#1E293B] disabled:opacity-40 transition"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-xs text-slate-500">Miqdor: {item.quantity}</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -159,30 +210,32 @@ export function SavatClient({ initialItems }: { initialItems: CartItem[] }) {
         })}
       </div>
 
-      {/* Image 4 Summary Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-sm space-y-2.5 text-sm">
-        <div className="flex items-center justify-between text-slate-600">
-          <span>Tovarlar</span>
-          <span className="font-semibold text-[#0F172A]">{formatPrice(totalBase)}</span>
-        </div>
-        <div className="flex items-center justify-between text-slate-600">
-          <span>Chegirma</span>
-          <span className="font-semibold text-[#0F172A]">{formatPrice(totalDiscount)}</span>
-        </div>
-        <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between">
-          <span className="text-base font-black text-[#0F172A]">Jami</span>
-          <span className="text-lg font-black text-[#0F172A]">{formatPrice(totalFinal)}</span>
-        </div>
-      </div>
+      {!hasUnavailableItems && (
+        <>
+          <div className="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-sm space-y-2.5 text-sm">
+            <div className="flex items-center justify-between text-slate-600">
+              <span>Tovarlar</span>
+              <span className="font-semibold text-[#0F172A]">{formatPrice(totalBase)}</span>
+            </div>
+            <div className="flex items-center justify-between text-slate-600">
+              <span>Chegirma</span>
+              <span className="font-semibold text-[#0F172A]">{formatPrice(totalDiscount)}</span>
+            </div>
+            <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between">
+              <span className="text-base font-black text-[#0F172A]">Jami</span>
+              <span className="text-lg font-black text-[#0F172A]">{formatPrice(totalFinal)}</span>
+            </div>
+          </div>
 
-      {/* Image 4 Full-Width Checkout CTA */}
-      <Link
-        href="/xaridor/buyurtma"
-        className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition active:scale-[0.99]"
-      >
-        <span>Buyurtma berish</span>
-        <ArrowRight className="w-4 h-4" />
-      </Link>
+          <Link
+            href="/xaridor/buyurtma"
+            className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition active:scale-[0.99]"
+          >
+            <span>Buyurtma berish</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </>
+      )}
     </div>
   );
 }
