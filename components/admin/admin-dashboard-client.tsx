@@ -126,62 +126,142 @@ export function AdminDashboardClient({
     return true;
   });
 
+  const navigationItems = [
+    { id: "analytics", label: "Tahlil", mobileLabel: "Tahlil", detail: "Umumiy ko'rsatkichlar", icon: TrendingUp },
+    { id: "applications", label: "Sotuvchi arizalari", mobileLabel: "Arizalar", detail: "Yangi hamkorlarni tekshirish", icon: KeyRound, count: applications.length },
+    { id: "stores", label: "Do'konlar", mobileLabel: "Do'konlar", detail: "Savdo nuqtalari boshqaruvi", icon: StoreIcon, count: stores.length },
+    { id: "products", label: "Mahsulotlar", mobileLabel: "Tovarlar", detail: "Katalog va moderatsiya", icon: Package, count: products.length },
+    { id: "customers", label: "Xaridorlar", mobileLabel: "Xaridorlar", detail: "Foydalanuvchilar boshqaruvi", icon: Users, count: customers.length },
+    { id: "orders", label: "Buyurtmalar", mobileLabel: "Buyurtma", detail: "Buyurtmalar va holatlar", icon: ShoppingBag, count: orders.length },
+    { id: "categories", label: "Kategoriyalar", mobileLabel: "Bo'limlar", detail: "Katalog tuzilmasi", icon: Layers, count: categories.length },
+    { id: "logs", label: "Audit log", mobileLabel: "Loglar", detail: "Administrator harakatlari", icon: FileText },
+  ] as const;
+
+  const revenueDateKey = (date: Date) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Tashkent",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  };
+  const todayParts = revenueDateKey(new Date()).split("-").map(Number);
+  const revenueDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2] - (6 - index), 12));
+    return {
+      key: date.toISOString().slice(0, 10),
+      label: new Intl.DateTimeFormat("uz-UZ", { timeZone: "Asia/Tashkent", weekday: "short" }).format(date),
+      total: 0,
+    };
+  });
+  const revenueByDate = new Map(revenueDays.map((day) => [day.key, day]));
+  orders.forEach((order) => {
+    if (["cancelled", "rejected"].includes(order.status)) return;
+    const day = revenueByDate.get(revenueDateKey(new Date(order.created_at)));
+    if (day) day.total += Number(order.total_amount) || 0;
+  });
+  const maxDailyRevenue = Math.max(1, ...revenueDays.map((day) => day.total));
+  const revenuePoints = revenueDays.map((day, index) => ({
+    ...day,
+    x: 26 + (index / 6) * 628,
+    y: 122 - (day.total / maxDailyRevenue) * 88,
+  }));
+  const revenueLinePath = revenuePoints
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
+    .join(" ");
+  const revenueAreaPath = `${revenueLinePath} L 654 132 L 26 132 Z`;
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="noma-glass-dark sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+    <div className="noma-admin-shell min-h-screen flex flex-col">
+      <header className="noma-admin-topbar sticky top-0 z-40">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-[76px] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <NomaLogo subtitle="Admin" dark />
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 text-[11px]">
-              <Shield className="w-3 h-3 text-accent-400" /> {adminEmail}
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.07] border border-white/10 text-[11px] text-white/65 max-w-[250px] truncate">
+              <Shield className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> {adminEmail}
             </span>
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/xaridor" className="text-xs text-primary-200 hover:text-white">
-              Bozorga o&apos;tish
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <Link href="/xaridor" className="noma-admin-utility-link text-xs font-medium">
+              Bozorga o'tish
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="noma-admin-logout px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5" /> Chiqish
             </button>
           </div>
         </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-5 overflow-x-auto text-xs font-semibold noma-glass-tabs border-t border-white/10">
-          {[
-            { id: "analytics", label: "Tahlil", icon: TrendingUp },
-            { id: "applications", label: `Arizalar (${applications.length})`, icon: KeyRound },
-            { id: "stores", label: `Do'konlar (${stores.length})`, icon: StoreIcon },
-            { id: "products", label: `Mahsulotlar (${products.length})`, icon: Package },
-            { id: "customers", label: `Xaridorlar (${customers.length})`, icon: Users },
-            { id: "orders", label: `Buyurtmalar (${orders.length})`, icon: ShoppingBag },
-            { id: "categories", label: `Bo'limlar (${categories.length})`, icon: Layers },
-            { id: "logs", label: "Audit log", icon: FileText },
-          ].map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id as typeof tab)}
-                className={`py-3 border-b-2 inline-flex items-center gap-1.5 whitespace-nowrap transition ${
-                  tab === t.id
-                    ? "border-accent text-white"
-                    : "border-transparent text-primary-200 hover:text-white"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
       </header>
 
-      <main className="max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <div className="max-w-[1600px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] gap-4 lg:gap-6 p-3 sm:p-5 lg:p-6">
+        <aside className="noma-admin-sidebar hidden lg:flex flex-col rounded-3xl p-4 h-[calc(100vh-8.5rem)] sticky top-24">
+          <div className="px-3 pt-2 pb-4">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300/75">Workspace</span>
+            <h2 className="text-sm font-bold text-white mt-1">Platforma boshqaruvi</h2>
+            <p className="text-[11px] text-white/40 mt-1">Namangan • NOMA Market</p>
+          </div>
+          <nav aria-label="Admin bo'limlari" className="flex-1 space-y-1.5">
+            {navigationItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id as typeof tab)}
+                  aria-current={active ? "page" : undefined}
+                  className={`noma-admin-nav-item w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left transition ${active ? "is-active" : ""}`}
+                >
+                  <span className="noma-admin-nav-icon w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold truncate">{item.label}</span>
+                    <span className="block text-[10px] text-white/40 truncate mt-0.5">{item.detail}</span>
+                  </span>
+                  {"count" in item && (
+                    <span className="text-[10px] font-bold tabular-nums text-white/55">{item.count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="noma-admin-profile mt-5 p-3 rounded-2xl flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-400 to-cyan-300 text-slate-950 text-xs font-black flex items-center justify-center">N</div>
+            <div className="min-w-0">
+              <span className="block text-xs font-semibold text-white">NOMA Admin</span>
+              <span className="block text-[10px] text-white/45 truncate">Himoyalangan sessiya</span>
+            </div>
+            <span className="ml-auto w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.8)]" />
+          </div>
+        </aside>
+
+        <div className="min-w-0 space-y-4">
+          <nav aria-label="Admin bo'limlari" className="noma-admin-mobile-nav lg:hidden flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl">
+            {navigationItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id as typeof tab)}
+                  aria-current={active ? "page" : undefined}
+                  className={`noma-admin-mobile-tab shrink-0 inline-flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${active ? "is-active" : ""}`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.mobileLabel}
+                  {"count" in item && <span className="text-[10px] opacity-65">{item.count}</span>}
+                </button>
+              );
+            })}
+          </nav>
+      <main className="noma-admin-main min-w-0 p-1 sm:p-2 space-y-6">
         {feedback && (
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -196,15 +276,57 @@ export function AdminDashboardClient({
         )}
 
         {tab === "analytics" && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <MetricCard label="Jami GMV" value={formatPrice(gmv)} />
-            <MetricCard label="Faol / Jami do'konlar" value={`${activeStores} / ${stores.length}`} />
-            <MetricCard label="Xaridorlar" value={`${customers.length} ta`} />
-            <MetricCard label="Mahsulotlar" value={`${products.length} ta`} />
-            <MetricCard label="Jami buyurtmalar" value={`${orders.length} ta`} />
-            <MetricCard label="Yetkazilgan" value={`${completedOrders} ta`} />
-            <MetricCard label="Bekor / Rad etilgan" value={`${cancelledOrders} ta`} />
-            <MetricCard label="Sotuvchi arizalari" value={`${applications.length} ta`} />
+          <div className="space-y-5">
+            <div className="noma-admin-metrics grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+              <MetricCard label="Jami GMV" value={formatPrice(gmv)} />
+              <MetricCard label="Faol / Jami do'konlar" value={`${activeStores} / ${stores.length}`} />
+              <MetricCard label="Xaridorlar" value={`${customers.length} ta`} />
+              <MetricCard label="Mahsulotlar" value={`${products.length} ta`} />
+              <MetricCard label="Jami buyurtmalar" value={`${orders.length} ta`} />
+              <MetricCard label="Yetkazilgan" value={`${completedOrders} ta`} />
+              <MetricCard label="Bekor / Rad etilgan" value={`${cancelledOrders} ta`} />
+              <MetricCard label="Sotuvchi arizalari" value={`${applications.length} ta`} />
+            </div>
+
+            <section className="noma-admin-chart rounded-3xl p-4 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-300/75">Savdo dinamikasi</span>
+                  <h2 className="text-base sm:text-lg font-bold text-white mt-1">So'nggi 7 kunlik tushum</h2>
+                  <p className="text-[11px] text-white/45 mt-1">Bekor qilingan va rad etilgan buyurtmalar hisobga olinmagan</p>
+                </div>
+                <div className="text-right">
+                  <span className="block text-[10px] text-white/45">7 kunlik jami</span>
+                  <strong className="block text-lg font-black text-white tabular-nums mt-0.5">
+                    {formatPrice(revenueDays.reduce((sum, day) => sum + day.total, 0))}
+                  </strong>
+                </div>
+              </div>
+              <div className="w-full overflow-hidden">
+                <svg viewBox="0 0 680 150" role="img" aria-label="So'nggi yetti kunlik real buyurtmalar summasi grafigi" className="w-full h-auto min-h-[130px]">
+                  <defs>
+                    <linearGradient id="nomaRevenueFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#67E8F9" stopOpacity="0.3" />
+                      <stop offset="100%" stopColor="#67E8F9" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {[34, 78, 122].map((y) => (
+                    <line key={y} x1="26" y1={y} x2="654" y2={y} stroke="rgba(255,255,255,.09)" strokeDasharray="4 6" />
+                  ))}
+                  <path d={revenueAreaPath} fill="url(#nomaRevenueFill)" />
+                  <path d={revenueLinePath} fill="none" stroke="#67E8F9" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  {revenuePoints.map((point) => (
+                    <g key={point.key}>
+                      <circle cx={point.x} cy={point.y} r="4" fill="#E0FBFF" stroke="#38BDF8" strokeWidth="2" />
+                      <text x={point.x} y="148" textAnchor="middle" fontSize="10" fill="rgba(255,255,255,.48)">{point.label}</text>
+                    </g>
+                  ))}
+                </svg>
+              </div>
+              {orders.length === 0 && (
+                <p className="text-[11px] text-white/45 mt-2">Hozircha buyurtmalar yo'q. Grafik buyurtmalar tushishi bilan yangilanadi.</p>
+              )}
+            </section>
           </div>
         )}
 
@@ -631,6 +753,8 @@ export function AdminDashboardClient({
           </div>
         )}
       </main>
+        </div>
+      </div>
     </div>
   );
 }
