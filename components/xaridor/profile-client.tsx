@@ -208,7 +208,7 @@ export function ProfileClient({
                       rel="noreferrer"
                       className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-accent"
                     >
-                      Xaritada ko'rish <ExternalLink className="h-3 w-3" />
+                      Xaritada ko&apos;rish <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
