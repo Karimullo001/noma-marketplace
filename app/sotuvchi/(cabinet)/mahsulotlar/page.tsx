@@ -21,8 +21,8 @@ export default async function SellerProductsPage() {
   if (!store) {
     return (
       <div className="rounded-2xl border border-border bg-white p-8 text-center space-y-2">
-        <h1 className="text-lg font-black text-primary">Do'kon topilmadi</h1>
-        <p className="text-sm text-muted-foreground">Mahsulot qo'shishdan oldin sotuvchi do'koningizni yarating.</p>
+        <h1 className="text-lg font-black text-primary">Do&apos;kon topilmadi</h1>
+        <p className="text-sm text-muted-foreground">Mahsulot qo&apos;shishdan oldin sotuvchi do&apos;koningizni yarating.</p>
         <Link href="/sotuvchi/dokon-yaratish" className="inline-flex rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white">
           Do'kon yaratish
         </Link>
@@ -40,8 +40,8 @@ export default async function SellerProductsPage() {
     <div className="space-y-6">
       {store.status !== "active" ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-          <p className="font-bold">Do'kon faoliyati to'xtatilgan</p>
-          <p className="mt-1 text-xs">Do'kon qayta faollashtirilmaguncha yangi mahsulot joylay olmaysiz.</p>
+          <p className="font-bold">Do&apos;kon faoliyati to&apos;xtatilgan</p>
+          <p className="mt-1 text-xs">Do&apos;kon qayta faollashtirilmaguncha yangi mahsulot joylay olmaysiz.</p>
         </div>
       ) : store.verification_status !== "approved" ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -49,7 +49,7 @@ export default async function SellerProductsPage() {
             {store.verification_status === "rejected" ? "Do'kon tasdiqlanmadi" : "Do'kon tekshiruv jarayonida"}
           </p>
           <p className="mt-1 text-xs leading-relaxed">
-            Mahsulotlaringizni qo'shishingiz va boshqarishingiz mumkin. Do'kon NOMA tomonidan tasdiqlanmaguncha, mahsulotlar xaridorlar katalogida ko'rinmaydi.
+            Mahsulotlaringizni qo&apos;shishingiz va boshqarishingiz mumkin. Do&apos;kon NOMA tomonidan tasdiqlanmaguncha, mahsulotlar xaridorlar katalogida ko&apos;rinmaydi.
           </p>
           {store.rejection_reason && <p className="mt-2 text-xs">Sabab: {store.rejection_reason}</p>}
         </div>
