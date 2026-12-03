@@ -199,6 +199,18 @@ export default function AdminMiniAppPage() {
         </div>
         <h2 className="text-lg font-black text-primary">Kirish taqiqlangan</h2>
         <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">{authError}</p>
+        {(authError?.includes("Faol administrator yozuvi topilmadi") ||
+          authError?.includes("2FA sozlanishi kerak") ||
+          authError?.includes("profil bog'lanmagan")) && (
+          <div className="w-full max-w-sm rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left text-xs text-amber-950 space-y-2">
+            <p className="font-bold">Administrator uchun birinchi kirish sozlamasi</p>
+            <p>Ruxsat berilgan Telegram admin botiga quyidagi buyruqni yuboring:</p>
+            <code className="block rounded-lg bg-white px-3 py-2 font-bold">/2fa_sozlash</code>
+            <p>Bot bergan maxfiy kalitni Authenticator ilovasiga qo'shing. Keyin botga 6 xonali kodni quyidagi ko'rinishda yuboring:</p>
+            <code className="block rounded-lg bg-white px-3 py-2 font-bold">/tasdiq 123456</code>
+            <p>Bu sozlash har bir ruxsatli Telegram hisobida alohida bajariladi. Shundan so'ng Mini App'ni qayta oching.</p>
+          </div>
+        )}
         <a href="/admin/kirish" className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold">
           Veb Admin Panel
         </a>
