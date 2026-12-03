@@ -4,11 +4,7 @@ import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageTe
 import { claimProcessedUpdate, failProcessedUpdate, completeProcessedResponse } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { generateTotpSecret, buildTotpUri, verifyTotpCode } from "@/lib/totp";
-import { encryptSensitive, decryptSensitive } from "@/lib/crypto";
-import { checkActionRateLimit } from "@/lib/rate-limit";
 import { logEvent, hashForLog } from "@/lib/logger";
-import { UZ_MESSAGES } from "@/lib/messages/uz";
 import { formatPrice } from "@/lib/utils";
 import type { TelegramUpdate } from "@/lib/telegram/types";
 
@@ -67,14 +63,9 @@ export async function POST(req: NextRequest) {
 
     if (text === "/start") {
       await sendTelegramMessage("admin", senderChatId, {
-        text: `🛡️ <b>NOMA Platformasi Administrator Boti</b>\n\n` +
-          `Assalomu alaykum, Administrator! Siz muvaffaqiyatli autentifikatsiyadan o'tgansiz.\n\n` +
-          `<b>Mavjud buyruqlar:</b>\n` +
-          `• /statistika — Platforma real ko'rsatkichlari (do'konlar, tovarlar, buyurtmalar, GMV)\n` +
-          `• /panel — Veb admin paneliga kirish\n` +
-          `• /2fa_sozlash — ushbu Telegram hisob uchun 2FA ni birinchi marta sozlash\n` +
-          `• /tasdiq 123456 — Authenticator kodini tasdiqlash\n\n` +
-          `Har bir ruxsatli Telegram hisobida 2FA alohida sozlanadi.`,
+        text: `🛡️ <b>NOMA Admin</b>\n\n` +
+          `Siz ruxsat berilgan administrator Telegram hisobidasiz.\n` +
+          `Boshqaruv panelini bir tugma bilan oching yoki qisqa statistikani ko'ring.`,
         reply_markup: {
           inline_keyboard: [
             [
@@ -107,17 +98,6 @@ export async function POST(req: NextRequest) {
         text: `🌐 <b>NOMA Veb Admin Paneli:</b>\n<a href="${TELEGRAM_CONFIG.siteUrl}/admin">${TELEGRAM_CONFIG.siteUrl}/admin</a>`,
         disable_web_page_preview: true,
       });
-      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
-    }
-
-    if (text === "/2fa_sozlash") {
-      await handleAdmin2FASetup(senderChatId);
-      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
-    }
-
-    if (text.startsWith("/tasdiq")) {
-      const code = text.split(/\s+/)[1] || "";
-      await handleAdmin2FAVerify(senderChatId, code);
       return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
@@ -288,139 +268,3 @@ async function handleAdminCallback(
   }
 }
 
-function getMappedAdminEmail(telegramId: string): string | null {
-  const raw = process.env.ADMIN_TELEGRAM_EMAIL_MAP;
-  if (!raw) return null;
-
-  try {
-    const map = JSON.parse(raw) as Record<string, unknown>;
-    const value = map[telegramId];
-    return typeof value === "string" && value.trim()
-      ? value.trim().toLowerCase()
-      : null;
-  } catch {
-    console.error("[Admin 2FA] ADMIN_TELEGRAM_EMAIL_MAP is not valid JSON");
-    return null;
-  }
-}
-
-async function handleAdmin2FASetup(chatId: string | number) {
-  const admin = createAdminSupabaseClient();
-  if (!admin) return;
-
-  const tgId = chatId.toString();
-  const mappedEmail = getMappedAdminEmail(tgId);
-  if (!mappedEmail) {
-    await sendTelegramMessage("admin", chatId, {
-      text: "Administrator profilini bog'lash uchun ADMIN_TELEGRAM_EMAIL_MAP sozlanmagan.",
-    });
-    return;
-  }
-
-  const { data: profile, error: profileError } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("email", mappedEmail)
-    .eq("role", "admin")
-    .maybeSingle();
-
-  if (profileError || !profile) {
-    await sendTelegramMessage("admin", chatId, {
-      text: "Mos administrator profili topilmadi. Email va admin rolini tekshiring.",
-    });
-    return;
-  }
-
-  const { data: existing } = await admin
-    .from("admin_users")
-    .select("id, profile_id, totp_secret_encrypted, totp_enabled")
-    .eq("telegram_id", tgId)
-    .maybeSingle();
-
-  if (existing?.profile_id && existing.profile_id !== profile.id) {
-    await sendTelegramMessage("admin", chatId, {
-      text: "Bu Telegram hisob allaqachon boshqa administrator profiliga bog'langan.",
-    });
-    return;
-  }
-
-  // Security rule: /2fa_sozlash only works when no TOTP secret is configured.
-  if (existing?.totp_enabled || existing?.totp_secret_encrypted) {
-    await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpAlreadyEnabled });
-    return;
-  }
-
-  const secret = generateTotpSecret();
-  const encrypted = encryptSensitive(secret);
-  const uri = buildTotpUri(secret, tgId);
-
-  await admin.from("admin_users").upsert(
-    {
-      telegram_id: tgId,
-      profile_id: profile.id,
-      role: "superadmin",
-      totp_secret_encrypted: encrypted.ciphertext,
-      totp_key_version: encrypted.keyVersion,
-      totp_enabled: false,
-      is_active: true,
-    },
-    { onConflict: "telegram_id" }
-  );
-
-  await sendTelegramMessage("admin", chatId, {
-    text: `🔐 <b>2FA (TOTP) Sozlash</b>\n\n` +
-      `Authenticator ilovasiga quyidagi kalitni qo'shing:\n<code>${secret}</code>\n\n` +
-      `Yoki URI:\n<code>${uri}</code>\n\n` +
-      `Tasdiqlash uchun ilovadan olingan 6 xonali kodni yuboring:\n<code>/tasdiq 123456</code>`,
-  });
-}
-
-async function handleAdmin2FAVerify(chatId: string | number, code: string) {
-  const admin = createAdminSupabaseClient();
-  if (!admin) return;
-
-  const tgId = chatId.toString();
-  const rl = await checkActionRateLimit(admin, `totp:${tgId}`, "totpVerify");
-  if (!rl.allowed) {
-    await sendTelegramMessage("admin", chatId, { text: rl.message || UZ_MESSAGES.common.rateLimited });
-    return;
-  }
-
-  const { data: adminRow } = await admin
-    .from("admin_users")
-    .select("id, profile_id, totp_secret_encrypted, totp_key_version, totp_enabled")
-    .eq("telegram_id", tgId)
-    .maybeSingle();
-
-  if (!adminRow?.profile_id || !adminRow.totp_secret_encrypted || !adminRow.totp_key_version) {
-    await sendTelegramMessage("admin", chatId, { text: "Avval /2fa_sozlash buyrug'ini bering." });
-    return;
-  }
-
-  const secret = decryptSensitive(adminRow.totp_secret_encrypted, adminRow.totp_key_version);
-  if (!verifyTotpCode(secret, code)) {
-    await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpInvalid });
-    return;
-  }
-
-  if (!adminRow.totp_enabled) {
-    await admin
-      .from("admin_users")
-      .update({ totp_enabled: true, updated_at: new Date().toISOString() })
-      .eq("id", adminRow.id);
-
-    for (const superId of TELEGRAM_CONFIG.adminChatIds) {
-      await sendTelegramMessage("admin", superId, {
-        text: `🔔 <b>2FA Yangilandi:</b> Admin <code>${tgId}</code> 2FA (TOTP) ni muvaffaqiyatli faollashtirdi.`,
-      });
-    }
-  }
-
-  await admin.from("app_settings").upsert({
-    key: `totp_session_${tgId}`,
-    value: { verified_at: new Date().toISOString(), expires_at: new Date(Date.now() + 15 * 60_000).toISOString() },
-    updated_at: new Date().toISOString(),
-  });
-
-  await sendTelegramMessage("admin", chatId, { text: UZ_MESSAGES.admin.totpSetupSuccess });
-}
