@@ -146,10 +146,8 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
     }
   }
 
-  if (isPrivateCustomer && role !== "customer") {
-    if (role === "seller") return redirectWithCookies(new URL("/sotuvchi", request.url));
-    if (role === "admin") return redirectWithCookies(new URL("/admin", request.url));
-  }
+  // An authenticated user may use the buyer portal regardless of their primary
+  // account role. Seller/admin routes remain protected by their own RBAC checks.
 
   return response;
 }
