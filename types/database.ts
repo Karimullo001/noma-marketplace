@@ -155,6 +155,8 @@ export interface Delivery {
   tracking_note: string | null;
   shipped_at: string | null;
   delivered_at: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface OrderItem {
@@ -228,4 +230,6 @@ export interface Address {
   landmark: string | null;
   phone: string;
   is_default: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
 }
