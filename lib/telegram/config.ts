@@ -81,7 +81,7 @@ export function getAdminEmailForTelegramId(chatId?: string | number | null): str
   try {
     const mapping = JSON.parse(raw) as Record<string, unknown>;
     const email = mapping[String(chatId).trim()];
-    return typeof email === "string" && /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email.trim())
+    return typeof email === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
       ? email.trim().toLowerCase()
       : null;
   } catch {
