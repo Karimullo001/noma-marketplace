@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { cartAddSchema, cartUpdateSchema } from "@/lib/validation/schemas";
+import { isPublicProductVisible } from "@/lib/marketplace/visibility";
 
 export async function GET() {
   const guard = await requireRole(["customer", "seller", "admin"]);
@@ -47,14 +48,9 @@ export async function GET() {
       | undefined;
     const rawStore = product?.store as unknown;
     const store = Array.isArray(rawStore) ? rawStore[0] : rawStore;
-    const isPubliclyAvailable = Boolean(
-      product &&
-        product.is_active &&
-        !product.is_archived &&
-        !product.hidden_due_to_reports &&
-        store &&
-        (store as { status: string }).status === "active" &&
-        (store as { verification_status: string }).verification_status === "approved"
+    const isPubliclyAvailable = isPublicProductVisible(
+      product,
+      store as { status: string; verification_status: string } | null | undefined
     );
 
     const rawVariant = item.variant as unknown;
@@ -119,13 +115,10 @@ export async function POST(request: Request) {
 
   if (
     !variant.active ||
-    !linkedProduct ||
-    !linkedProduct.is_active ||
-    linkedProduct.is_archived ||
-    linkedProduct.hidden_due_to_reports ||
-    !linkedStore ||
-    (linkedStore as { status: string }).status !== "active" ||
-    (linkedStore as { verification_status: string }).verification_status !== "approved"
+    !isPublicProductVisible(
+      linkedProduct,
+      linkedStore as { status: string; verification_status: string } | null | undefined
+    )
   ) {
     return NextResponse.json(
       { error: "Bu mahsulot hozir xarid uchun mavjud emas." },
