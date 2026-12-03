@@ -37,24 +37,33 @@ export default async function SavatPage() {
         .order("created_at", { ascending: true });
       const rows = (data as unknown as BuyerCartItem[]) || [];
       items = rows.map((item) => {
-        const product = item.product;
-        const store = product?.store;
+        const rawProduct = item.product as unknown;
+        const product = (Array.isArray(rawProduct) ? rawProduct[0] : rawProduct) as
+          | BuyerCartItem["product"]
+          | undefined;
+        const rawStore = product?.store as unknown;
+        const store = Array.isArray(rawStore) ? rawStore[0] : rawStore;
+        const rawVariant = item.variant as unknown;
+        const variant = (Array.isArray(rawVariant) ? rawVariant[0] : rawVariant) as
+          | BuyerCartItem["variant"]
+          | undefined;
         const isPubliclyAvailable = Boolean(
           product &&
             product.is_active &&
             !product.is_archived &&
             product.moderation_status === "approved" &&
             !product.hidden_due_to_reports &&
-            store?.status === "active" &&
-            store?.verification_status === "approved"
+            store &&
+            (store as { status: string }).status === "active" &&
+            (store as { verification_status: string }).verification_status === "approved"
         );
 
         return {
           ...item,
           product: isPubliclyAvailable ? product : null,
           variant:
-            isPubliclyAvailable && item.variant?.active !== false
-              ? item.variant
+            isPubliclyAvailable && variant && variant.active !== false
+              ? variant
               : null,
         };
       });
