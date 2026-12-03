@@ -1007,7 +1007,7 @@ export default function SellerMiniAppPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <label className="text-xs font-bold text-primary block">Do'kon logotipi</label>
+                <label className="text-xs font-bold text-primary block">Do&apos;kon logotipi</label>
                 <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background p-3 text-center text-xs text-muted-foreground hover:border-primary/40">
                   {stLogo ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -1026,7 +1026,7 @@ export default function SellerMiniAppPage() {
                 </label>
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-bold text-primary block">Do'kon banneri</label>
+                <label className="text-xs font-bold text-primary block">Do&apos;kon banneri</label>
                 <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background p-3 text-center text-xs text-muted-foreground hover:border-primary/40">
                   {stBanner ? (
                     // eslint-disable-next-line @next/next/no-img-element
