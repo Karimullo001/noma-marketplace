@@ -7,7 +7,6 @@ import {
   Package,
   Store as StoreIcon,
   Sparkles,
-  Send,
   User as UserIcon,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -30,7 +29,11 @@ export default async function XaridorProfilPage() {
     supabase.from("addresses").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
     supabase.from("favorites").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_id", user.id),
-    supabase.from("stores").select("id", { count: "exact", head: true }).eq("status", "active"),
+    supabase
+      .from("stores")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "active")
+      .eq("verification_status", "approved"),
   ]);
 
   const prof = profile as Profile | null;
@@ -119,31 +122,6 @@ export default async function XaridorProfilPage() {
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </Link>
 
-        <a
-          href="https://t.me/nomaadmin_bot"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50 transition"
-        >
-          <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
-            <Send className="w-4 h-4 text-slate-500" />
-            Adminga yozish
-          </span>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
-        </a>
-
-        <a
-          href="https://t.me/noma_marketbot"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50 transition"
-        >
-          <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
-            <Send className="w-4 h-4 text-slate-500" />
-            NOMA Telegram bot
-          </span>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
-        </a>
       </div>
 
       {/* Real Profile / Addresses / Support Forms */}
