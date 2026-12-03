@@ -7,7 +7,6 @@ import {
   Package,
   Store as StoreIcon,
   Sparkles,
-  User as UserIcon,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProfileClient } from "@/components/xaridor/profile-client";
@@ -57,14 +56,6 @@ export default async function XaridorProfilPage() {
           <h1 className="text-lg font-black truncate">{displayName}</h1>
           <p className="text-xs text-slate-300 truncate">{handleText}</p>
         </div>
-      </div>
-
-      {/* Image 3 Logged-in Pill */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 px-4 py-3.5 shadow-sm flex items-center gap-3 text-sm">
-        <UserIcon className="w-4 h-4 text-slate-400 shrink-0" />
-        <span className="text-slate-500 truncate">
-          Siz <strong className="text-[#0F172A]">{displayName}</strong> sifatida kirgansiz
-        </span>
       </div>
 
       {/* Image 3 Menu List Card */}
