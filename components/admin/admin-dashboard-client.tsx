@@ -128,7 +128,7 @@ export function AdminDashboardClient({
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="bg-primary text-white border-b border-primary-800 sticky top-0 z-30">
+      <header className="noma-glass-dark sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <NomaLogo subtitle="Admin" dark />
@@ -150,7 +150,7 @@ export function AdminDashboardClient({
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-5 overflow-x-auto text-xs font-semibold border-t border-primary-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-5 overflow-x-auto text-xs font-semibold noma-glass-tabs border-t border-white/10">
           {[
             { id: "analytics", label: "Tahlil", icon: TrendingUp },
             { id: "applications", label: `Arizalar (${applications.length})`, icon: KeyRound },
