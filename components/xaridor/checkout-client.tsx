@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   AlertCircle,
-  MapPin,
   Banknote,
   CreditCard,
   Truck,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { APP_CONFIG } from "@/lib/config";
+import { LocationPicker, type SelectedLocation } from "@/components/shared/location-picker";
 import type { Address, CartItem, Profile, Store } from "@/types/database";
 
 interface CreatedOrderSummary {
@@ -43,9 +43,11 @@ export function CheckoutClient({
   const [customerPhone, setCustomerPhone] = useState(defaultAddr?.phone || profile.phone || "+998");
   const [fulfillmentType, setFulfillmentType] = useState<"delivery" | "pickup">("delivery");
   const [city] = useState(defaultAddr?.city || APP_CONFIG.defaultCity);
-  const [address, setAddress] = useState(defaultAddr?.street_address || "");
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [locating, setLocating] = useState(false);
+  const [coords, setCoords] = useState<SelectedLocation | null>(
+    defaultAddr?.latitude != null && defaultAddr.longitude != null
+      ? { latitude: defaultAddr.latitude, longitude: defaultAddr.longitude }
+      : null
+  );
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
   const [offerAccepted, setOfferAccepted] = useState(false);
@@ -74,31 +76,6 @@ export function CheckoutClient({
   const groups = Array.from(storeMap.values());
   const grandSubtotal = groups.reduce((s, g) => s + g.subtotal, 0);
 
-  const handleDetectLocation = () => {
-    if (!navigator.geolocation) {
-      setError("Brauzeringiz joylashuvni aniqlashni qo'llab-quvvatlamaydi.");
-      return;
-    }
-    setLocating(true);
-    setError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        setCoords({ lat, lng });
-        if (!address.trim()) {
-          setAddress(`${city} (${lat}, ${lng})`);
-        }
-        setLocating(false);
-      },
-      () => {
-        setError("Joylashuvga ruxsat berilmadi. Manzilni qo'lda kiriting.");
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -111,8 +88,8 @@ export function CheckoutClient({
       setError("Telefon raqami +998XXXXXXXXX formatida bo'lishi kerak.");
       return;
     }
-    if (fulfillmentType === "delivery" && address.trim().length < 5) {
-      setError("Yetkazib berish manzilini to'liq kiriting.");
+    if (fulfillmentType === "delivery" && !coords) {
+      setError("Yetkazib berish joyini xaritadan belgilang.");
       return;
     }
     if (!offerAccepted) {
@@ -125,9 +102,7 @@ export function CheckoutClient({
       const resolvedAddress =
         fulfillmentType === "pickup"
           ? `Do'kondan olib ketish (Pickup) — ${city}`
-          : coords
-          ? `${address.trim()} [Xarita: ${coords.lat}, ${coords.lng}]`
-          : address.trim();
+          : `Xaritada belgilangan joy (${coords!.latitude.toFixed(6)}, ${coords!.longitude.toFixed(6)})`;
 
       const combinedNotes = [
         fulfillmentType === "pickup" ? "Olish: Do'kondan olib ketish" : "Olish: Yetkazib berish",
@@ -149,6 +124,9 @@ export function CheckoutClient({
           delivery_address: resolvedAddress,
           delivery_notes: combinedNotes || undefined,
           payment_method: paymentMethod,
+          fulfillment_type: fulfillmentType,
+          latitude: fulfillmentType === "delivery" ? coords?.latitude : undefined,
+          longitude: fulfillmentType === "delivery" ? coords?.longitude : undefined,
           offer_accepted: true,
         }),
       });
@@ -278,24 +256,15 @@ export function CheckoutClient({
 
         {fulfillmentType === "delivery" ? (
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-500 block">Manzil *</label>
-            <input
-              type="text"
-              required
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Shahar, ko'cha, uy, mo'ljal"
-              className="w-full h-11 rounded-xl bg-[#ECEEF2] px-3.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
-            />
-            <button
-              type="button"
-              onClick={handleDetectLocation}
-              disabled={locating}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0F172A] pt-1"
-            >
-              {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
-              <span>{coords ? `Joylashuv aniqlandi (${coords.lat}, ${coords.lng})` : "Xaritadan belgilash (ixtiyoriy)"}</span>
-            </button>
+            <label className="text-xs font-medium text-slate-500 block">Yetkazib berish joyi *</label>
+            <LocationPicker value={coords} onChange={(point) => { setCoords(point); setError(null); }} height={240} />
+            {coords ? (
+              <p className="text-[11px] font-medium text-emerald-700">
+                Manzil xaritadan tanlandi: {coords.latitude.toFixed(6)}, {coords.longitude.toFixed(6)}
+              </p>
+            ) : (
+              <p className="text-[11px] text-rose-600">Buyurtma berish uchun xaritada nuqtani belgilang.</p>
+            )}
           </div>
         ) : (
           <p className="text-xs text-slate-500 bg-[#F3F5F9] p-3 rounded-xl">
