@@ -31,3 +31,209 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #9E978B;
 }
+
+
+/* NOMA 2026 material system — Liquid Glass is reserved for controls/navigation. */
+:root {
+  --noma-glass-bg: rgba(255, 255, 255, 0.72);
+  --noma-glass-edge: rgba(255, 255, 255, 0.78);
+  --noma-glass-shadow: 0 16px 42px rgba(15, 14, 17, 0.09);
+}
+
+.noma-app-shell {
+  min-height: 100vh;
+  background:
+    radial-gradient(700px 340px at 8% -4%, rgba(124, 58, 237, 0.09), transparent 68%),
+    radial-gradient(620px 320px at 96% 2%, rgba(196, 181, 253, 0.16), transparent 70%),
+    linear-gradient(180deg, #f8f7fb 0%, #f5f3f8 46%, #fbf9f5 100%);
+}
+
+.noma-glass-header {
+  background: rgba(251, 249, 245, 0.82);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  backdrop-filter: blur(22px) saturate(175%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.76);
+  box-shadow: 0 8px 28px rgba(15, 14, 17, 0.055);
+}
+
+.noma-glass-topbar {
+  background: linear-gradient(110deg, rgba(15, 14, 17, 0.94), rgba(39, 26, 57, 0.88));
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.noma-glass-dark {
+  color: #fff;
+  background:
+    radial-gradient(120% 180% at 0% 0%, rgba(124, 58, 237, 0.2), transparent 55%),
+    linear-gradient(120deg, rgba(19, 17, 25, 0.94), rgba(35, 27, 49, 0.88));
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(15, 14, 17, 0.13);
+}
+
+.noma-glass-bottom-nav {
+  position: fixed;
+  isolation: isolate;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(247, 244, 252, 0.72));
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-bottom: 0;
+  box-shadow:
+    0 -10px 36px rgba(28, 22, 43, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+}
+
+.noma-glass-bottom-nav::before,
+.noma-glass-menu::before,
+.noma-glass-tabs::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.45), transparent 48%, rgba(255, 255, 255, 0.12));
+  opacity: 0.72;
+  z-index: -1;
+}
+
+.noma-glass-control {
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.54);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+  box-shadow: 0 4px 14px rgba(15, 14, 17, 0.055), inset 0 1px rgba(255, 255, 255, 0.9);
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.noma-glass-control:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow: 0 8px 20px rgba(15, 14, 17, 0.09), inset 0 1px rgba(255, 255, 255, 0.96);
+}
+
+.noma-glass-field {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: inset 0 1px 2px rgba(15, 14, 17, 0.035), 0 4px 16px rgba(15, 14, 17, 0.035);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.noma-glass-field:focus {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(124, 58, 237, 0.42);
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.1), 0 8px 22px rgba(15, 14, 17, 0.06);
+}
+
+.noma-glass-menu {
+  position: relative;
+  isolation: isolate;
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow: var(--noma-glass-shadow);
+  border-radius: 1.35rem;
+}
+
+.noma-glass-tabs {
+  position: relative;
+  isolation: isolate;
+  background: rgba(255, 255, 255, 0.54);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 8px 24px rgba(15, 14, 17, 0.055), inset 0 1px rgba(255,255,255,.9);
+}
+
+.noma-glass-sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(250, 248, 253, 0.82));
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+  border-right: 1px solid rgba(255,255,255,.82);
+}
+
+.noma-glass-prism {
+  background: linear-gradient(135deg, #17141f 0%, #3b2464 58%, #7c3aed 100%);
+  border: 1px solid rgba(255,255,255,.3);
+  box-shadow: 0 12px 28px rgba(65, 38, 119, .28), inset 0 1px 0 rgba(255,255,255,.28);
+}
+
+.noma-logo-mark {
+  overflow: visible;
+  transform-origin: center;
+  animation: noma-mark-arrive 820ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.noma-logo-tile {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: noma-tile-reveal 720ms cubic-bezier(.16,1,.3,1) both;
+}
+
+.noma-logo-line {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: noma-line-reveal 880ms 120ms cubic-bezier(.55,.05,.25,1) forwards;
+}
+
+.noma-logo-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: noma-dot-reveal 480ms 690ms cubic-bezier(.16,1,.3,1) both;
+}
+
+.noma-logo-name {
+  opacity: 0;
+  transform: translateY(7px);
+  animation: noma-wordmark-reveal 620ms 360ms cubic-bezier(.2,.75,.2,1) forwards;
+}
+
+.noma-logo-subtitle {
+  opacity: 0;
+  transform: translateY(5px);
+  animation: noma-wordmark-reveal 560ms 510ms cubic-bezier(.2,.75,.2,1) forwards;
+}
+
+@keyframes noma-mark-arrive {
+  from { opacity: 0; transform: translateY(7px) scale(.88) rotate(-5deg); }
+  to { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+}
+@keyframes noma-tile-reveal {
+  from { opacity: .2; transform: scale(.72); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes noma-line-reveal {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes noma-dot-reveal {
+  0% { opacity: 0; transform: scale(0); }
+  75% { opacity: 1; transform: scale(1.28); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes noma-wordmark-reveal {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noma-logo-mark,
+  .noma-logo-tile,
+  .noma-logo-line,
+  .noma-logo-dot,
+  .noma-logo-name,
+  .noma-logo-subtitle {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .noma-glass-control {
+    transition: none;
+  }
+}
