@@ -182,7 +182,7 @@ export default function AdminMiniAppPage() {
 
   if (authStatus === "loading") {
     return (
-      <div className="min-h-screen bg-zinc-50 flex flex-col items-center justify-center p-6 text-center space-y-3">
+      <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
         <p className="text-sm font-bold text-primary">Admin Mini App yuklanmoqda...</p>
@@ -192,25 +192,16 @@ export default function AdminMiniAppPage() {
 
   if (authStatus === "error") {
     return (
-      <div className="min-h-screen bg-zinc-50 flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
         <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
           <AlertCircle className="w-6 h-6" />
         </div>
         <h2 className="text-lg font-black text-primary">Kirish taqiqlangan</h2>
         <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">{authError}</p>
-        {(authError?.includes("Faol administrator yozuvi topilmadi") ||
-          authError?.includes("2FA sozlanishi kerak") ||
-          authError?.includes("profil bog'lanmagan")) && (
-          <div className="w-full max-w-sm rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left text-xs text-amber-950 space-y-2">
-            <p className="font-bold">Administrator uchun birinchi kirish sozlamasi</p>
-            <p>Ruxsat berilgan Telegram admin botiga quyidagi buyruqni yuboring:</p>
-            <code className="block rounded-lg bg-white px-3 py-2 font-bold">/2fa_sozlash</code>
-            <p>Bot bergan maxfiy kalitni Authenticator ilovasiga qo&apos;shing. Keyin botga 6 xonali kodni quyidagi ko&apos;rinishda yuboring:</p>
-            <code className="block rounded-lg bg-white px-3 py-2 font-bold">/tasdiq 123456</code>
-            <p>Bu sozlash har bir ruxsatli Telegram hisobida alohida bajariladi. Shundan so&apos;ng Mini App&apos;ni qayta oching.</p>
-          </div>
-        )}
+        <div className="noma-glass-menu w-full max-w-sm p-4 text-left text-xs text-muted-foreground">
+          Faqat oldindan ruxsat berilgan ikkita Telegram administrator hisobi kirishi mumkin.
+        </div>
         <a href="/admin/kirish" className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold">
           Veb Admin Panel
         </a>
@@ -219,10 +210,10 @@ export default function AdminMiniAppPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 pb-24">
+    <div className="noma-app-shell min-h-screen pb-24">
       <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
 
-      <header className="sticky top-0 z-30 bg-primary text-white px-4 py-3 flex items-center justify-between shadow-sm">
+      <header className="sticky top-0 z-30 noma-glass-dark px-4 py-3 flex items-center justify-between">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-accent-300 block">
             NOMA Platforma Boshqaruvi
@@ -232,7 +223,7 @@ export default function AdminMiniAppPage() {
         <button
           type="button"
           onClick={loadData}
-          className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
+          className="noma-glass-control p-2 rounded-xl text-white transition"
         >
           <RefreshCw className="w-4 h-4" />
         </button>
@@ -499,7 +490,7 @@ export default function AdminMiniAppPage() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-border px-2 py-2 flex items-center justify-around">
+      <nav className="noma-glass-bottom-nav bottom-0 inset-x-0 z-40 px-2 pt-2 flex items-center justify-around">
         {[
           { id: "stats", icon: BarChart3, label: "Statistika" },
           { id: "complaints", icon: AlertTriangle, label: "Jalobalar" },
