@@ -144,8 +144,10 @@ export function LocationPicker({
   }, []);
 
   useEffect(() => {
-    if (!value || !mapRef.current || !markerRef.current) return;
-    const point: [number, number] = [value.latitude, value.longitude];
+    const latitude = value?.latitude;
+    const longitude = value?.longitude;
+    if (latitude == null || longitude == null || !mapRef.current || !markerRef.current) return;
+    const point: [number, number] = [latitude, longitude];
     markerRef.current.setLatLng(point);
     mapRef.current.setView(point, 16);
   }, [value?.latitude, value?.longitude]);
