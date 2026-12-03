@@ -4,6 +4,7 @@ import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Spark
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/xaridor/product-card";
 import { formatPrice } from "@/lib/utils";
+import { NomaLogoMark } from "@/components/shared/noma-logo";
 import type { Category, Product, Store } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -88,9 +89,7 @@ export default async function XaridorHomePage() {
       {/* Image 1 Top Greeting Bar */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-[#0F172A] text-white flex items-center justify-center font-black text-lg shrink-0 shadow-sm">
-            N
-          </div>
+          <NomaLogoMark dark size={44} />
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">
               Salom, {greetingName}
