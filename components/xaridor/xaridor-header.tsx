@@ -58,9 +58,9 @@ export function XaridorHeader({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b border-border">
+    <header className="sticky top-0 z-40 noma-glass-header">
       {/* Top utility bar */}
-      <div className="bg-primary text-primary-foreground text-xs">
+      <div className="noma-glass-topbar text-white text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-end">
           <div className="flex items-center gap-3 sm:gap-4">
             <Link
@@ -89,7 +89,7 @@ export function XaridorHeader({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Kiyim, poyabzal, brend yoki do'kon nomini qidiring..."
-                className="w-full h-11 bg-white border border-border rounded-xl pl-11 pr-24 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/25 focus:border-accent"
+                className="noma-glass-field w-full h-11 rounded-xl pl-11 pr-24 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
               <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
               <button
@@ -105,7 +105,7 @@ export function XaridorHeader({
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <Link
               href="/xaridor/sevimlilar"
-              className="relative p-2.5 rounded-xl text-primary hover:bg-muted transition"
+              className="noma-glass-control relative p-2.5 rounded-xl text-primary"
               title="Saralanganlar"
             >
               <Heart className="w-5 h-5" />
@@ -133,14 +133,14 @@ export function XaridorHeader({
               <div className="hidden sm:flex items-center gap-1.5">
                 <Link
                   href="/xaridor/buyurtmalar"
-                  className="px-3 py-2 rounded-xl bg-white border border-border hover:bg-muted text-xs font-semibold text-primary inline-flex items-center gap-1.5 transition"
+                  className="noma-glass-control px-3 py-2 rounded-xl text-xs font-semibold text-primary inline-flex items-center gap-1.5"
                 >
                   <Package className="w-3.5 h-3.5 text-accent" />
                   <span>Buyurtmalar</span>
                 </Link>
                 <Link
                   href="/xaridor/profil"
-                  className="px-3 py-2 rounded-xl bg-primary text-white hover:bg-primary-800 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                  className="noma-glass-prism px-3 py-2 rounded-xl text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                 >
                   <User className="w-3.5 h-3.5" />
                   <span className="max-w-[100px] truncate">{profile.full_name}</span>
@@ -175,7 +175,7 @@ export function XaridorHeader({
         </div>
 
         {/* Category chips bar (Desktop) */}
-        <nav className="hidden md:flex items-center gap-2 pb-3 overflow-x-auto text-xs font-medium">
+        <nav className="noma-glass-tabs hidden md:flex items-center gap-2 p-2 mb-2 rounded-2xl overflow-x-auto text-xs font-medium">
           <Link
             href="/xaridor/katalog"
             className="px-3.5 py-1.5 rounded-full bg-primary text-white whitespace-nowrap hover:bg-primary-800 transition"
@@ -195,14 +195,14 @@ export function XaridorHeader({
 
         {/* Mobile menu */}
         {mobileOpen && (
-          <div className="md:hidden py-4 border-t border-border space-y-4">
+          <div className="noma-glass-menu md:hidden my-2 p-4 space-y-4">
             <form onSubmit={handleSearch} className="relative">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Kiyim, do'kon, brend..."
-                className="w-full h-10 bg-white border border-border rounded-xl pl-10 pr-20 text-sm"
+                className="noma-glass-field w-full h-10 rounded-xl pl-10 pr-20 text-sm focus:outline-none"
               />
               <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <button
@@ -226,7 +226,7 @@ export function XaridorHeader({
                   key={cat.id}
                   href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
                   onClick={() => setMobileOpen(false)}
-                  className="px-3 py-1.5 rounded-full bg-white border border-border text-xs font-medium"
+                  className="noma-glass-control px-3 py-1.5 rounded-full text-xs font-medium"
                 >
                   {cat.name}
                 </Link>
