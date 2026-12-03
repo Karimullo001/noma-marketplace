@@ -78,15 +78,40 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
                   </td>
                   <td className="py-3 px-4 font-semibold">{totalStock} dona</td>
                   <td className="py-3 px-4">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        p.is_archived
-                          ? "bg-muted text-muted-foreground"
-                          : "bg-emerald-50 text-emerald-700"
-                      }`}
-                    >
-                      {p.is_archived ? "Arxivda" : "Sotuvda"}
-                    </span>
+                    <div className="space-y-1">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          p.is_archived
+                            ? "bg-muted text-muted-foreground"
+                            : p.hidden_due_to_reports
+                              ? "bg-rose-50 text-rose-700"
+                              : p.moderation_status === "rejected"
+                                ? "bg-rose-50 text-rose-700"
+                                : p.moderation_status === "approved" && p.is_active
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : p.moderation_status === "pending"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {p.is_archived
+                          ? "Arxivda"
+                          : p.hidden_due_to_reports
+                            ? "Shikoyat sabab yashirilgan"
+                            : p.moderation_status === "rejected"
+                              ? "Rad etildi"
+                              : p.moderation_status === "approved" && p.is_active
+                                ? "Sotuvda"
+                                : p.moderation_status === "pending"
+                                  ? "Tekshiruvda"
+                                  : "Faol emas"}
+                      </span>
+                      {(p.moderation_status === "rejected" || p.hidden_due_to_reports) && p.moderation_reason && (
+                        <p className="max-w-[180px] text-[10px] leading-relaxed text-rose-700">
+                          {p.moderation_reason}
+                        </p>
+                      )}
+                    </div>
                   </td>
                   <td className="py-3 px-4 text-right">
                     <div className="inline-flex items-center gap-2">
