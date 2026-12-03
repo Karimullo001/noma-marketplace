@@ -29,7 +29,6 @@ export default async function XaridorHomePage() {
         .eq("is_archived", false)
         .eq("store.status", "active")
         .eq("store.verification_status", "approved")
-        .eq("moderation_status", "approved")
         .eq("hidden_due_to_reports", false)
         .order("created_at", { ascending: false })
         .limit(8),
@@ -40,7 +39,6 @@ export default async function XaridorHomePage() {
         .eq("is_archived", false)
         .eq("store.status", "active")
         .eq("store.verification_status", "approved")
-        .eq("moderation_status", "approved")
         .eq("hidden_due_to_reports", false)
         .order("sales_count", { ascending: false })
         .limit(8),
@@ -51,7 +49,6 @@ export default async function XaridorHomePage() {
         .eq("is_archived", false)
         .eq("store.status", "active")
         .eq("store.verification_status", "approved")
-        .eq("moderation_status", "approved")
         .eq("hidden_due_to_reports", false)
         .not("discount_price", "is", null)
         .order("created_at", { ascending: false })
