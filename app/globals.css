@@ -178,8 +178,8 @@ body {
 }
 
 .noma-logo-line {
-  stroke-dasharray: 48;
-  stroke-dashoffset: 48;
+  stroke-dasharray: 64;
+  stroke-dashoffset: 64;
   animation: noma-line-reveal 880ms 120ms cubic-bezier(.55,.05,.25,1) forwards;
 }
 
