@@ -206,9 +206,9 @@ export default function AdminMiniAppPage() {
             <p className="font-bold">Administrator uchun birinchi kirish sozlamasi</p>
             <p>Ruxsat berilgan Telegram admin botiga quyidagi buyruqni yuboring:</p>
             <code className="block rounded-lg bg-white px-3 py-2 font-bold">/2fa_sozlash</code>
-            <p>Bot bergan maxfiy kalitni Authenticator ilovasiga qo'shing. Keyin botga 6 xonali kodni quyidagi ko'rinishda yuboring:</p>
+            <p>Bot bergan maxfiy kalitni Authenticator ilovasiga qo&apos;shing. Keyin botga 6 xonali kodni quyidagi ko&apos;rinishda yuboring:</p>
             <code className="block rounded-lg bg-white px-3 py-2 font-bold">/tasdiq 123456</code>
-            <p>Bu sozlash har bir ruxsatli Telegram hisobida alohida bajariladi. Shundan so'ng Mini App'ni qayta oching.</p>
+            <p>Bu sozlash har bir ruxsatli Telegram hisobida alohida bajariladi. Shundan so&apos;ng Mini App&apos;ni qayta oching.</p>
           </div>
         )}
         <a href="/admin/kirish" className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold">
