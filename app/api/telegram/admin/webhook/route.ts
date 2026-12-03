@@ -71,7 +71,10 @@ export async function POST(req: NextRequest) {
           `Assalomu alaykum, Administrator! Siz muvaffaqiyatli autentifikatsiyadan o'tgansiz.\n\n` +
           `<b>Mavjud buyruqlar:</b>\n` +
           `• /statistika — Platforma real ko'rsatkichlari (do'konlar, tovarlar, buyurtmalar, GMV)\n` +
-          `• /panel — Veb admin paneliga kirish`,
+          `• /panel — Veb admin paneliga kirish\n` +
+          `• /2fa_sozlash — ushbu Telegram hisob uchun 2FA ni birinchi marta sozlash\n` +
+          `• /tasdiq 123456 — Authenticator kodini tasdiqlash\n\n` +
+          `Har bir ruxsatli Telegram hisobida 2FA alohida sozlanadi.`,
         reply_markup: {
           inline_keyboard: [
             [
