@@ -67,12 +67,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const createdOrderIds = Array.isArray(result.orders)
-    ? result.orders.map((order: { id?: unknown; order_id?: unknown }) =>
-        typeof order.id === "string" ? order.id : typeof order.order_id === "string" ? order.order_id : null
-      ).filter((id: string | null): id is string => Boolean(id))
-    : [];
-
   // Save the delivery pin as the customer's default address after the atomic
   // order transaction succeeds. Order and delivery coordinates are already
   // committed by checkout_cart itself.
