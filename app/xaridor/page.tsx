@@ -103,7 +103,7 @@ export default async function XaridorHomePage() {
         <Link
           href="/xaridor/buyurtmalar"
           aria-label="Buyurtmalar va bildirishnomalar"
-          className="w-11 h-11 rounded-full bg-white border border-slate-200/70 shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-slate-50 transition shrink-0"
+          className="noma-glass-control w-11 h-11 rounded-full flex items-center justify-center text-[#0F172A] shrink-0"
         >
           <Bell className="w-5 h-5" />
         </Link>
@@ -116,7 +116,7 @@ export default async function XaridorHomePage() {
           type="text"
           name="q"
           placeholder="Qidirish..."
-          className="w-full h-12 pl-11 pr-4 rounded-2xl bg-white border border-slate-200/70 shadow-sm text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
+          className="noma-glass-field w-full h-12 pl-11 pr-4 rounded-2xl text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none"
         />
       </form>
 
@@ -132,7 +132,7 @@ export default async function XaridorHomePage() {
           <Link
             key={cat.id}
             href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
-            className="shrink-0 px-4 py-2 rounded-full bg-white border border-slate-200/70 text-[#0F172A] text-xs font-semibold shadow-sm hover:bg-slate-50 transition"
+            className="noma-glass-control shrink-0 px-4 py-2 rounded-full text-[#0F172A] text-xs font-semibold transition"
           >
             {cat.name}
           </Link>
