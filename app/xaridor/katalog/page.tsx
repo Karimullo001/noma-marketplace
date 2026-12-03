@@ -50,7 +50,6 @@ export default async function KatalogPage({
         .eq("is_archived", false)
         .eq("store.status", "active")
         .eq("store.verification_status", "approved")
-        .eq("moderation_status", "approved")
         .eq("hidden_due_to_reports", false),
       supabase.auth.getUser(),
     ]);
