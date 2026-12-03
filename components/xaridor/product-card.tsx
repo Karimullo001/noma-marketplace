@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
@@ -12,6 +13,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, initialFavorited = false }: ProductCardProps) {
+  const router = useRouter();
   const [favorited, setFavorited] = useState(initialFavorited);
   const [favPending, setFavPending] = useState(false);
 
@@ -26,6 +28,18 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
   const inStockVariants = (product.variants || []).filter((v) => v.stock_quantity > 0);
   const totalStock = inStockVariants.reduce((sum, v) => sum + v.stock_quantity, 0);
   const coverImage = product.images?.[0];
+  const productHref = `/xaridor/mahsulot/${product.slug}`;
+  const sharedProductStyle = { viewTransitionName: `noma-product-${product.id}` } as React.CSSProperties;
+
+  const openProduct = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const transitionDocument = document as Document & {
+      startViewTransition?: (update: () => void) => unknown;
+    };
+    if (!transitionDocument.startViewTransition) return;
+    event.preventDefault();
+    transitionDocument.startViewTransition(() => router.push(productHref));
+  };
 
   const handleToggleFavorite = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -52,10 +66,12 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
   };
 
   return (
-    <div className="group bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col h-full">
+    <div className="group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col h-full">
       <Link
-        href={`/xaridor/mahsulot/${product.slug}`}
-        className="relative aspect-[4/5] w-full bg-[#ECEEF2] overflow-hidden block"
+        href={productHref}
+        onClick={openProduct}
+        style={sharedProductStyle}
+        className="noma-spatial-media relative aspect-[4/5] w-full bg-[#ECEEF2] overflow-hidden block"
       >
         {coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -88,7 +104,7 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           type="button"
           onClick={handleToggleFavorite}
           aria-label="Saralanganlarga qo'shish"
-          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 shadow-sm flex items-center justify-center text-[#0F172A] hover:scale-105 transition"
+          className="noma-spatial-action absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:scale-105 transition"
         >
           <Heart className={`w-4 h-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
         </button>
@@ -101,7 +117,8 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
 
       <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
         <Link
-          href={`/xaridor/mahsulot/${product.slug}`}
+          href={productHref}
+          onClick={openProduct}
           className="text-xs sm:text-sm font-semibold text-[#0F172A] line-clamp-1 hover:underline"
         >
           {product.name}
