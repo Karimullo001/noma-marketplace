@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
           inline_keyboard: [
             [
               {
-                text: "📱 Admin Mini App",
+                text: "🛡️ Admin panelini ochish",
                 web_app: {
                   url: `${TELEGRAM_CONFIG.siteUrl}/admin/tg`,
                 },
@@ -87,14 +87,8 @@ export async function POST(req: NextRequest) {
             ],
             [
               {
-                text: "📊 Statistikani ko'rish",
+                text: "📊 Statistika",
                 callback_data: "admin_stats",
-              },
-            ],
-            [
-              {
-                text: "🌐 Veb Admin Panel",
-                url: `${TELEGRAM_CONFIG.siteUrl}/admin`,
               },
             ],
           ],
