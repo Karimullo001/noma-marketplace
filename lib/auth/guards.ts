@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { isAdminEmail } from "@/lib/config";
+import { isAdminChatId } from "@/lib/telegram/config";
 import type { Profile, Store, UserRole } from "@/types/database";
 
 export interface AuthSessionContext {
@@ -66,11 +66,11 @@ export async function requireRole(allowedRoles: UserRole[]): Promise<
     };
   }
 
-  if (ctx.profile.role === "admin" && !isAdminEmail(ctx.email)) {
+  if (ctx.profile.role === "admin" && !isAdminChatId(ctx.profile.telegram_id)) {
     return {
       ok: false,
       response: NextResponse.json(
-        { error: "Administrator huquqi ADMIN_EMAILS orqali tasdiqlanmagan." },
+        { error: "Admin paneliga faqat ruxsat berilgan Telegram ID orqali kirish mumkin." },
         { status: 403 }
       ),
     };
