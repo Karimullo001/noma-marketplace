@@ -88,6 +88,9 @@ export async function POST(request: Request) {
       images: parsed.data.images,
       is_active: true,
       is_archived: false,
+      moderation_status: "approved",
+      moderation_reason: null,
+      hidden_due_to_reports: false,
     })
     .select("*")
     .single();
