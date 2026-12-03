@@ -24,7 +24,7 @@ export default async function SellerProductsPage() {
         <h1 className="text-lg font-black text-primary">Do&apos;kon topilmadi</h1>
         <p className="text-sm text-muted-foreground">Mahsulot qo&apos;shishdan oldin sotuvchi do&apos;koningizni yarating.</p>
         <Link href="/sotuvchi/dokon-yaratish" className="inline-flex rounded-xl bg-accent px-4 py-2 text-xs font-bold text-white">
-          Do'kon yaratish
+          Do&apos;kon yaratish
         </Link>
       </div>
     );
