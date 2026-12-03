@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Trash2, Check } from "lucide-react";
+import { MapPin, Trash2, Check, Camera } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import type { Address, Profile } from "@/types/database";
 
@@ -16,6 +16,9 @@ export function ProfileClient({
   const router = useRouter();
   const [fullName, setFullName] = useState(profile.full_name || "");
   const [phone, setPhone] = useState(profile.phone || "");
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url || "");
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
@@ -28,6 +31,32 @@ export function ProfileClient({
   const [compStatus, setCompStatus] = useState<string | null>(null);
   const [compError, setCompError] = useState<string | null>(null);
   const [compLoading, setCompLoading] = useState(false);
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setErrMsg(null);
+    setSavedMsg(null);
+    setAvatarUploading(true);
+    try {
+      const payload = new FormData();
+      payload.append("file", file);
+      const res = await fetch("/api/xaridor/profile/avatar", { method: "POST", body: payload });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrMsg(data.error || "Profil rasmi yuklanmadi.");
+        return;
+      }
+      setAvatarUrl(data.avatar_url || "");
+      setSavedMsg("Profil rasmi yangilandi.");
+      router.refresh();
+    } catch {
+      setErrMsg("Rasm yuklashda internet xatoligi yuz berdi.");
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,8 +104,46 @@ export function ProfileClient({
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <form onSubmit={saveProfile} className="bg-white rounded-2xl border border-border p-6 space-y-4">
+    <div className="space-y-6">
+      <div className="bg-[#0F172A] text-white rounded-2xl p-5 flex items-center gap-4 shadow-md">
+        <input
+          ref={avatarInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleAvatarChange}
+          className="hidden"
+          aria-label="Profil rasmini tanlash"
+        />
+        <button
+          type="button"
+          onClick={() => avatarInputRef.current?.click()}
+          disabled={avatarUploading}
+          className="relative w-16 h-16 rounded-2xl border border-white/25 bg-white/10 overflow-hidden shrink-0 flex items-center justify-center disabled:opacity-60"
+          aria-label="Profil rasmini o'zgartirish"
+        >
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt="Profil rasmi" className="w-full h-full object-cover" />
+          ) : (
+            <span className="text-2xl font-black">{fullName.trim().charAt(0).toUpperCase() || "N"}</span>
+          )}
+          <span className="absolute bottom-0 inset-x-0 bg-black/55 py-1 flex items-center justify-center">
+            <Camera className="w-3.5 h-3.5" />
+          </span>
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-lg font-black truncate">{fullName || "NOMA Xaridor"}</h1>
+          <p className="text-xs text-slate-300 truncate">
+            {profile.telegram_username ? `@${profile.telegram_username}` : profile.email || "NOMA Market"}
+          </p>
+          <p className="text-[11px] text-slate-400 mt-1">
+            {avatarUploading ? "Rasm yuklanmoqda..." : "Rasm ustiga bosing — galereyadan almashtiring"}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <form id="profile-editor" onSubmit={saveProfile} className="bg-white rounded-2xl border border-border p-6 space-y-4">
         <h2 className="text-base font-bold text-primary">Shaxsiy ma&apos;lumotlar</h2>
         {savedMsg && (
           <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs inline-flex items-center gap-1.5">
@@ -239,6 +306,7 @@ export function ProfileClient({
             {compLoading ? "Yuborilmoqda..." : "Murojaatni yuborish"}
           </button>
         </form>
+      </div>
       </div>
     </div>
   );
