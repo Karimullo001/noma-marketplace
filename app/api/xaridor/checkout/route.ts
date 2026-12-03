@@ -54,7 +54,9 @@ export async function POST(request: Request) {
     p_delivery_city: parsed.data.delivery_city,
     p_delivery_address: parsed.data.delivery_address,
     p_delivery_notes: combinedNotes || null,
-    p_payment_method: parsed.data.payment_method,
+    // The atomic checkout RPC supports cash-on-delivery. Store the selected
+    // card-on-delivery method on the created order immediately afterward.
+    p_payment_method: "cash_on_delivery",
   });
 
   if (error || !result?.success) {
@@ -62,6 +64,59 @@ export async function POST(request: Request) {
       { error: result?.message || error?.message || "Buyurtma rasmiylashtirishda xatolik" },
       { status: 400 }
     );
+  }
+
+  const createdOrderIds = Array.isArray(result.orders)
+    ? result.orders.map((order: { id?: unknown; order_id?: unknown }) =>
+        typeof order.id === "string" ? order.id : typeof order.order_id === "string" ? order.order_id : null
+      ).filter((id: string | null): id is string => Boolean(id))
+    : [];
+
+  if (createdOrderIds.length > 0) {
+    const orderUpdate: Record<string, unknown> = {
+      payment_method: parsed.data.payment_method,
+      fulfillment_type: parsed.data.fulfillment_type,
+    };
+    await adminClient.from("orders").update(orderUpdate).in("id", createdOrderIds);
+
+    if (parsed.data.fulfillment_type === "delivery" &&
+        parsed.data.latitude != null && parsed.data.longitude != null) {
+      await adminClient.from("deliveries").update({
+        latitude: parsed.data.latitude,
+        longitude: parsed.data.longitude,
+      }).in("order_id", createdOrderIds);
+
+      const savedAddress = {
+        user_id: guard.ctx.userId,
+        label: "Yetkazib berish",
+        city: parsed.data.delivery_city,
+        street_address: parsed.data.delivery_address,
+        phone: parsed.data.customer_phone,
+        latitude: parsed.data.latitude,
+        longitude: parsed.data.longitude,
+        is_default: true,
+        updated_at: new Date().toISOString(),
+      };
+      const { data: existingAddress } = await adminClient
+        .from("addresses")
+        .select("id")
+        .eq("user_id", guard.ctx.userId)
+        .eq("latitude", parsed.data.latitude)
+        .eq("longitude", parsed.data.longitude)
+        .maybeSingle();
+
+      if (existingAddress?.id) {
+        await adminClient.from("addresses").update(savedAddress).eq("id", existingAddress.id);
+      } else {
+        await adminClient.from("addresses").insert(savedAddress);
+      }
+    }
+
+    if (parsed.data.payment_method === "card_on_delivery") {
+      await adminClient.from("payment_records")
+        .update({ provider: "card_on_delivery" })
+        .in("order_id", createdOrderIds);
+    }
   }
 
   if (idempotencyKey) {
