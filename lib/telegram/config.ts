@@ -68,9 +68,25 @@ export function getAdminChatIds(): string[] {
 }
 
 export function isAdminChatId(chatId?: string | number | null): boolean {
-  if (!chatId) return false;
+  if (chatId === undefined || chatId === null) return false;
   const str = chatId.toString().trim();
-  return TELEGRAM_CONFIG.adminChatIds.includes(str);
+  return Boolean(str && TELEGRAM_CONFIG.adminChatIds.includes(str));
+}
+
+/** Maps only the explicitly allowlisted Telegram administrator IDs to their platform profiles. */
+export function getAdminEmailForTelegramId(chatId?: string | number | null): string | null {
+  if (!isAdminChatId(chatId)) return null;
+  const raw = process.env.ADMIN_TELEGRAM_EMAIL_MAP;
+  if (!raw) return null;
+  try {
+    const mapping = JSON.parse(raw) as Record<string, unknown>;
+    const email = mapping[String(chatId).trim()];
+    return typeof email === "string" && /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email.trim())
+      ? email.trim().toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function getBotWebhookSecret(botType: BotType): string {
