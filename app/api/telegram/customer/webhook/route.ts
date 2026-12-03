@@ -144,18 +144,6 @@ export async function GET(req: NextRequest) {
   });
 }
 
-async function checkCustomerLoggedIn(telegramId?: number): Promise<boolean> {
-  if (!telegramId) return false;
-  const admin = createAdminSupabaseClient();
-  if (!admin) return false;
-  const { data } = await admin
-    .from("profiles")
-    .select("id, telegram_chat_id")
-    .eq("telegram_id", telegramId.toString())
-    .maybeSingle();
-  return Boolean(data?.id && data?.telegram_chat_id);
-}
-
 async function handleCustomerBotLogin(
   chatId: string | number,
   from: { id: number; first_name?: string; last_name?: string; username?: string } | undefined,
