@@ -27,10 +27,10 @@ export async function POST(req: NextRequest) {
 
     const tgUser = validation.user;
     const telegramId = String(tgUser.id);
-    const adminEmail = getAdminEmailForTelegramId(telegramId);
 
-    // A valid Telegram WebApp signature + the two-ID allowlist is the only admin entry gate.
-    if (!isAdminChatId(telegramId) || !adminEmail) {
+    // Telegram's verified initData signature and this exact allowlist are the
+    // only entry gate. No Google, password, or user-supplied email is accepted.
+    if (!isAdminChatId(telegramId)) {
       return NextResponse.json(
         { ok: false, error: "Ushbu Telegram hisob NOMA administratorlari ro'yxatida yo'q." },
         { status: 403 }
@@ -42,21 +42,68 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Server bazasi sozlanmagan." }, { status: 503 });
     }
 
-    const { data: initialAdminProfile, error: profileError } = await admin
+    const profileFields = "id, email, full_name, role, is_suspended";
+    const { data: linkedProfile, error: linkedProfileError } = await admin
       .from("profiles")
-      .select("id, email, full_name, role, is_suspended")
-      .ilike("email", adminEmail)
+      .select(profileFields)
+      .eq("telegram_id", telegramId)
+      .eq("role", "admin")
       .maybeSingle();
-    let adminProfile = initialAdminProfile;
 
-    if (profileError) {
-      console.error("[Telegram Admin WebApp Auth] Profile lookup failed:", profileError);
+    if (linkedProfileError) {
+      console.error("[Telegram Admin WebApp Auth] Linked profile lookup failed:", linkedProfileError);
       return NextResponse.json({ ok: false, error: "Administrator profili tekshirilmadi." }, { status: 503 });
     }
 
-    // Provision the second allowlisted administrator on first signed Telegram login.
-    // Existing non-admin accounts are never promoted by this flow.
-    if (!adminProfile) {
+    let adminProfile = linkedProfile;
+
+    // Attach the existing, unlinked owner-admin profile to the first ID in the
+    // two-ID allowlist. Other allowlisted IDs receive their own internal identity.
+    if (!adminProfile && telegramId === TELEGRAM_CONFIG.adminChatIds[0]) {
+      const { data: unlinkedProfiles, error: unlinkedError } = await admin
+        .from("profiles")
+        .select(profileFields)
+        .eq("role", "admin")
+        .is("telegram_id", null)
+        .limit(2);
+
+      if (unlinkedError) {
+        console.error("[Telegram Admin WebApp Auth] Unlinked profile lookup failed:", unlinkedError);
+        return NextResponse.json({ ok: false, error: "Administrator profili tekshirilmadi." }, { status: 503 });
+      }
+
+      if (unlinkedProfiles?.length === 1) {
+        adminProfile = unlinkedProfiles[0];
+      }
+    }
+
+    const adminEmail = getAdminEmailForTelegramId(telegramId);
+    if (!adminProfile && !adminEmail) {
+      return NextResponse.json({ ok: false, error: "Administrator identifikatori yaratilmagan." }, { status: 503 });
+    }
+
+    // Resolve a pre-existing administrator profile by configured email without
+    // ever promoting a customer/seller account.
+    if (!adminProfile && adminEmail) {
+      const { data: emailProfile, error: emailProfileError } = await admin
+        .from("profiles")
+        .select(profileFields)
+        .ilike("email", adminEmail)
+        .maybeSingle();
+
+      if (emailProfileError) {
+        console.error("[Telegram Admin WebApp Auth] Email profile lookup failed:", emailProfileError);
+        return NextResponse.json({ ok: false, error: "Administrator profili tekshirilmadi." }, { status: 503 });
+      }
+      if (emailProfile?.role === "admin") {
+        adminProfile = emailProfile;
+      } else if (emailProfile) {
+        return NextResponse.json({ ok: false, error: "Ushbu hisob admin sifatida ro'yxatdan o'tmagan." }, { status: 403 });
+      }
+    }
+
+    // Provision a separate Supabase identity for the second allowlisted admin.
+    if (!adminProfile && adminEmail) {
       const { data: authUsers, error: listError } = await admin.auth.admin.listUsers({
         page: 1,
         perPage: 1000,
@@ -93,13 +140,13 @@ export async function POST(req: NextRequest) {
             full_name: fullName,
             role: "admin",
             telegram_id: telegramId,
-            telegram_chat_id: String(tgUser.id),
+            telegram_chat_id: telegramId,
             telegram_username: tgUser.username || null,
             is_suspended: false,
           },
           { onConflict: "id" }
         )
-        .select("id, email, full_name, role, is_suspended")
+        .select(profileFields)
         .single();
 
       if (provisionError || !provisionedProfile) {
