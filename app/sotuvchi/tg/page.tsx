@@ -168,6 +168,7 @@ export default function SellerMiniAppPage() {
   const [stDesc, setStDesc] = useState("");
   const [stCategory, setStCategory] = useState("Kiyim-kechak");
   const [stSaving, setStSaving] = useState(false);
+  const [stAssetUploading, setStAssetUploading] = useState<"logo" | "banner" | null>(null);
   const [stNotice, setStNotice] = useState<string | null>(null);
 
   // Complaint form
@@ -319,6 +320,29 @@ export default function SellerMiniAppPage() {
       setProdNotice("❌ Tarmoq xatoligi.");
     } finally {
       setProdSaving(false);
+    }
+  };
+
+  const handleStoreAssetChange = async (file: File | undefined, kind: "logo" | "banner") => {
+    if (!file) return;
+    setStNotice(null);
+    setStAssetUploading(kind);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const uploadRes = await fetch("/api/sotuvchi/upload", { method: "POST", body: formData });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok || !uploadData.url) {
+        setStNotice(`❌ Rasm yuklanmadi: ${uploadData.error || "Xatolik"}`);
+        return;
+      }
+      if (kind === "logo") setStLogo(uploadData.url);
+      else setStBanner(uploadData.url);
+      setStNotice(kind === "logo" ? "✅ Do'kon logotipi yuklandi." : "✅ Do'kon banneri yuklandi.");
+    } catch {
+      setStNotice("❌ Rasm yuklashda tarmoq xatoligi.");
+    } finally {
+      setStAssetUploading(null);
     }
   };
 
@@ -981,26 +1005,45 @@ export default function SellerMiniAppPage() {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-primary block mb-1">Profil / Logo rasmi URL</label>
-              <input
-                type="url"
-                value={stLogo}
-                onChange={(e) => setStLogo(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-primary block mb-1">Banner rasmi URL</label>
-              <input
-                type="url"
-                value={stBanner}
-                onChange={(e) => setStBanner(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-primary block">Do'kon logotipi</label>
+                <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background p-3 text-center text-xs text-muted-foreground hover:border-primary/40">
+                  {stLogo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={stLogo} alt="Do'kon logotipi" className="h-14 w-14 rounded-xl object-cover" />
+                  ) : (
+                    <StoreIcon className="h-7 w-7" />
+                  )}
+                  <span>{stAssetUploading === "logo" ? "Yuklanmoqda..." : "Galereyadan tanlash"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    disabled={stAssetUploading !== null}
+                    onChange={(e) => { void handleStoreAssetChange(e.target.files?.[0], "logo"); e.target.value = ""; }}
+                  />
+                </label>
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-primary block">Do'kon banneri</label>
+                <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background p-3 text-center text-xs text-muted-foreground hover:border-primary/40">
+                  {stBanner ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={stBanner} alt="Do'kon banneri" className="h-14 w-full rounded-xl object-cover" />
+                  ) : (
+                    <Boxes className="h-7 w-7" />
+                  )}
+                  <span>{stAssetUploading === "banner" ? "Yuklanmoqda..." : "Galereyadan tanlash"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    disabled={stAssetUploading !== null}
+                    onChange={(e) => { void handleStoreAssetChange(e.target.files?.[0], "banner"); e.target.value = ""; }}
+                  />
+                </label>
+              </div>
             </div>
 
             <div>
@@ -1015,7 +1058,7 @@ export default function SellerMiniAppPage() {
 
             <button
               type="submit"
-              disabled={stSaving}
+              disabled={stSaving || stAssetUploading !== null}
               className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs transition disabled:opacity-50"
             >
               {stSaving ? "Saqlanmoqda..." : "💾 O'zgarishlarni saqlash"}
