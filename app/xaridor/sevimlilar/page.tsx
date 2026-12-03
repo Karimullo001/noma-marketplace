@@ -24,7 +24,16 @@ export default async function SevimlilarPage() {
 
   const products = (data || [])
     .map((row) => row.product as unknown as Product)
-    .filter((p) => p && p.is_active && !p.is_archived);
+    .filter(
+      (p) =>
+        p &&
+        p.is_active &&
+        !p.is_archived &&
+        p.moderation_status === "approved" &&
+        !p.hidden_due_to_reports &&
+        p.store?.status === "active" &&
+        p.store?.verification_status === "approved"
+    );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
