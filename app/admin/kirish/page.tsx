@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Shield, ArrowUpRight } from "lucide-react";
 import { NomaLogo } from "@/components/shared/noma-logo";
+import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default function AdminKirishPage() {
             Admin botni oching va <strong>Admin panelini ochish</strong> tugmasini bir marta bosing.
           </p>
           <a
-            href="https://t.me/nomaadmin_bot"
+            href={`https://t.me/${TELEGRAM_CONFIG.adminBotUsername}`}
             className="w-full h-12 rounded-2xl bg-[#0F172A] text-white text-sm font-bold inline-flex items-center justify-center gap-2"
           >
             Telegram Admin Bot <ArrowUpRight className="w-4 h-4" />
