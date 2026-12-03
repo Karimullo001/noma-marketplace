@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SavatClient } from "@/components/xaridor/savat-client";
-import type { CartItem } from "@/types/database";
+import type { BuyerCartItem } from "@/components/xaridor/savat-client";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export default async function SavatPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  let items: CartItem[] = [];
+  let items: BuyerCartItem[] = [];
   if (user) {
     const { data: cart } = await supabase
       .from("carts")
@@ -35,7 +35,29 @@ export default async function SavatPage() {
         .select("id, cart_id, product_id, variant_id, quantity, product:products(*, store:stores(*)), variant:product_variants(*)")
         .eq("cart_id", cart.id)
         .order("created_at", { ascending: true });
-      items = (data as unknown as CartItem[]) || [];
+      const rows = (data as unknown as BuyerCartItem[]) || [];
+      items = rows.map((item) => {
+        const product = item.product;
+        const store = product?.store;
+        const isPubliclyAvailable = Boolean(
+          product &&
+            product.is_active &&
+            !product.is_archived &&
+            product.moderation_status === "approved" &&
+            !product.hidden_due_to_reports &&
+            store?.status === "active" &&
+            store?.verification_status === "approved"
+        );
+
+        return {
+          ...item,
+          product: isPubliclyAvailable ? product : null,
+          variant:
+            isPubliclyAvailable && item.variant?.active !== false
+              ? item.variant
+              : null,
+        };
+      });
     }
   }
 
