@@ -185,7 +185,7 @@ export function AdminDashboardClient({
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link href="/xaridor" className="noma-admin-utility-link text-xs font-medium">
-              Bozorga o'tish
+              Bozorga o&apos;tish
             </Link>
             <button
               type="button"
@@ -292,7 +292,7 @@ export function AdminDashboardClient({
               <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-300/75">Savdo dinamikasi</span>
-                  <h2 className="text-base sm:text-lg font-bold text-white mt-1">So'nggi 7 kunlik tushum</h2>
+                  <h2 className="text-base sm:text-lg font-bold text-white mt-1">So&apos;nggi 7 kunlik tushum</h2>
                   <p className="text-[11px] text-white/45 mt-1">Bekor qilingan va rad etilgan buyurtmalar hisobga olinmagan</p>
                 </div>
                 <div className="text-right">
@@ -324,7 +324,7 @@ export function AdminDashboardClient({
                 </svg>
               </div>
               {orders.length === 0 && (
-                <p className="text-[11px] text-white/45 mt-2">Hozircha buyurtmalar yo'q. Grafik buyurtmalar tushishi bilan yangilanadi.</p>
+                <p className="text-[11px] text-white/45 mt-2">Hozircha buyurtmalar yo&apos;q. Grafik buyurtmalar tushishi bilan yangilanadi.</p>
               )}
             </section>
           </div>
