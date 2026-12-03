@@ -258,7 +258,7 @@ export default async function XaridorHomePage() {
               {stores.length} ta faol do&apos;kon
             </p>
             <p className="text-[11px] text-slate-300 truncate">
-              Har kuni ishlaydi • Yetkazib berish va olib ketish
+Tasdiqlangan do&apos;konlar va mahsulotlar
             </p>
           </div>
         </div>
