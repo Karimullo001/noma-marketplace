@@ -3,13 +3,17 @@
  * Read credentials strictly from environment variables.
  */
 
-const configuredAdminChatIds = Array.from(
-  new Set(
-    (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean)
-  )
+export function parseAdminChatIds(
+  primary?: string | null,
+  legacy?: string | null
+): string[] {
+  const raw = primary?.trim() ? primary : legacy || "";
+  return Array.from(new Set(raw.split(",").map((id) => id.trim()).filter(Boolean)));
+}
+
+const configuredAdminChatIds = parseAdminChatIds(
+  process.env.ADMIN_CHAT_IDS,
+  process.env.TELEGRAM_ADMIN_CHAT_ID
 );
 
 export const TELEGRAM_CONFIG = {
