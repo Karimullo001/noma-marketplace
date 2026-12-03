@@ -63,7 +63,9 @@ describe("Zod Validation Schemas", () => {
       customer_name: "Ali Valiyev",
       customer_phone: "+998901234567",
       delivery_city: "Namangan",
-      delivery_address: "Boburshoh ko'chasi 14",
+      delivery_address: "Xaritada belgilangan joy (40.998300, 71.672600)",
+      latitude: 40.9983,
+      longitude: 71.6726,
       payment_method: "cash_on_delivery",
       offer_accepted: true,
     });
@@ -73,11 +75,23 @@ describe("Zod Validation Schemas", () => {
       customer_name: "Ali Valiyev",
       customer_phone: "+998901234567",
       delivery_city: "Namangan",
-      delivery_address: "Boburshoh ko'chasi 14",
+      delivery_address: "Xaritada belgilangan joy (40.998300, 71.672600)",
+      latitude: 40.9983,
+      longitude: 71.6726,
       payment_method: "card_on_delivery",
       offer_accepted: true,
     });
     expect(validCard.success).toBe(true);
+
+    const missingMapLocation = checkoutSchema.safeParse({
+      customer_name: "Ali Valiyev",
+      customer_phone: "+998901234567",
+      delivery_city: "Namangan",
+      delivery_address: "Xaritada belgilangan joy",
+      payment_method: "cash_on_delivery",
+      offer_accepted: true,
+    });
+    expect(missingMapLocation.success).toBe(false);
 
     const invalidMethod = checkoutSchema.safeParse({
       customer_name: "Ali Valiyev",
@@ -93,7 +107,9 @@ describe("Zod Validation Schemas", () => {
       customer_name: "Ali Valiyev",
       customer_phone: "+998901234567",
       delivery_city: "Namangan",
-      delivery_address: "Boburshoh ko'chasi 14",
+      delivery_address: "Xaritada belgilangan joy (40.998300, 71.672600)",
+      latitude: 40.9983,
+      longitude: 71.6726,
       payment_method: "cash_on_delivery",
     });
     expect(missingOffer.success).toBe(false);
