@@ -31,7 +31,6 @@ export default async function StorePublicPage({
     .eq("store_id", store.id)
     .eq("is_active", true)
     .eq("is_archived", false)
-    .eq("moderation_status", "approved")
     .eq("hidden_due_to_reports", false)
     .order("created_at", { ascending: false });
 

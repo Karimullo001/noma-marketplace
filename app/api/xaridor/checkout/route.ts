@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { checkoutSchema } from "@/lib/validation/schemas";
 import { notifyOrderCreated } from "@/lib/telegram/events";
+import { isValidCheckoutIdempotencyKey } from "@/lib/marketplace/checkout-idempotency";
 
 export async function POST(request: Request) {
   const guard = await requireRole(["customer", "seller", "admin"]);
@@ -26,18 +27,12 @@ export async function POST(request: Request) {
   const adminClient = createAdminSupabaseClient();
   if (!adminClient) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
-  const idempotencyKey = request.headers.get("x-idempotency-key")?.trim();
-  if (idempotencyKey) {
-    const lockKey = `checkout:${guard.ctx.userId}:${idempotencyKey}`;
-    const { data: existingLock } = await adminClient
-      .from("app_settings")
-      .select("value")
-      .eq("key", lockKey)
-      .maybeSingle();
-
-    if (existingLock?.value) {
-      return NextResponse.json(existingLock.value, { status: 200 });
-    }
+  const idempotencyKey = request.headers.get("x-idempotency-key")?.trim() || "";
+  if (!isValidCheckoutIdempotencyKey(idempotencyKey)) {
+    return NextResponse.json(
+      { error: "Buyurtma so'rovi identifikatori noto'g'ri. Sahifani yangilab qayta urinib ko'ring." },
+      { status: 400 }
+    );
   }
 
   const paymentLabel = parsed.data.payment_method === "card_on_delivery"
@@ -55,6 +50,7 @@ export async function POST(request: Request) {
     p_delivery_address: parsed.data.delivery_address,
     p_delivery_notes: combinedNotes || null,
     p_payment_method: parsed.data.payment_method,
+    p_idempotency_key: idempotencyKey,
   });
 
   if (error || !result?.success) {
@@ -64,17 +60,9 @@ export async function POST(request: Request) {
     );
   }
 
-  if (idempotencyKey) {
-    await adminClient.from("app_settings").upsert({
-      key: `checkout:${guard.ctx.userId}:${idempotencyKey}`,
-      value: result,
-      updated_at: new Date().toISOString(),
-    });
-  }
-
   // Keep this request alive until the seller/customer Telegram notifications
   // have at least been attempted and persisted to the outbox.
-  if (Array.isArray(result.orders)) {
+  if (Array.isArray(result.orders) && result.idempotent_replay !== true) {
     for (const ord of result.orders) {
       const orderId = typeof ord.id === "string" ? ord.id : typeof ord.order_id === "string" ? ord.order_id : null;
       if (orderId) {
@@ -87,5 +75,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json(result, { status: 201 });
+  return NextResponse.json(result, { status: result.idempotent_replay === true ? 200 : 201 });
 }

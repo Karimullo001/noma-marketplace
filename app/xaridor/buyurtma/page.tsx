@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { CheckoutClient } from "@/components/xaridor/checkout-client";
 import type { Address, CartItem, Profile } from "@/types/database";
+import { isPublicProductVisible } from "@/lib/marketplace/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,42 @@ export default async function CheckoutPage() {
       .from("cart_items")
       .select("id, cart_id, product_id, variant_id, quantity, product:products(*, store:stores(*)), variant:product_variants(*)")
       .eq("cart_id", cart.id);
-    items = (data as unknown as CartItem[]) || [];
+    const rows = (data as unknown as Array<Record<string, unknown>>) || [];
+    items = rows.flatMap((row) => {
+      const rawProduct = row.product;
+      const productValue = Array.isArray(rawProduct) ? rawProduct[0] : rawProduct;
+      if (!productValue || typeof productValue !== "object") return [];
+
+      const productRecord = productValue as Record<string, unknown>;
+      const rawStore = productRecord.store;
+      const store = Array.isArray(rawStore) ? rawStore[0] : rawStore;
+      const rawVariant = row.variant;
+      const variantValue = Array.isArray(rawVariant) ? rawVariant[0] : rawVariant;
+      if (!variantValue || typeof variantValue !== "object") return [];
+
+      const product = { ...productRecord, store };
+      const variant = variantValue as Record<string, unknown>;
+      const quantity = typeof row.quantity === "number" ? row.quantity : 0;
+      const available = isPublicProductVisible(
+        product as { is_active?: boolean; is_archived?: boolean; hidden_due_to_reports?: boolean },
+        store as { status?: string; verification_status?: string } | null
+      );
+
+      if (
+        !available ||
+        variant.active === false ||
+        typeof variant.stock_quantity !== "number" ||
+        variant.stock_quantity < quantity
+      ) {
+        return [];
+      }
+
+      return [{ ...row, product, variant } as unknown as CartItem];
+    });
+
+    if (items.length !== rows.length) {
+      redirect("/xaridor/savat?checkout=unavailable");
+    }
   }
 
   if (items.length === 0) redirect("/xaridor/savat");

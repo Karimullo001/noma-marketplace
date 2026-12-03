@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SavatClient } from "@/components/xaridor/savat-client";
 import type { BuyerCartItem } from "@/components/xaridor/savat-client";
+import { isPublicProductVisible } from "@/lib/marketplace/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -47,15 +48,9 @@ export default async function SavatPage() {
         const variant = (Array.isArray(rawVariant) ? rawVariant[0] : rawVariant) as
           | BuyerCartItem["variant"]
           | undefined;
-        const isPubliclyAvailable = Boolean(
-          product &&
-            product.is_active &&
-            !product.is_archived &&
-            product.moderation_status === "approved" &&
-            !product.hidden_due_to_reports &&
-            store &&
-            (store as { status: string }).status === "active" &&
-            (store as { verification_status: string }).verification_status === "approved"
+        const isPubliclyAvailable = isPublicProductVisible(
+          product,
+          store as { status: string; verification_status: string } | null | undefined
         );
 
         return {

@@ -6,6 +6,28 @@ import { Plus, Trash2, Upload, AlertCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Category, Product } from "@/types/database";
 
+const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PRODUCT_IMAGES = 8;
+const PRODUCT_IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+async function hasSupportedImageSignature(file: File): Promise<boolean> {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng =
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  const isWebp =
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  return isJpeg || isPng || isWebp;
+}
+
 interface VariantRow {
   id?: string;
   size: string;
@@ -60,36 +82,73 @@ export function ProductFormClient({
   const [error, setError] = useState<string | null>(null);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
+    const input = e.currentTarget;
+    const files = input.files;
     if (!files || files.length === 0) return;
+
+    const remainingSlots = Math.max(0, MAX_PRODUCT_IMAGES - images.length);
+    if (remainingSlots === 0) {
+      setError("Mahsulot uchun ko'pi bilan 8 ta rasm joylash mumkin.");
+      input.value = "";
+      return;
+    }
+
+    if (files.length > remainingSlots) {
+      setError(`Faqat yana ${remainingSlots} ta rasm qo'shishingiz mumkin.`);
+    } else {
+      setError(null);
+    }
 
     const supabase = createClient();
     if (!supabase) {
       setError("Supabase Storage ulanmagan.");
+      input.value = "";
       return;
     }
 
     setUploading(true);
-    setError(null);
     try {
       const uploadedUrls: string[] = [];
-      for (const file of Array.from(files)) {
-        const ext = file.name.split(".").pop() || "jpg";
-        const filePath = `${userId}/prod-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("product-images")
-          .upload(filePath, file, { upsert: false });
+      const selectedFiles = Array.from(files).slice(0, remainingSlots);
 
-        if (upErr) {
-          setError(`Rasm yuklashda xatolik: ${upErr.message}`);
+      for (const file of selectedFiles) {
+        const extension = PRODUCT_IMAGE_EXTENSIONS[file.type];
+        if (!extension) {
+          setError("Faqat JPG, PNG yoki WebP rasmlarni yuklash mumkin.");
           continue;
         }
+        if (file.size <= 0 || file.size > MAX_PRODUCT_IMAGE_BYTES) {
+          setError("Har bir rasm hajmi 5 MB dan oshmasligi kerak.");
+          continue;
+        }
+        if (!(await hasSupportedImageSignature(file))) {
+          setError("Fayl haqiqiy rasm formatida emas.");
+          continue;
+        }
+
+        const filePath = `${userId}/prod-${crypto.randomUUID()}.${extension}`;
+        const { error: upErr } = await supabase.storage
+          .from("product-images")
+          .upload(filePath, file, {
+            upsert: false,
+            contentType: file.type,
+          });
+
+        if (upErr) {
+          setError("Rasm yuklanmadi. Hajmi va formatini tekshirib qayta urinib ko'ring.");
+          continue;
+        }
+
         const { data: pub } = supabase.storage.from("product-images").getPublicUrl(filePath);
         uploadedUrls.push(pub.publicUrl);
       }
-      setImages((prev) => [...prev, ...uploadedUrls].slice(0, 8));
+
+      setImages((prev) => [...prev, ...uploadedUrls].slice(0, MAX_PRODUCT_IMAGES));
+    } catch {
+      setError("Rasm yuklashda vaqtinchalik xatolik yuz berdi.");
     } finally {
       setUploading(false);
+      input.value = "";
     }
   };
 
