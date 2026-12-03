@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { checkoutSchema } from "@/lib/validation/schemas";
 import { notifyOrderCreated } from "@/lib/telegram/events";
+import { isValidCheckoutIdempotencyKey } from "@/lib/marketplace/checkout-idempotency";
 
 export async function POST(request: Request) {
   const guard = await requireRole(["customer", "seller", "admin"]);
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   if (!adminClient) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
   const idempotencyKey = request.headers.get("x-idempotency-key")?.trim() || "";
-  if (!/^[A-Za-z0-9._:-]{16,128}$/.test(idempotencyKey)) {
+  if (!isValidCheckoutIdempotencyKey(idempotencyKey)) {
     return NextResponse.json(
       { error: "Buyurtma so'rovi identifikatori noto'g'ri. Sahifani yangilab qayta urinib ko'ring." },
       { status: 400 }
