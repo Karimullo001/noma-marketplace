@@ -16,23 +16,18 @@ import type { TelegramUpdate, InlineKeyboardMarkup } from "@/lib/telegram/types"
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function buildStartKeyboard(siteUrl: string, isLoggedIn: boolean): InlineKeyboardMarkup {
+function buildStartKeyboard(siteUrl: string): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
       [
         {
-          text: "🛍️ Do'konni ochish",
+          text: "🛍️ NOMA Marketni ochish",
           web_app: { url: `${siteUrl}/xaridor/tg` },
         },
       ],
       [
         { text: "📦 Buyurtmalarim", callback_data: "my_orders" },
         { text: "ℹ️ Yordam", callback_data: "help" },
-      ],
-      [
-        isLoggedIn
-          ? { text: "🚪 Chiqish", callback_data: "auth_logout" }
-          : { text: "🔑 Kirish", callback_data: "auth_login" },
       ],
     ],
   };
@@ -105,11 +100,9 @@ export async function POST(req: NextRequest) {
 
     if (text.startsWith("/start")) {
       const firstName = from?.first_name || "Hurmatli mijoz";
-      const isLoggedIn = await checkCustomerLoggedIn(from?.id);
-
       await sendTelegramMessage("customer", chatId, {
         text: `👋 <b>Xush kelibsiz, hurmatli ${firstName}!</b>\n\n🛍️ <b>NOMA</b> — zamonaviy kiyim-kechak va moda bozori!\n\n<i>Quyidagi tugmani bosib, do'konni oching:</i>`,
-        reply_markup: buildStartKeyboard(siteUrl, isLoggedIn),
+        reply_markup: buildStartKeyboard(siteUrl),
       });
     } else if (text === "/buyurtmalar") {
       await sendCustomerOrders(chatId, from?.id);
@@ -219,7 +212,7 @@ async function handleCustomerBotLogin(
     }
   }
 
-  const keyboard = buildStartKeyboard(TELEGRAM_CONFIG.siteUrl, true);
+  const keyboard = buildStartKeyboard(TELEGRAM_CONFIG.siteUrl);
   if (messageId) {
     await editTelegramMessageText("customer", chatId, messageId, UZ_MESSAGES.auth.loginSuccess, keyboard);
   } else {
@@ -249,7 +242,7 @@ async function handleCustomerBotLogout(
     await admin.auth.admin.signOut(profile.id).catch(() => {});
   }
 
-  const keyboard = buildStartKeyboard(TELEGRAM_CONFIG.siteUrl, false);
+  const keyboard = buildStartKeyboard(TELEGRAM_CONFIG.siteUrl);
   if (messageId) {
     await editTelegramMessageText("customer", chatId, messageId, UZ_MESSAGES.auth.logoutSuccess, keyboard);
   } else {
