@@ -31,27 +31,39 @@ export async function GET() {
   // RLS can intentionally hide unapproved seller-owned products from another account.
   // Keep the buyer's cart row visible so it can be removed, but never serialize hidden listing data.
   const safeItems = (items ?? []).map((item) => {
-    const product = item.product as
+    const rawProduct = item.product as unknown;
+    const productValue = Array.isArray(rawProduct) ? rawProduct[0] : rawProduct;
+    const product = productValue as
       | {
           is_active: boolean;
           is_archived: boolean;
           moderation_status: string;
           hidden_due_to_reports: boolean;
-          store: { status: string; verification_status: string } | null;
+          store:
+            | { status: string; verification_status: string }
+            | Array<{ status: string; verification_status: string }>
+            | null;
         }
-      | null;
+      | null
+      | undefined;
+    const rawStore = product?.store as unknown;
+    const store = Array.isArray(rawStore) ? rawStore[0] : rawStore;
     const isPubliclyAvailable = Boolean(
       product &&
         product.is_active &&
         !product.is_archived &&
         product.moderation_status === "approved" &&
         !product.hidden_due_to_reports &&
-        product.store?.status === "active" &&
-        product.store?.verification_status === "approved"
+        store &&
+        (store as { status: string }).status === "active" &&
+        (store as { verification_status: string }).verification_status === "approved"
     );
 
+    const rawVariant = item.variant as unknown;
+    const variant = Array.isArray(rawVariant) ? rawVariant[0] : rawVariant;
+
     return isPubliclyAvailable
-      ? item
+      ? { ...item, product, variant }
       : { ...item, product: null, variant: null };
   });
 
@@ -88,13 +100,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Tanlangan variant topilmadi" }, { status: 404 });
   }
 
-  const linkedProduct = variant.product as unknown as {
-    is_active: boolean;
-    is_archived: boolean;
-    moderation_status: string;
-    hidden_due_to_reports: boolean;
-    store: { status: string; verification_status: string } | null;
-  } | null;
+  const rawLinkedProduct = variant.product as unknown;
+  const linkedProductValue = Array.isArray(rawLinkedProduct)
+    ? rawLinkedProduct[0]
+    : rawLinkedProduct;
+  const linkedProduct = linkedProductValue as
+    | {
+        is_active: boolean;
+        is_archived: boolean;
+        moderation_status: string;
+        hidden_due_to_reports: boolean;
+        store:
+          | { status: string; verification_status: string }
+          | Array<{ status: string; verification_status: string }>
+          | null;
+      }
+    | null
+    | undefined;
+  const rawLinkedStore = linkedProduct?.store as unknown;
+  const linkedStore = Array.isArray(rawLinkedStore) ? rawLinkedStore[0] : rawLinkedStore;
 
   if (
     !variant.active ||
@@ -103,8 +127,9 @@ export async function POST(request: Request) {
     linkedProduct.is_archived ||
     linkedProduct.moderation_status !== "approved" ||
     linkedProduct.hidden_due_to_reports ||
-    linkedProduct.store?.status !== "active" ||
-    linkedProduct.store?.verification_status !== "approved"
+    !linkedStore ||
+    (linkedStore as { status: string }).status !== "active" ||
+    (linkedStore as { verification_status: string }).verification_status !== "approved"
   ) {
     return NextResponse.json(
       { error: "Bu mahsulot hozir xarid uchun mavjud emas." },
