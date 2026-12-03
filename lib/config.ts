@@ -1,3 +1,5 @@
+import { parseAdminChatIds } from "@/lib/telegram/config";
+
 export const APP_CONFIG = {
   brandName: process.env.NEXT_PUBLIC_APP_NAME || "NOMA",
   defaultCity: process.env.NEXT_PUBLIC_DEFAULT_CITY || "Namangan",
@@ -33,7 +35,10 @@ export function getAuthProviderStatus() {
 }
 
 export function isTelegramConfigured(): boolean {
-  return Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_ADMIN_CHAT_ID);
+  return Boolean(
+    (process.env.TELEGRAM_ADMIN_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN) &&
+      getAdminChatIds().length > 0
+  );
 }
 
 export function isOpenAIConfigured(): boolean {
@@ -41,8 +46,7 @@ export function isOpenAIConfigured(): boolean {
 }
 
 export function getAdminChatIds(): string[] {
-  const raw = process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163";
-  return raw.split(",").map((id) => id.trim()).filter(Boolean);
+  return parseAdminChatIds(process.env.ADMIN_CHAT_IDS, process.env.TELEGRAM_ADMIN_CHAT_ID);
 }
 
 export function isAdminChatId(chatId?: string | number | null): boolean {
