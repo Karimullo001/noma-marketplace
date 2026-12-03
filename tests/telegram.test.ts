@@ -158,7 +158,7 @@ describe("Seller Telegram One-Time Link Code", () => {
 
 describe("Admin Chat Guard & Config", () => {
   it("loads admin IDs only from deployment configuration", () => {
-    const expectedIds = (process.env.TELEGRAM_ADMIN_CHAT_ID || process.env.ADMIN_CHAT_IDS || "")
+    const expectedIds = (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
       .split(",").map((id) => id.trim()).filter(Boolean);
     expect(TELEGRAM_CONFIG.adminChatIds).toEqual(Array.from(new Set(expectedIds)));
     expect(TELEGRAM_CONFIG.adminChatId).toBe(expectedIds[0] || "");
