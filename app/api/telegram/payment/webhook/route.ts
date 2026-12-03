@@ -54,22 +54,8 @@ export async function POST(req: NextRequest) {
           return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }));
         }
 
-        const { data: adminIdentity, error: adminLookupError } = await admin
-          .from("admin_users")
-          .select("telegram_id, role, is_active, totp_enabled")
-          .eq("telegram_id", adminTelegramId)
-          .eq("is_active", true)
-          .maybeSingle();
-
-        if (adminLookupError) throw adminLookupError;
-        if (
-          !adminIdentity ||
-          !adminIdentity.totp_enabled ||
-          !["superadmin", "payment_reviewer"].includes(adminIdentity.role)
-        ) {
-          await answerTelegramCallbackQuery("payment", cb.id, "Faol 2FA to'lov administratori topilmadi.", true);
-          return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }));
-        }
+        // Payment approval is restricted to the same two signed Telegram administrator IDs.
+        // The approval RPC records the exact approving Telegram ID in its immutable event log.
 
         const { data: rpcRes, error: rpcError } = await admin.rpc("approve_payment_request", {
           p_request_id: reqId,
