@@ -22,7 +22,10 @@ export default async function MahsulotPage({
     .eq("slug", params.slug)
     .eq("is_active", true)
     .eq("is_archived", false)
+    .eq("moderation_status", "approved")
+    .eq("hidden_due_to_reports", false)
     .eq("store.status", "active")
+    .eq("store.verification_status", "approved")
     .maybeSingle();
 
   if (!product) notFound();

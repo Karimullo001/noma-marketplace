@@ -41,14 +41,17 @@ export default async function KatalogPage({
   if (supabase) {
     const [catRes, storeRes, brandRes, prodRes, userRes] = await Promise.all([
       supabase.from("categories").select("*").eq("is_active", true).order("display_order"),
-      supabase.from("stores").select("*").eq("status", "active").order("name"),
+      supabase.from("stores").select("*").eq("status", "active").eq("verification_status", "approved").order("name"),
       supabase.from("brands").select("*").order("name"),
       supabase
         .from("products")
         .select("*, store:stores!inner(*), category:categories(*), brand:brands(*), variants:product_variants(*)")
         .eq("is_active", true)
         .eq("is_archived", false)
-        .eq("store.status", "active"),
+        .eq("store.status", "active")
+        .eq("store.verification_status", "approved")
+        .eq("moderation_status", "approved")
+        .eq("hidden_due_to_reports", false),
       supabase.auth.getUser(),
     ]);
 

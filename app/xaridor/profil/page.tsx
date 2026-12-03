@@ -7,8 +7,6 @@ import {
   Package,
   Store as StoreIcon,
   Sparkles,
-  Send,
-  User as UserIcon,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProfileClient } from "@/components/xaridor/profile-client";
@@ -30,7 +28,11 @@ export default async function XaridorProfilPage() {
     supabase.from("addresses").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
     supabase.from("favorites").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("customer_id", user.id),
-    supabase.from("stores").select("id", { count: "exact", head: true }).eq("status", "active"),
+    supabase
+      .from("stores")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "active")
+      .eq("verification_status", "approved"),
   ]);
 
   const prof = profile as Profile | null;
@@ -54,14 +56,6 @@ export default async function XaridorProfilPage() {
           <h1 className="text-lg font-black truncate">{displayName}</h1>
           <p className="text-xs text-slate-300 truncate">{handleText}</p>
         </div>
-      </div>
-
-      {/* Image 3 Logged-in Pill */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 px-4 py-3.5 shadow-sm flex items-center gap-3 text-sm">
-        <UserIcon className="w-4 h-4 text-slate-400 shrink-0" />
-        <span className="text-slate-500 truncate">
-          Siz <strong className="text-[#0F172A]">{displayName}</strong> sifatida kirgansiz
-        </span>
       </div>
 
       {/* Image 3 Menu List Card */}
@@ -119,31 +113,6 @@ export default async function XaridorProfilPage() {
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </Link>
 
-        <a
-          href="https://t.me/nomaadmin_bot"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50 transition"
-        >
-          <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
-            <Send className="w-4 h-4 text-slate-500" />
-            Adminga yozish
-          </span>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
-        </a>
-
-        <a
-          href="https://t.me/noma_marketbot"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50 transition"
-        >
-          <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
-            <Send className="w-4 h-4 text-slate-500" />
-            NOMA Telegram bot
-          </span>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
-        </a>
       </div>
 
       {/* Real Profile / Addresses / Support Forms */}

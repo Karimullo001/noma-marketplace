@@ -28,6 +28,9 @@ export default async function XaridorHomePage() {
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("store.status", "active")
+        .eq("store.verification_status", "approved")
+        .eq("moderation_status", "approved")
+        .eq("hidden_due_to_reports", false)
         .order("created_at", { ascending: false })
         .limit(8),
       supabase
@@ -36,6 +39,9 @@ export default async function XaridorHomePage() {
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("store.status", "active")
+        .eq("store.verification_status", "approved")
+        .eq("moderation_status", "approved")
+        .eq("hidden_due_to_reports", false)
         .order("sales_count", { ascending: false })
         .limit(8),
       supabase
@@ -44,10 +50,13 @@ export default async function XaridorHomePage() {
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("store.status", "active")
+        .eq("store.verification_status", "approved")
+        .eq("moderation_status", "approved")
+        .eq("hidden_due_to_reports", false)
         .not("discount_price", "is", null)
         .order("created_at", { ascending: false })
         .limit(8),
-      supabase.from("stores").select("*").eq("status", "active").order("rating", { ascending: false }).limit(20),
+      supabase.from("stores").select("*").eq("status", "active").eq("verification_status", "approved").order("rating", { ascending: false }).limit(20),
       supabase.auth.getUser(),
     ]);
 
@@ -249,7 +258,7 @@ export default async function XaridorHomePage() {
               {stores.length} ta faol do&apos;kon
             </p>
             <p className="text-[11px] text-slate-300 truncate">
-              Har kuni ishlaydi • Yetkazib berish va olib ketish
+Tasdiqlangan do&apos;konlar va mahsulotlar
             </p>
           </div>
         </div>
