@@ -256,31 +256,28 @@ export default function SellerMiniAppPage() {
   const handleQuickProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProdNotice(null);
-    if (!prodName.trim() || !prodPrice || !prodCat || selectedSizes.length === 0) {
-      setProdNotice("❌ Barcha majburiy maydonlarni va kamida 1 ta o'lchamni tanlang.");
+    if (!prodName.trim() || !prodPrice || !prodCat || selectedSizes.length === 0 || !prodImageFile) {
+      setProdNotice("❌ Mahsulot ma'lumotlarini to'ldiring, o'lcham va galereyadan kamida 1 ta rasm tanlang.");
       return;
     }
 
     setProdSaving(true);
     try {
-      // Upload image first if file selected
-      let imageUrl = "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=800";
-      if (prodImageFile) {
-        setProdImageUploading(true);
-        const formData = new FormData();
-        formData.append("file", prodImageFile);
-        const uploadRes = await fetch("/api/sotuvchi/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const uploadData = await uploadRes.json();
-        setProdImageUploading(false);
-        if (!uploadRes.ok) {
-          setProdNotice(`❌ Rasm yuklanmadi: ${uploadData.error || "Xatolik"}`);
-          return;
-        }
-        imageUrl = uploadData.url;
+      // Upload a real gallery photo; never publish a sample image or remote URL.
+      setProdImageUploading(true);
+      const formData = new FormData();
+      formData.append("file", prodImageFile!);
+      const uploadRes = await fetch("/api/sotuvchi/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const uploadData = await uploadRes.json();
+      setProdImageUploading(false);
+      if (!uploadRes.ok) {
+        setProdNotice(`❌ Rasm yuklanmadi: ${uploadData.error || "Xatolik"}`);
+        return;
       }
+      const imageUrl = uploadData.url;
 
       const qty = Math.max(0, parseInt(stockPerSize, 10) || 1);
       const variants = selectedSizes.map((size) => ({
