@@ -51,7 +51,6 @@ export default async function SavatPage() {
           product &&
             product.is_active &&
             !product.is_archived &&
-            product.moderation_status === "approved" &&
             !product.hidden_due_to_reports &&
             store &&
             (store as { status: string }).status === "active" &&
