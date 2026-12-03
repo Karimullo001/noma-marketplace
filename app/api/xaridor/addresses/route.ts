@@ -10,7 +10,12 @@ const addressSchema = z.object({
   street_address: z.string().trim().min(5).max(200),
   landmark: z.string().trim().max(120).optional(),
   phone: uzPhoneSchema,
-});
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
+}).refine(
+  (data) => (data.latitude == null) === (data.longitude == null),
+  { message: "Xarita koordinatalari to'liq tanlanishi kerak." }
+);
 
 export async function GET() {
   const guard = await requireRole(["customer", "seller", "admin"]);
