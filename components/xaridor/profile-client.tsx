@@ -2,9 +2,10 @@
 
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Trash2, Check, Camera } from "lucide-react";
+import { MapPin, Trash2, Check, Camera, ExternalLink } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import type { Address, Profile } from "@/types/database";
+import { LocationPicker, type SelectedLocation } from "@/components/shared/location-picker";
 
 export function ProfileClient({
   profile,
@@ -23,7 +24,7 @@ export function ProfileClient({
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const [label, setLabel] = useState("Uy");
-  const [street, setStreet] = useState("");
+  const [location, setLocation] = useState<SelectedLocation | null>(null);
   const [addrPhone, setAddrPhone] = useState(profile.phone || "+998");
 
   const [compSubject, setCompSubject] = useState("");
@@ -79,13 +80,21 @@ export function ProfileClient({
   const addAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrMsg(null);
+    if (!location) {
+      setErrMsg("Manzilni xaritadan belgilang.");
+      return;
+    }
     const res = await fetch("/api/xaridor/addresses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         label,
         city: APP_CONFIG.defaultCity,
-        street_address: street,
+        street_address: location
+          ? `Xaritada belgilangan joy (${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)})`
+          : "",
+        latitude: location?.latitude ?? null,
+        longitude: location?.longitude ?? null,
         phone: addrPhone,
       }),
     });
@@ -94,7 +103,7 @@ export function ProfileClient({
       setErrMsg(data.error || "Manzil qo'shilmadi");
       return;
     }
-    setStreet("");
+    setLocation(null);
     router.refresh();
   };
 
@@ -192,6 +201,16 @@ export function ProfileClient({
                     <MapPin className="w-3.5 h-3.5 text-accent" /> {a.label} ({a.city})
                   </span>
                   <div className="text-muted-foreground">{a.street_address} • {a.phone}</div>
+                  {a.latitude != null && a.longitude != null && (
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${a.latitude}&mlon=${a.longitude}#map=17/${a.latitude}/${a.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-accent"
+                    >
+                      Xaritada ko'rish <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
                 <button type="button" onClick={() => deleteAddress(a.id)} className="text-muted-foreground hover:text-rose-600">
                   <Trash2 className="w-4 h-4" />
@@ -220,14 +239,8 @@ export function ProfileClient({
               className="h-9 rounded-lg border border-border px-3 text-xs font-mono bg-background"
             />
           </div>
-          <input
-            type="text"
-            required
-            value={street}
-            onChange={(e) => setStreet(e.target.value)}
-            placeholder="Namangan sh., ko'cha va uy raqami"
-            className="w-full h-9 rounded-lg border border-border px-3 text-xs bg-background"
-          />
+          <LocationPicker value={location} onChange={setLocation} height={220} />
+          {!location && <p className="text-[11px] text-rose-600">Saqlash uchun xaritadan joyni belgilang.</p>}
           <button type="submit" className="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold">
             Manzil qo&apos;shish
           </button>
