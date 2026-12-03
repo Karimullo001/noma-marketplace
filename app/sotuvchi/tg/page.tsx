@@ -457,7 +457,7 @@ export default function SellerMiniAppPage() {
 
   if (authStatus === "loading") {
     return (
-      <div className="min-h-screen bg-zinc-50 flex flex-col items-center justify-center p-6 text-center space-y-3">
+      <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
         <p className="text-sm font-bold text-primary">Sotuvchi Mini App yuklanmoqda...</p>
@@ -467,7 +467,7 @@ export default function SellerMiniAppPage() {
 
   if (authStatus === "error") {
     return (
-      <div className="min-h-screen bg-zinc-50 flex flex-col items-center justify-center p-6 text-center space-y-4">
+      <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
         <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
           <AlertCircle className="w-6 h-6" />
@@ -485,11 +485,11 @@ export default function SellerMiniAppPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50 pb-24">
+    <div className="noma-app-shell min-h-screen pb-24">
       <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
 
       {/* Top Mini App Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-border px-4 py-3 flex items-center justify-between">
+      <header className="sticky top-0 z-30 noma-glass-header px-4 py-3 flex items-center justify-between">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-accent-600 block">
             NOMA Sotuvchi Mini App
@@ -501,7 +501,7 @@ export default function SellerMiniAppPage() {
         <button
           type="button"
           onClick={loadData}
-          className="p-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-primary transition"
+          className="noma-glass-control p-2 rounded-xl text-primary transition"
           title="Yangilash"
         >
           <RefreshCw className="w-4 h-4" />
@@ -1119,7 +1119,7 @@ export default function SellerMiniAppPage() {
       </main>
 
       {/* Bottom Tab Bar */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-border px-1 py-2 flex items-center justify-around">
+      <nav className="noma-glass-bottom-nav bottom-0 inset-x-0 z-40 px-1 pt-2 flex items-center justify-around">
         {[
           { id: "stats", icon: BarChart3, label: "Statistika" },
           { id: "add", icon: PlusCircle, label: "Qo'shish" },
