@@ -76,7 +76,8 @@ export async function POST(request: Request) {
       phone: parsed.data.phone,
       logo_url: parsed.data.logo_url ?? null,
       social_links: socialLinks,
-      status: "active", // Store goes live in the marketplace immediately
+      status: "active",
+      verification_status: "approved", // A new seller store is published immediately
     })
     .select("*")
     .single();
