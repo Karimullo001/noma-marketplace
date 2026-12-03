@@ -60,7 +60,7 @@ export default async function SavatPage() {
 
         return {
           ...item,
-          product: isPubliclyAvailable ? product : null,
+          product: isPubliclyAvailable && product ? product : null,
           variant:
             isPubliclyAvailable && variant && variant.active !== false
               ? variant
