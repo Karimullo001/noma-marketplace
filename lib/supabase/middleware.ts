@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAdminEmail, isSupabaseConfigured } from "@/lib/config";
+import { isSupabaseConfigured } from "@/lib/config";
+import { isAdminChatId } from "@/lib/telegram/config";
 
 const PRIVATE_CUSTOMER_PREFIXES = [
   "/xaridor/savat",
@@ -105,7 +106,7 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
   // Fetch authoritative role from profiles
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_suspended, email")
+    .select("role, is_suspended, email, telegram_id")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -125,14 +126,14 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
       if (role === "seller") return redirectWithCookies(new URL("/sotuvchi", request.url));
       return redirectWithCookies(new URL("/sotuvchi/ariza", request.url));
     }
-    if (pathname === "/admin/kirish" && role === "admin") {
+    if (pathname === "/admin/kirish" && role === "admin" && isAdminChatId(profile?.telegram_id)) {
       return redirectWithCookies(new URL("/admin", request.url));
     }
   }
 
   // Strict Backend RBAC across the three cabinets
   if (isAdminRoute) {
-    if (role !== "admin" || !isAdminEmail(user.email)) {
+    if (role !== "admin" || !isAdminChatId(profile?.telegram_id)) {
       return redirectWithCookies(new URL("/admin/kirish?error=forbidden", request.url));
     }
   }
