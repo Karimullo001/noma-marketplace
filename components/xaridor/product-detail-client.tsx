@@ -135,7 +135,7 @@ export function ProductDetailClient({
   };
 
   return (
-    <div className="space-y-12">
+    <div className="noma-spatial-detail space-y-12">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Gallery */}
         <div className="lg:col-span-7 flex flex-col-reverse sm:flex-row gap-4">
@@ -157,7 +157,10 @@ export function ProductDetailClient({
             </div>
           )}
 
-          <div className="relative flex-1 aspect-[3/4] rounded-3xl overflow-hidden bg-muted border border-border">
+          <div
+            className="noma-spatial-detail-image relative flex-1 aspect-[3/4] rounded-3xl overflow-hidden bg-muted border border-border"
+            style={{ viewTransitionName: `noma-product-${product.id}` } as React.CSSProperties}
+          >
             {selectedImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={selectedImage} alt={product.name} className="w-full h-full object-cover" />
