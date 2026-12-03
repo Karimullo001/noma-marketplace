@@ -42,11 +42,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Server bazasi sozlanmagan." }, { status: 503 });
     }
 
-    let { data: adminProfile, error: profileError } = await admin
+    const { data: initialAdminProfile, error: profileError } = await admin
       .from("profiles")
       .select("id, email, full_name, role, is_suspended")
       .ilike("email", adminEmail)
       .maybeSingle();
+    let adminProfile = initialAdminProfile;
 
     if (profileError) {
       console.error("[Telegram Admin WebApp Auth] Profile lookup failed:", profileError);
