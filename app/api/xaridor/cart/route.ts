@@ -37,7 +37,6 @@ export async function GET() {
       | {
           is_active: boolean;
           is_archived: boolean;
-          moderation_status: string;
           hidden_due_to_reports: boolean;
           store:
             | { status: string; verification_status: string }
@@ -52,7 +51,6 @@ export async function GET() {
       product &&
         product.is_active &&
         !product.is_archived &&
-        product.moderation_status === "approved" &&
         !product.hidden_due_to_reports &&
         store &&
         (store as { status: string }).status === "active" &&
@@ -91,7 +89,7 @@ export async function POST(request: Request) {
   // Verify variant is active & has enough stock
   const { data: variant } = await supabase!
     .from("product_variants")
-    .select("id, stock_quantity, active, product:products!inner(id, is_active, is_archived, moderation_status, hidden_due_to_reports, store:stores!inner(status, verification_status))")
+    .select("id, stock_quantity, active, product:products!inner(id, is_active, is_archived, hidden_due_to_reports, store:stores!inner(status, verification_status))")
     .eq("id", parsed.data.variant_id)
     .eq("product_id", parsed.data.product_id)
     .maybeSingle();
@@ -108,7 +106,6 @@ export async function POST(request: Request) {
     | {
         is_active: boolean;
         is_archived: boolean;
-        moderation_status: string;
         hidden_due_to_reports: boolean;
         store:
           | { status: string; verification_status: string }
@@ -125,7 +122,6 @@ export async function POST(request: Request) {
     !linkedProduct ||
     !linkedProduct.is_active ||
     linkedProduct.is_archived ||
-    linkedProduct.moderation_status !== "approved" ||
     linkedProduct.hidden_due_to_reports ||
     !linkedStore ||
     (linkedStore as { status: string }).status !== "active" ||
