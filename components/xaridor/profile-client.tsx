@@ -26,6 +26,8 @@ export function ProfileClient({
   const [compSubject, setCompSubject] = useState("");
   const [compDesc, setCompDesc] = useState("");
   const [compStatus, setCompStatus] = useState<string | null>(null);
+  const [compError, setCompError] = useState<string | null>(null);
+  const [compLoading, setCompLoading] = useState(false);
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,9 +170,9 @@ export function ProfileClient({
       {/* Shikoyat / Murojaat */}
       <div className="bg-white p-6 rounded-2xl border border-border space-y-4">
         <div>
-          <h3 className="text-sm font-bold text-primary">Shikoyat yoki murojaat yuborish</h3>
+          <h3 className="text-sm font-bold text-primary">Yordam va murojaat</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Do&apos;kon, buyurtma yoki xizmat sifatidan norozi bo&apos;lsangiz, to&apos;g&apos;ridan-to&apos;g&apos;ri ma&apos;muriyatga yozing.
+            Savol, taklif yoki shikoyatingizni shu yerda yuboring. Murojaatingiz NOMA ma&apos;muriyatiga yetkaziladi.
           </p>
         </div>
         {compStatus && (
@@ -178,27 +180,41 @@ export function ProfileClient({
             {compStatus}
           </div>
         )}
+        {compError && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+            {compError}
+          </div>
+        )}
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (compLoading) return;
             setCompStatus(null);
-            const res = await fetch("/api/complaints", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                subject: compSubject,
-                description: compDesc,
-                target_type: "platform",
-                phone: phone || addrPhone,
-              }),
-            });
-            if (res.ok) {
-              setCompStatus("✅ Murojaatingiz Admin panelga yuborildi!");
+            setCompError(null);
+            setCompLoading(true);
+            try {
+              const res = await fetch("/api/complaints", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  subject: compSubject,
+                  description: compDesc,
+                  target_type: "platform",
+                  phone: phone || addrPhone,
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                setCompError(data.error || "Murojaat yuborilmadi. Qayta urinib ko'ring.");
+                return;
+              }
+              setCompStatus("Murojaatingiz NOMA ma'muriyatiga yuborildi.");
               setCompSubject("");
               setCompDesc("");
-            } else {
-              const d = await res.json();
-              setErrMsg(d.error || "Xatolik");
+            } catch {
+              setCompError("Internet bilan bog'liq xatolik. Qayta urinib ko'ring.");
+            } finally {
+              setCompLoading(false);
             }
           }}
           className="space-y-3"
@@ -219,8 +235,8 @@ export function ProfileClient({
             placeholder="Batafsil izoh yozing..."
             className="w-full rounded-lg border border-border p-3 text-xs bg-background resize-none"
           />
-          <button type="submit" className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">
-            Adminga yuborish
+          <button type="submit" disabled={compLoading} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold disabled:opacity-50">
+            {compLoading ? "Yuborilmoqda..." : "Murojaatni yuborish"}
           </button>
         </form>
       </div>
