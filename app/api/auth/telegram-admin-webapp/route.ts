@@ -64,8 +64,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Telegram identity is accepted only when its signed user ID is allowlisted
-    // and explicitly mapped to an email in ADMIN_EMAILS that already owns an admin profile.
     const { data: adminProfile, error: profileError } = await admin
       .from("profiles")
       .select("id, email, full_name")
@@ -81,6 +79,78 @@ export async function POST(req: NextRequest) {
     if (!adminProfile?.email || !isAdminEmail(adminProfile.email)) {
       return NextResponse.json(
         { ok: false, error: "Ruxsat etilgan admin profili topilmadi" },
+        { status: 403 }
+      );
+    }
+
+    const { data: existingAdmin, error: adminLookupError } = await admin
+      .from("admin_users")
+      .select("telegram_id, profile_id, role, is_active, totp_enabled, totp_secret_encrypted, totp_key_version")
+      .eq("telegram_id", telegramId)
+      .maybeSingle();
+
+    if (adminLookupError) {
+      console.error("[Telegram Admin WebApp Auth] Admin lookup failed:", adminLookupError);
+      return NextResponse.json({ ok: false, error: "Admin yozuvi tekshirilmadi" }, { status: 503 });
+    }
+
+    let adminIdentity = existingAdmin;
+    if (!adminIdentity) {
+      const { error: provisionError } = await admin.from("admin_users").insert({
+        telegram_id: telegramId,
+        profile_id: adminProfile.id,
+        role: "superadmin",
+        is_active: true,
+        totp_enabled: false,
+        added_by: "allowlist-bootstrap",
+      });
+
+      if (provisionError && provisionError.code !== "23505") {
+        console.error("[Telegram Admin WebApp Auth] Admin bootstrap failed:", provisionError);
+        return NextResponse.json({ ok: false, error: "Admin yozuvini yaratib bo'lmadi" }, { status: 503 });
+      }
+
+      const { data: provisionedAdmin, error: provisionedLookupError } = await admin
+        .from("admin_users")
+        .select("telegram_id, profile_id, role, is_active, totp_enabled, totp_secret_encrypted, totp_key_version")
+        .eq("telegram_id", telegramId)
+        .maybeSingle();
+
+      if (provisionedLookupError) {
+        console.error("[Telegram Admin WebApp Auth] Provisioned admin lookup failed:", provisionedLookupError);
+        return NextResponse.json({ ok: false, error: "Admin yozuvi tekshirilmadi" }, { status: 503 });
+      }
+      adminIdentity = provisionedAdmin;
+    } else if (!adminIdentity.profile_id) {
+      const { error: linkProfileError } = await admin
+        .from("admin_users")
+        .update({ profile_id: adminProfile.id, updated_at: new Date().toISOString() })
+        .eq("telegram_id", telegramId)
+        .is("profile_id", null);
+
+      if (linkProfileError) {
+        console.error("[Telegram Admin WebApp Auth] Profile mapping failed:", linkProfileError);
+        return NextResponse.json({ ok: false, error: "Admin profilini bog'lab bo'lmadi" }, { status: 503 });
+      }
+      adminIdentity = { ...adminIdentity, profile_id: adminProfile.id };
+    }
+
+    if (
+      !adminIdentity ||
+      !adminIdentity.is_active ||
+      !["superadmin", "moderator"].includes(adminIdentity.role) ||
+      adminIdentity.profile_id !== adminProfile.id
+    ) {
+      return NextResponse.json({ ok: false, error: "Faol administrator yozuvi topilmadi" }, { status: 403 });
+    }
+
+    if (
+      !adminIdentity.totp_enabled ||
+      !adminIdentity.totp_secret_encrypted ||
+      !adminIdentity.totp_key_version
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Admin botda /2fa_sozlash buyrug'ini bering, so'ng /tasdiq KOD orqali 2FA ni yoqing." },
         { status: 403 }
       );
     }
