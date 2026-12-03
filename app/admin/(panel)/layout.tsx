@@ -1,7 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { isAdminEmail } from "@/lib/config";
+import { isAdminChatId } from "@/lib/telegram/config";
 import { RealtimeRefresh } from "@/components/shared/realtime-listener";
 
 export const dynamic = "force-dynamic";
@@ -17,15 +17,15 @@ export default async function AdminPanelLayout({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user || !isAdminEmail(user.email)) redirect("/admin/kirish?error=forbidden");
+  if (!user) redirect("/admin/kirish?error=forbidden");
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_suspended")
+    .select("role, is_suspended, telegram_id")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!profile || profile.is_suspended || profile.role !== "admin") {
+  if (!profile || profile.is_suspended || profile.role !== "admin" || !isAdminChatId(profile.telegram_id)) {
     redirect("/admin/kirish?error=forbidden");
   }
 
