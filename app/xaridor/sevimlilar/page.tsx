@@ -29,7 +29,6 @@ export default async function SevimlilarPage() {
         p &&
         p.is_active &&
         !p.is_archived &&
-        p.moderation_status === "approved" &&
         !p.hidden_due_to_reports &&
         p.store?.status === "active" &&
         p.store?.verification_status === "approved"
