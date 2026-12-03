@@ -5,7 +5,7 @@
 
 const configuredAdminChatIds = Array.from(
   new Set(
-    (process.env.TELEGRAM_ADMIN_CHAT_ID || process.env.ADMIN_CHAT_IDS || "")
+    (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean)
