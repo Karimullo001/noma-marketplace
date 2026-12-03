@@ -90,13 +90,24 @@ export const checkoutSchema = z.object({
   customer_name: z.string().trim().min(2, "Ismingizni kiriting").max(100),
   customer_phone: uzPhoneSchema,
   delivery_city: z.string().trim().min(2).default("Namangan"),
-  delivery_address: z.string().trim().min(5, "Yetkazib berish manzilini to'liq kiriting").max(300),
+  delivery_address: z.string().trim().min(5, "Yetkazib berish joyini tanlang").max(300),
   delivery_notes: z.string().trim().max(500).optional(),
   payment_method: z.enum(["cash_on_delivery", "card_on_delivery"]),
+  fulfillment_type: z.enum(["delivery", "pickup"]).default("delivery"),
+  latitude: z.coerce.number().min(-90).max(90).optional(),
+  longitude: z.coerce.number().min(-180).max(180).optional(),
   offer_accepted: z.literal(true, {
     errorMap: () => ({ message: "Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring" }),
   }),
-});
+}).refine(
+  (data) => (data.latitude == null) === (data.longitude == null),
+  { message: "Xarita koordinatalari to'liq yuborilishi kerak.", path: ["latitude"] }
+).refine(
+  (data) => data.fulfillment_type === "pickup" || (
+    typeof data.latitude === "number" && typeof data.longitude === "number"
+  ),
+  { message: "Yetkazib berish uchun xaritada manzil tanlang.", path: ["latitude"] }
+);
 
 export const orderStatusUpdateSchema = z.object({
   status: z.enum(["pending", "accepted", "rejected", "preparing", "ready", "shipped", "delivered", "cancelled"]),
