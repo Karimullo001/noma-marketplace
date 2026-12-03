@@ -48,10 +48,19 @@ describe("Marketplace product visibility", () => {
   });
 
   it.each([
-    [{ is_active: false, is_archived: false, hidden_due_to_reports: false }, "inactive"],
-    [{ is_active: true, is_archived: true, hidden_due_to_reports: false }, "archived"],
-    [{ is_active: true, is_archived: false, hidden_due_to_reports: true }, "reported"],
-  ])("hides %s products", (product) => {
+    {
+      label: "inactive",
+      product: { is_active: false, is_archived: false, hidden_due_to_reports: false },
+    },
+    {
+      label: "archived",
+      product: { is_active: true, is_archived: true, hidden_due_to_reports: false },
+    },
+    {
+      label: "reported",
+      product: { is_active: true, is_archived: false, hidden_due_to_reports: true },
+    },
+  ])("hides $label products", ({ product }) => {
     expect(isPublicProductVisible(product, approvedStore)).toBe(false);
   });
 
