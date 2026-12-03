@@ -53,7 +53,7 @@ export function SellerSidebar({ store }: { store: Store }) {
           <NomaLogo subtitle="Sotuvchi" />
         </div>
 
-        <div className="m-4 p-3 rounded-2xl bg-muted/60 border border-border">
+        <div className="noma-glass-control m-4 p-3 rounded-2xl">
           <div className="text-xs font-bold text-primary truncate">{store.name}</div>
           <div className="flex items-center justify-between mt-1">
             <span className="text-[11px] text-muted-foreground">{store.city}</span>
@@ -117,17 +117,17 @@ export function SellerSidebar({ store }: { store: Store }) {
 
   return (
     <>
-      <aside className="w-64 bg-white border-r border-border hidden lg:block shrink-0">
+      <aside className="noma-glass-sidebar w-64 hidden lg:block shrink-0">
         {navContent}
       </aside>
 
       {/* Mobile topbar + drawer */}
-      <div className="lg:hidden bg-white border-b border-border px-4 h-14 flex items-center justify-between sticky top-0 z-30">
+      <div className="lg:hidden noma-glass-header px-4 h-14 flex items-center justify-between sticky top-0 z-30">
         <NomaLogo subtitle="Sotuvchi" />
         <button
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-2 rounded-xl hover:bg-muted"
+          className="noma-glass-control p-2 rounded-xl"
           aria-label="Menyu"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
