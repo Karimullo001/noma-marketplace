@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Server bazasi sozlanmagan." }, { status: 503 });
     }
 
-    const profileFields = "id, email, full_name, role, is_suspended";
+    const profileFields = "id, email, full_name, role, is_suspended, telegram_id";
     const { data: linkedProfile, error: linkedProfileError } = await admin
       .from("profiles")
       .select(profileFields)
@@ -95,7 +95,10 @@ export async function POST(req: NextRequest) {
         console.error("[Telegram Admin WebApp Auth] Email profile lookup failed:", emailProfileError);
         return NextResponse.json({ ok: false, error: "Administrator profili tekshirilmadi." }, { status: 503 });
       }
-      if (emailProfile?.role === "admin") {
+      if (
+        emailProfile?.role === "admin" &&
+        (!emailProfile.telegram_id || emailProfile.telegram_id === telegramId)
+      ) {
         adminProfile = emailProfile;
       } else if (emailProfile) {
         return NextResponse.json({ ok: false, error: "Ushbu hisob admin sifatida ro'yxatdan o'tmagan." }, { status: 403 });
@@ -156,6 +159,15 @@ export async function POST(req: NextRequest) {
       adminProfile = provisionedProfile;
     }
 
+    if (!adminProfile) {
+      return NextResponse.json({ ok: false, error: "Administrator profili topilmadi." }, { status: 503 });
+    }
+
+    const sessionEmail = adminProfile.email || adminEmail;
+    if (!sessionEmail) {
+      return NextResponse.json({ ok: false, error: "Administrator sessiyasi uchun email identifikatori yo'q." }, { status: 503 });
+    }
+
     if (adminProfile.role !== "admin") {
       return NextResponse.json({ ok: false, error: "Ushbu hisob administrator profiliga ega emas." }, { status: 403 });
     }
@@ -180,7 +192,7 @@ export async function POST(req: NextRequest) {
 
     const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
       type: "magiclink",
-      email: adminEmail,
+      email: sessionEmail,
     });
 
     if (linkErr || !linkData?.properties?.hashed_token) {
