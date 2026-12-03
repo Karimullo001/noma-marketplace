@@ -19,7 +19,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   );
 
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 rounded-t-3xl px-3 pt-2 pb-2.5 flex items-end justify-around shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
+    <nav className="noma-glass-bottom-nav md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 flex items-end justify-around">
       <Link
         href="/xaridor"
         className={`flex flex-col items-center gap-0.5 px-3 py-1 transition ${
