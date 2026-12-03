@@ -19,6 +19,7 @@ import {
   Boxes,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { NomaLogo } from "@/components/shared/noma-logo";
 import { SimpleLineChart, type LineChartPoint } from "@/components/shared/line-chart";
 
 type TabType = "stats" | "add" | "inventory" | "orders" | "store" | "support";
@@ -489,14 +490,15 @@ export default function SellerMiniAppPage() {
       <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
 
       {/* Top Mini App Header */}
-      <header className="sticky top-0 z-30 noma-glass-header px-4 py-3 flex items-center justify-between">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-accent-600 block">
-            NOMA Sotuvchi Mini App
-          </span>
-          <h1 className="text-sm font-black text-primary truncate max-w-[210px]">
-            {store?.name || "Yangi Do'kon"}
-          </h1>
+      <header className="sticky top-0 z-30 noma-glass-header px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <NomaLogo subtitle="Sotuvchi" />
+          <div className="min-w-0 border-l border-slate-200/80 pl-2.5">
+            <h1 className="max-w-[118px] truncate text-xs font-black text-primary">
+              {store?.name || "Yangi do'kon"}
+            </h1>
+            <span className="text-[10px] font-medium text-slate-500">Mini App</span>
+          </div>
         </div>
         <button
           type="button"
