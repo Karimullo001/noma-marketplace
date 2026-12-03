@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -37,6 +37,7 @@ export function CheckoutClient({
   addresses: Address[];
 }) {
   const router = useRouter();
+  const submissionLock = useRef(false);
   const defaultAddr = addresses.find((a) => a.is_default) || addresses[0];
 
   const [customerName, setCustomerName] = useState(profile.full_name || "");
@@ -120,6 +121,8 @@ export function CheckoutClient({
       return;
     }
 
+    if (submissionLock.current) return;
+    submissionLock.current = true;
     setSubmitting(true);
     try {
       const resolvedAddress =
@@ -162,6 +165,7 @@ export function CheckoutClient({
     } catch {
       setError("Server bilan bog'lanishda xatolik.");
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   };
