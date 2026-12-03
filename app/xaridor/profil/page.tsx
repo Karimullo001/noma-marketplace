@@ -36,28 +36,12 @@ export default async function XaridorProfilPage() {
   ]);
 
   const prof = profile as Profile | null;
-  const displayName = prof?.full_name || "NOMA Xaridor";
-  const handleText = prof?.telegram_username
-    ? `@${prof.telegram_username}`
-    : prof?.email || "NOMA Market";
-
   const favCount = favRes.count ?? 0;
   const ordCount = ordRes.count ?? 0;
   const storeCount = storeRes.count ?? 0;
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 pb-10 space-y-4">
-      {/* Image 3 Dark Navy Profile Card */}
-      <div className="bg-[#0F172A] text-white rounded-2xl p-5 flex items-center gap-4 shadow-md">
-        <div className="w-14 h-14 rounded-2xl border border-white/25 bg-white/10 flex items-center justify-center font-black text-2xl shrink-0">
-          N
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-lg font-black truncate">{displayName}</h1>
-          <p className="text-xs text-slate-300 truncate">{handleText}</p>
-        </div>
-      </div>
-
       {/* Image 3 Menu List Card */}
       <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm divide-y divide-slate-100 overflow-hidden">
         <Link
