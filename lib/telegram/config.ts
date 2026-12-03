@@ -5,7 +5,7 @@
 
 const configuredAdminChatIds = Array.from(
   new Set(
-    (process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "")
+    (process.env.TELEGRAM_ADMIN_CHAT_ID || process.env.ADMIN_CHAT_IDS || "")
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean)
@@ -76,17 +76,36 @@ export function isAdminChatId(chatId?: string | number | null): boolean {
 /** Maps only the explicitly allowlisted Telegram administrator IDs to their platform profiles. */
 export function getAdminEmailForTelegramId(chatId?: string | number | null): string | null {
   if (!isAdminChatId(chatId)) return null;
+  const telegramId = String(chatId).trim();
+
+  // Prefer an explicit per-ID mapping when it is valid JSON.
   const raw = process.env.ADMIN_TELEGRAM_EMAIL_MAP;
-  if (!raw) return null;
-  try {
-    const mapping = JSON.parse(raw) as Record<string, unknown>;
-    const email = mapping[String(chatId).trim()];
-    return typeof email === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
-      ? email.trim().toLowerCase()
-      : null;
-  } catch {
-    return null;
+  if (raw) {
+    try {
+      const mapping = JSON.parse(raw) as Record<string, unknown>;
+      const email = mapping[telegramId];
+      if (typeof email === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+        return email.trim().toLowerCase();
+      }
+    } catch {
+      // Fall back to the ordered administrator email list below.
+    }
   }
+
+  // Backward-compatible mapping: ADMIN_EMAILS[0] belongs to the first
+  // allowlisted Telegram ID. Further allowlisted IDs get an internal-only
+  // Supabase identity; no email verification or Google login is involved.
+  const index = TELEGRAM_CONFIG.adminChatIds.indexOf(telegramId);
+  if (index < 0) return null;
+  const configuredEmails = (process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  const configuredEmail = configuredEmails[index];
+  if (configuredEmail && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(configuredEmail)) {
+    return configuredEmail;
+  }
+  return `telegram-admin-${telegramId}@admins.noma.local`;
 }
 
 export function getBotWebhookSecret(botType: BotType): string {
