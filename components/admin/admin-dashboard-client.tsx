@@ -156,7 +156,7 @@ export function AdminDashboardClient({
       total: 0,
     };
   });
-  const revenueByDate = new Map(revenueDays.map((day) => [day.key, day]));
+  const revenueByDate = new Map(revenueDays.map((day) => [day.key, day] as const));
   orders.forEach((order) => {
     if (["cancelled", "rejected"].includes(order.status)) return;
     const day = revenueByDate.get(revenueDateKey(new Date(order.created_at)));
