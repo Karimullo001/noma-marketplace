@@ -73,13 +73,13 @@ export default function TelegramMiniAppBridgePage() {
         onLoad={initTelegramAuth}
       />
 
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center select-none">
+      <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center select-none">
         <div className="max-w-sm w-full space-y-6">
           <div className="flex justify-center">
             <NomaLogo subtitle="Telegram Mini App" />
           </div>
 
-          <div className="bg-white p-8 rounded-3xl border border-border shadow-sm space-y-4">
+          <div className="noma-glass-menu p-8 rounded-3xl space-y-4">
             {status === "loading" && (
               <div className="space-y-3">
                 <Loader2 className="w-8 h-8 text-accent animate-spin mx-auto" />
@@ -111,7 +111,7 @@ export default function TelegramMiniAppBridgePage() {
                 <button
                   type="button"
                   onClick={() => router.replace("/xaridor")}
-                  className="mt-2 w-full py-2.5 px-4 rounded-xl bg-primary text-white text-xs font-bold"
+                  className="noma-glass-prism mt-2 w-full py-2.5 px-4 rounded-xl text-white text-xs font-bold"
                 >
                   Do&apos;konga o&apos;tish
                 </button>
