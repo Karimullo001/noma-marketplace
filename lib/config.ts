@@ -41,7 +41,7 @@ export function isOpenAIConfigured(): boolean {
 }
 
 export function getAdminChatIds(): string[] {
-  const raw = process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163";
+  const raw = process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163";
   return raw.split(",").map((id) => id.trim()).filter(Boolean);
 }
 
