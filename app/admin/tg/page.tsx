@@ -18,6 +18,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { NomaLogo } from "@/components/shared/noma-logo";
 import { SimpleLineChart, type LineChartPoint } from "@/components/shared/line-chart";
 
 type AdminTab = "stats" | "complaints" | "stores" | "apps";
@@ -213,12 +214,11 @@ export default function AdminMiniAppPage() {
     <div className="noma-app-shell min-h-screen pb-24">
       <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
 
-      <header className="sticky top-0 z-30 noma-glass-dark px-4 py-3 flex items-center justify-between">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-accent-300 block">
-            NOMA Platforma Boshqaruvi
-          </span>
-          <h1 className="text-sm font-black">🛡️ Admin Mini App</h1>
+      <header className="sticky top-0 z-30 noma-glass-dark px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <NomaLogo subtitle="Admin" dark />
+          <div className="h-8 w-px shrink-0 bg-white/20" />
+          <h1 className="text-sm font-black text-white">Boshqaruv</h1>
         </div>
         <button
           type="button"
