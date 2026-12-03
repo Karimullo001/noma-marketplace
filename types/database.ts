@@ -99,6 +99,8 @@ export interface ProductVariant {
   color_hex: string | null;
   sku: string | null;
   stock_quantity: number;
+  active?: boolean;
+  reserved?: number;
   created_at: string;
   updated_at: string;
 }
@@ -121,6 +123,7 @@ export interface Product {
   is_archived: boolean;
   moderation_status?: "pending" | "approved" | "rejected";
   moderation_reason?: string | null;
+  hidden_due_to_reports?: boolean;
   rating: number;
   review_count: number;
   sales_count: number;
