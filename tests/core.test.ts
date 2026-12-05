@@ -127,6 +127,11 @@ describe("Order Status Transitions & Payments", () => {
     expect(isTransitionAllowedForSeller("pending", "accepted")).toBe(true);
     expect(isTransitionAllowedForSeller("pending", "rejected")).toBe(true);
     expect(isTransitionAllowedForSeller("pending", "delivered")).toBe(false);
+    expect(isTransitionAllowedForSeller("accepted", "preparing")).toBe(true);
+    expect(isTransitionAllowedForSeller("accepted", "shipped")).toBe(false);
+    expect(isTransitionAllowedForSeller("preparing", "ready")).toBe(true);
+    expect(isTransitionAllowedForSeller("preparing", "shipped")).toBe(false);
+    expect(isTransitionAllowedForSeller("ready", "shipped")).toBe(true);
     expect(isTransitionAllowedForSeller("shipped", "delivered")).toBe(true);
     expect(isTransitionAllowedForSeller("delivered", "cancelled")).toBe(false);
   });

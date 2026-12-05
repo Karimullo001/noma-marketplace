@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       logo_url: parsed.data.logo_url ?? null,
       social_links: socialLinks,
       status: "active",
-      verification_status: "approved", // A new seller store is published immediately
+      verification_status: "pending", // Admin approves the store once; its products are not individually moderated.
     })
     .select("*")
     .single();
