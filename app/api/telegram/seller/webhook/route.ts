@@ -345,7 +345,15 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
     } else if (newStatus === "preparing") {
       nextMarkup = {
         inline_keyboard: [
-          [{ text: "🚚 Kuryerga berildi (Yuborildi)", callback_data: `order_status:${orderId}:shipped` }],
+          [{ text: "✅ Buyurtma tayyor", callback_data: `order_status:${orderId}:ready` }],
+          [{ text: "❌ Bekor qilish", callback_data: `order_status:${orderId}:cancelled` }],
+        ],
+      };
+    } else if (newStatus === "ready") {
+      nextMarkup = {
+        inline_keyboard: [
+          [{ text: "🚚 Kuryerga topshirildi", callback_data: `order_status:${orderId}:shipped` }],
+          [{ text: "❌ Bekor qilish", callback_data: `order_status:${orderId}:cancelled` }],
         ],
       };
     } else if (newStatus === "shipped") {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import Script from "next/script";
 import {
   BarChart3,
@@ -18,7 +19,8 @@ import {
   RefreshCw,
   Boxes,
 } from "lucide-react";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, ORDER_STATUS_UZ, SELLER_NEXT_STATUSES } from "@/lib/utils";
+import type { OrderStatus } from "@/types/database";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { SimpleLineChart, type LineChartPoint } from "@/components/shared/line-chart";
 
@@ -75,12 +77,15 @@ interface CategoryItem {
 interface OrderItem {
   id: string;
   order_number: string;
-  status: string;
+  status: OrderStatus;
   total_amount: number;
+  payment_method: string;
+  fulfillment_type: string;
   customer_name: string;
   customer_phone: string;
+  delivery_city: string;
   delivery_address: string;
-  notes?: string;
+  delivery_notes: string | null;
   created_at: string;
   items?: Array<{
     id: string;
@@ -89,8 +94,16 @@ interface OrderItem {
     color: string;
     quantity: number;
     unit_price: number;
+    total_price?: number;
   }>;
 }
+
+const NEXT_ORDER_ACTION: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>> = {
+  accepted: { status: SELLER_NEXT_STATUSES.accepted[0], label: "Tayyorlashni boshlash" },
+  preparing: { status: SELLER_NEXT_STATUSES.preparing[0], label: "Yetkazishga tayyor" },
+  ready: { status: SELLER_NEXT_STATUSES.ready[0], label: "Kuryerga topshirildi" },
+  shipped: { status: SELLER_NEXT_STATUSES.shipped[0], label: "Yetkazildi deb belgilash" },
+};
 
 const CLOTHING_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const SHOE_SIZES = ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"];
@@ -134,6 +147,8 @@ export default function SellerMiniAppPage() {
   const [stockSavingId, setStockSavingId] = useState<string | null>(null);
   const [rejectingOrderId, setRejectingOrderId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string>("Bu mahsulotdan hozircha qolmagan");
+  const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
+  const [orderNotice, setOrderNotice] = useState<string | null>(null);
   const [stats, setStats] = useState({
     totalOrders: 0,
     pendingOrders: 0,
@@ -381,7 +396,9 @@ export default function SellerMiniAppPage() {
     }
   };
 
-  const handleOrderStatus = async (orderId: string, newStatus: string, trackingNote?: string) => {
+  const handleOrderStatus = async (orderId: string, newStatus: OrderStatus, trackingNote?: string) => {
+    setStatusSavingId(orderId);
+    setOrderNotice(null);
     try {
       const res = await fetch(`/api/sotuvchi/orders/${orderId}`, {
         method: "PATCH",
@@ -391,12 +408,18 @@ export default function SellerMiniAppPage() {
           ...(trackingNote ? { tracking_note: trackingNote } : {}),
         }),
       });
-      if (res.ok) {
-        setRejectingOrderId(null);
-        await loadData();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setOrderNotice(data.error || "Buyurtma holatini yangilab bo'lmadi.");
+        return;
       }
+      setRejectingOrderId(null);
+      setRejectReason("Bu mahsulotdan hozircha qolmagan");
+      await loadData();
     } catch {
-      // ignore
+      setOrderNotice("Server bilan bog'lanishda xatolik.");
+    } finally {
+      setStatusSavingId(null);
     }
   };
 
@@ -781,9 +804,17 @@ export default function SellerMiniAppPage() {
         {/* TAB: OMBOR / JONLI QOLDIQ */}
         {tab === "inventory" && (
           <div className="space-y-3 animate-in fade-in">
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-sm font-black text-primary">Ombor va qoldiqlar ({products.length})</h2>
-              <span className="text-[10px] text-muted-foreground">Jonli yangilanadi</span>
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div>
+                <h2 className="text-sm font-black text-primary">Ombor va qoldiqlar ({products.length})</h2>
+                <span className="text-[10px] text-muted-foreground">Jonli yangilanadi</span>
+              </div>
+              <Link
+                href="/sotuvchi/mahsulotlar"
+                className="noma-glass-control rounded-xl px-3 py-2 text-[10px] font-bold text-primary"
+              >
+                Mahsulotlarni tahrirlash
+              </Link>
             </div>
             {products.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
@@ -840,103 +871,141 @@ export default function SellerMiniAppPage() {
         {tab === "orders" && (
           <div className="space-y-3 animate-in fade-in">
             <h2 className="text-sm font-black text-primary px-1">So&apos;nggi buyurtmalar ({orders.length})</h2>
+            {orderNotice && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                {orderNotice}
+              </div>
+            )}
             {orders.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
                 Hozircha buyurtmalar yo&apos;q.
               </div>
             ) : (
-              orders.map((ord) => (
-                <div key={ord.id} className="bg-white p-4 rounded-2xl border border-border space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-primary">#{ord.order_number}</span>
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-zinc-100 text-primary uppercase">
-                      {ord.status}
-                    </span>
-                  </div>
-                  <div className="text-xs space-y-1 text-muted-foreground">
-                    <p><strong className="text-primary">{ord.customer_name}</strong> • {ord.customer_phone}</p>
-                    <p>{ord.delivery_address}</p>
-                    <p className="font-bold text-primary pt-1">Jami: {formatPrice(ord.total_amount)}</p>
-                  </div>
-                  {(ord.status === "new" || ord.status === "pending") && (
-                    <div className="space-y-2 pt-1">
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleOrderStatus(ord.id, "accepted")}
-                          className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
-                        >
-                          ✅ Qabul qilish
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRejectingOrderId(rejectingOrderId === ord.id ? null : ord.id)}
-                          className="flex-1 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold"
-                        >
-                          ❌ Rad etish
-                        </button>
-                      </div>
-                      {rejectingOrderId === ord.id && (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-                          <span className="text-[11px] font-bold text-rose-900 block">Rad etish sababini tanlang:</span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              "Bu mahsulotdan hozircha qolmagan",
-                              "Bu razmerdan qolmagan",
-                              "Yetkazib berish hududidan tashqarida",
-                            ].map((r) => (
-                              <button
-                                key={r}
-                                type="button"
-                                onClick={() => setRejectReason(r)}
-                                className={`px-2 py-1 rounded-lg text-[10px] font-semibold border ${
-                                  rejectReason === r
-                                    ? "bg-rose-600 text-white border-rose-600"
-                                    : "bg-white text-rose-800 border-rose-200"
-                                }`}
-                              >
-                                {r}
-                              </button>
-                            ))}
-                          </div>
-                          <input
-                            type="text"
-                            value={rejectReason}
-                            onChange={(e) => setRejectReason(e.target.value)}
-                            placeholder="Sababni yozing..."
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 text-xs bg-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleOrderStatus(ord.id, "rejected", rejectReason)}
-                            className="w-full py-2 rounded-lg bg-rose-600 text-white text-xs font-bold"
-                          >
-                            Rad etishni tasdiqlash
-                          </button>
-                        </div>
+              orders.map((ord) => {
+                const nextAction = NEXT_ORDER_ACTION[ord.status];
+                const canCancel = ["accepted", "preparing", "ready"].includes(ord.status);
+                return (
+                  <div key={ord.id} className="bg-white p-4 rounded-2xl border border-border space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-primary">#{ord.order_number}</span>
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-zinc-100 text-primary uppercase">
+                        {ORDER_STATUS_UZ[ord.status] || ord.status}
+                      </span>
+                    </div>
+                    <div className="text-xs space-y-1 text-muted-foreground">
+                      <p><strong className="text-primary">{ord.customer_name}</strong> • {ord.customer_phone}</p>
+                      <p>{ord.delivery_city} · {ord.delivery_address}</p>
+                      <p>
+                        {ord.fulfillment_type === "pickup" ? "Olib ketish" : "Yetkazib berish"}
+                        {" · "}
+                        {ord.payment_method === "card_on_delivery" ? "Karta orqali" : "Naqd pul"}
+                      </p>
+                      {ord.delivery_notes && (
+                        <p>Izoh: {ord.delivery_notes}</p>
                       )}
                     </div>
-                  )}
-                  {ord.status === "accepted" && (
-                    <button
-                      type="button"
-                      onClick={() => handleOrderStatus(ord.id, "shipped")}
-                      className="w-full py-2 rounded-xl bg-accent-600 text-white text-xs font-bold"
-                    >
-                      🚚 Yetkazishga chiqarish
-                    </button>
-                  )}
-                  {ord.status === "shipped" && (
-                    <button
-                      type="button"
-                      onClick={() => handleOrderStatus(ord.id, "delivered")}
-                      className="w-full py-2 rounded-xl bg-primary text-white text-xs font-bold"
-                    >
-                      🎉 Yetkazildi deb belgilash
-                    </button>
-                  )}
-                </div>
-              ))
+                    {ord.items && ord.items.length > 0 && (
+                      <div className="border-t border-border pt-2 space-y-1.5">
+                        {ord.items.map((item) => (
+                          <div key={item.id} className="flex items-center justify-between gap-3 text-[11px]">
+                            <span className="min-w-0 truncate text-muted-foreground">
+                              {item.product_name} · {item.size} / {item.color} · {item.quantity} dona
+                            </span>
+                            <span className="shrink-0 font-semibold text-primary">
+                              {formatPrice(item.total_price ?? item.unit_price * item.quantity)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <p className="font-bold text-primary pt-1">Jami: {formatPrice(ord.total_amount)}</p>
+                    {(ord.status === "pending" || (ord.status as string) === "new") && (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={statusSavingId === ord.id}
+                            onClick={() => handleOrderStatus(ord.id, "accepted")}
+                            className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"
+                          >
+                            ✅ Qabul qilish
+                          </button>
+                          <button
+                            type="button"
+                            disabled={statusSavingId === ord.id}
+                            onClick={() => setRejectingOrderId(rejectingOrderId === ord.id ? null : ord.id)}
+                            className="flex-1 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold disabled:opacity-50"
+                          >
+                            ❌ Rad etish
+                          </button>
+                        </div>
+                        {rejectingOrderId === ord.id && (
+                          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                            <span className="text-[11px] font-bold text-rose-900 block">Rad etish sababini tanlang:</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                "Bu mahsulotdan hozircha qolmagan",
+                                "Bu razmerdan qolmagan",
+                                "Yetkazib berish hududidan tashqarida",
+                              ].map((reason) => (
+                                <button
+                                  key={reason}
+                                  type="button"
+                                  onClick={() => setRejectReason(reason)}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-semibold border ${
+                                    rejectReason === reason
+                                      ? "bg-rose-600 text-white border-rose-600"
+                                      : "bg-white text-rose-800 border-rose-200"
+                                  }`}
+                                >
+                                  {reason}
+                                </button>
+                              ))}
+                            </div>
+                            <input
+                              type="text"
+                              value={rejectReason}
+                              onChange={(e) => setRejectReason(e.target.value)}
+                              placeholder="Sababni yozing..."
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 text-xs bg-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={statusSavingId === ord.id || !rejectReason.trim()}
+                              onClick={() => handleOrderStatus(ord.id, "rejected", rejectReason)}
+                              className="w-full py-2 rounded-lg bg-rose-600 text-white text-xs font-bold disabled:opacity-50"
+                            >
+                              Rad etishni tasdiqlash
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {nextAction && (
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={statusSavingId === ord.id}
+                          onClick={() => handleOrderStatus(ord.id, nextAction.status)}
+                          className="flex-1 py-2 rounded-xl bg-accent-600 text-white text-xs font-bold disabled:opacity-50"
+                        >
+                          {statusSavingId === ord.id ? "Saqlanmoqda..." : nextAction.label}
+                        </button>
+                        {canCancel && (
+                          <button
+                            type="button"
+                            disabled={statusSavingId === ord.id}
+                            onClick={() => handleOrderStatus(ord.id, "cancelled")}
+                            className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold disabled:opacity-50"
+                          >
+                            Bekor qilish
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
         )}

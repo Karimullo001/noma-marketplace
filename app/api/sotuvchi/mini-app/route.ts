@@ -39,11 +39,22 @@ export async function GET() {
       .order("created_at", { ascending: false }),
     supabase
       .from("orders")
-      .select("id, order_number, status, total_amount, customer_name, customer_phone, delivery_address, notes, created_at, items:order_items(id, product_name, size, color, quantity, unit_price)")
+      .select("id, order_number, status, total_amount, payment_method, fulfillment_type, customer_name, customer_phone, delivery_city, delivery_address, delivery_notes, created_at, items:order_items(id, product_name, size, color, quantity, unit_price, total_price)")
       .eq("store_id", store.id)
       .order("created_at", { ascending: false })
       .limit(30),
   ]);
+
+  if (prodRes.error || orderRes.error) {
+    console.error("[Seller Mini App] Data query failed:", {
+      products: prodRes.error?.code || null,
+      orders: orderRes.error?.code || null,
+    });
+    return NextResponse.json(
+      { error: "Sotuvchi ma'lumotlarini yuklab bo'lmadi. Sahifani yangilang." },
+      { status: 500 }
+    );
+  }
 
   const products = prodRes.data || [];
   const orders = orderRes.data || [];

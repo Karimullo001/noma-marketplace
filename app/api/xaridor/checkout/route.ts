@@ -40,12 +40,8 @@ export async function POST(request: Request) {
     }
   }
 
-  const paymentLabel = parsed.data.payment_method === "card_on_delivery"
-    ? "To'lov: Karta orqali (yetkazib berishda)"
-    : "To'lov: Naqd pul (yetkazib berishda)";
-  const combinedNotes = [paymentLabel, parsed.data.delivery_notes?.trim()]
-    .filter(Boolean)
-    .join(" | ");
+  // Payment method is stored in orders.payment_method; keep delivery_notes for the customer's actual note only.
+  const combinedNotes = parsed.data.delivery_notes?.trim() || null;
 
   const { data: result, error } = await adminClient.rpc("checkout_cart", {
     p_customer_id: guard.ctx.userId,
