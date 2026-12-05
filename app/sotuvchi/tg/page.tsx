@@ -94,14 +94,15 @@ interface OrderItem {
     color: string;
     quantity: number;
     unit_price: number;
+    total_price?: number;
   }>;
 }
 
 const NEXT_ORDER_ACTION: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>> = {
-  accepted: { status: "preparing", label: "Tayyorlashni boshlash" },
-  preparing: { status: "ready", label: "Yetkazishga tayyor" },
-  ready: { status: "shipped", label: "Kuryerga topshirildi" },
-  shipped: { status: "delivered", label: "Yetkazildi deb belgilash" },
+  accepted: { status: SELLER_NEXT_STATUSES.accepted[0], label: "Tayyorlashni boshlash" },
+  preparing: { status: SELLER_NEXT_STATUSES.preparing[0], label: "Yetkazishga tayyor" },
+  ready: { status: SELLER_NEXT_STATUSES.ready[0], label: "Kuryerga topshirildi" },
+  shipped: { status: SELLER_NEXT_STATUSES.shipped[0], label: "Yetkazildi deb belgilash" },
 };
 
 const CLOTHING_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
