@@ -5,7 +5,7 @@ import { z } from "zod";
 
 const adminProductSchema = z.object({
   product_id: z.string().uuid(),
-  action: z.enum(["approve", "reject", "deactivate", "activate", "delete"]),
+  action: z.enum(["deactivate", "activate", "delete"]),
 });
 
 export async function PATCH(request: Request) {
@@ -31,17 +31,7 @@ export async function PATCH(request: Request) {
     if (error) return NextResponse.json({ error: "Mahsulotni o'chirib bo'lmadi" }, { status: 400 });
   } else {
     const update: Record<string, unknown> = {};
-    if (action === "approve") {
-      update.moderation_status = "approved";
-      update.moderation_reason = null;
-      update.is_active = true;
-    } else if (action === "reject") {
-      update.moderation_status = "rejected";
-      update.moderation_reason = "Administrator tomonidan rad etildi";
-      update.is_active = false;
-    } else {
-      update.is_active = action === "activate";
-    }
+    update.is_active = action === "activate";
     const { error } = await adminClient.from("products").update(update).eq("id", product_id);
     if (error) return NextResponse.json({ error: "Mahsulotni yangilab bo'lmadi" }, { status: 400 });
   }
