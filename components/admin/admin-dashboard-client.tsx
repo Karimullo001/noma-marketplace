@@ -130,7 +130,7 @@ export function AdminDashboardClient({
     { id: "analytics", label: "Tahlil", mobileLabel: "Tahlil", detail: "Umumiy ko'rsatkichlar", icon: TrendingUp },
     { id: "applications", label: "Sotuvchi arizalari", mobileLabel: "Arizalar", detail: "Yangi hamkorlarni tekshirish", icon: KeyRound, count: applications.length },
     { id: "stores", label: "Do'konlar", mobileLabel: "Do'konlar", detail: "Savdo nuqtalari boshqaruvi", icon: StoreIcon, count: stores.length },
-    { id: "products", label: "Mahsulotlar", mobileLabel: "Tovarlar", detail: "Katalog va moderatsiya", icon: Package, count: products.length },
+    { id: "products", label: "Mahsulotlar", mobileLabel: "Tovarlar", detail: "Katalog va faollik nazorati", icon: Package, count: products.length },
     { id: "customers", label: "Xaridorlar", mobileLabel: "Xaridorlar", detail: "Foydalanuvchilar boshqaruvi", icon: Users, count: customers.length },
     { id: "orders", label: "Buyurtmalar", mobileLabel: "Buyurtma", detail: "Buyurtmalar va holatlar", icon: ShoppingBag, count: orders.length },
     { id: "categories", label: "Kategoriyalar", mobileLabel: "Bo'limlar", detail: "Katalog tuzilmasi", icon: Layers, count: categories.length },
@@ -484,7 +484,7 @@ export function AdminDashboardClient({
                   <th className="py-3 px-4">Mahsulot</th>
                   <th className="py-3 px-4">Do&apos;kon</th>
                   <th className="py-3 px-4">Narx</th>
-                  <th className="py-3 px-4">Tekshiruv</th>
+                  <th className="py-3 px-4">Holat</th>
                   <th className="py-3 px-4 text-right">Amal</th>
                 </tr>
               </thead>
@@ -495,31 +495,11 @@ export function AdminDashboardClient({
                     <td className="py-3 px-4 text-muted-foreground">{p.store?.name}</td>
                     <td className="py-3 px-4 font-bold">{formatPrice(p.discount_price ?? p.base_price)}</td>
                     <td className="py-3 px-4">
-                      <span className={p.moderation_status === "approved" ? "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700" : "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700"}>
-                        {p.moderation_status === "approved" ? "Tasdiqlangan" : p.moderation_status === "rejected" ? "Rad etilgan" : "Kutilmoqda"}
+                      <span className={p.hidden_due_to_reports || p.is_archived || !p.is_active ? "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700" : "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700"}>
+                        {p.hidden_due_to_reports ? "Shikoyat sabab yashirilgan" : p.is_archived ? "Arxivda" : p.is_active ? "Faol" : "Yashirilgan"}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
-                      {p.moderation_status !== "approved" && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => runAction("/api/admin/products", "PATCH", { product_id: p.id, action: "approve" })}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
-                        >
-                          Tasdiqlash
-                        </button>
-                      )}
-                      {p.moderation_status === "pending" && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => runAction("/api/admin/products", "PATCH", { product_id: p.id, action: "reject" })}
-                          className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold"
-                        >
-                          Rad etish
-                        </button>
-                      )}
                       <button
                         type="button"
                         disabled={busy}

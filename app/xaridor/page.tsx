@@ -4,6 +4,7 @@ import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Shirt
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/xaridor/product-card";
 import { formatPrice } from "@/lib/utils";
+import { getHomepageProductSections } from "@/lib/homepage-products";
 import { NomaLogoMark } from "@/components/shared/noma-logo";
 import type { Category, Product, Store } from "@/types/database";
 
@@ -80,9 +81,11 @@ export default async function XaridorHomePage() {
     }
   }
 
-  const featuredProducts = newArrivals.slice(0, 5);
-  const gridNewArrivals = newArrivals.slice(0, 4);
-  const gridDiscounts = (discountProducts.length > 0 ? discountProducts : popularProducts).slice(0, 4);
+  const { featuredProducts, gridNewArrivals, gridDiscounts } = getHomepageProductSections(
+    newArrivals,
+    popularProducts,
+    discountProducts
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
@@ -110,7 +113,7 @@ export default async function XaridorHomePage() {
       </div>
 
       {/* Image 1 Pill Search Bar */}
-      <form action="/xaridor/katalog" method="GET" className="relative">
+      <form action="/xaridor/katalog" method="GET" className="relative md:hidden">
         <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
@@ -121,7 +124,7 @@ export default async function XaridorHomePage() {
       </form>
 
       {/* Image 1 Horizontal Category Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar md:hidden">
         <Link
           href="/xaridor/katalog"
           className="shrink-0 px-4 py-2 rounded-full bg-[#0F172A] text-white text-xs font-bold shadow-sm"
@@ -203,28 +206,27 @@ export default async function XaridorHomePage() {
         )}
       </section>
 
-      {/* Image 2 AI Stilist & Chegirmalar Section */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-black text-[#0F172A]">
-            {discountProducts.length > 0 ? "Chegirmalar" : "Ommabop tovarlar"}
-          </h2>
-          <Link
-            href={discountProducts.length > 0 ? "/xaridor/katalog?discount=1" : "/xaridor/katalog?sort=popular"}
-            className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]"
-          >
-            Barchasini ko&apos;rish
-          </Link>
-        </div>
-
-        {gridDiscounts.length > 0 && (
+      {/* A product appears only once across the home-page sections. */}
+      {gridDiscounts.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-black text-[#0F172A]">
+              {discountProducts.length > 0 ? "Chegirmalar" : "Ommabop tovarlar"}
+            </h2>
+            <Link
+              href={discountProducts.length > 0 ? "/xaridor/katalog?discount=1" : "/xaridor/katalog?sort=popular"}
+              className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]"
+            >
+              Barchasini ko&apos;rish
+            </Link>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             {gridDiscounts.map((p) => (
               <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* AI Stilist Quick Banner */}
       <Link

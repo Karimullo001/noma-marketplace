@@ -36,6 +36,8 @@ export function OrdersClient({
         return;
       }
       router.refresh();
+    } catch {
+      setError("Server bilan aloqa uzildi. Buyurtma holati yangilanmadi.");
     } finally {
       setBusyId(null);
     }
@@ -45,24 +47,28 @@ export function OrdersClient({
     e.preventDefault();
     if (!reviewTarget) return;
     setError(null);
-    const res = await fetch("/api/xaridor/reviews", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        order_id: reviewTarget.orderId,
-        product_id: reviewTarget.productId,
-        rating,
-        comment,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Sharh yuborilmadi");
-      return;
+    try {
+      const res = await fetch("/api/xaridor/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: reviewTarget.orderId,
+          product_id: reviewTarget.productId,
+          rating,
+          comment,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Sharh yuborilmadi");
+        return;
+      }
+      setReviewTarget(null);
+      setComment("");
+      router.refresh();
+    } catch {
+      setError("Server bilan aloqa uzildi. Sharh yuborilmadi.");
     }
-    setReviewTarget(null);
-    setComment("");
-    router.refresh();
   };
 
   if (orders.length === 0) {

@@ -10,16 +10,25 @@ import type { Product } from "@/types/database";
 export function SellerProductsClient({ products }: { products: Product[] }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const toggleArchive = async (product: Product) => {
     setBusyId(product.id);
+    setError(null);
     try {
-      await fetch(`/api/sotuvchi/products/${product.id}`, {
+      const response = await fetch("/api/sotuvchi/products/" + product.id, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_archived: !product.is_archived }),
       });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || "Mahsulot holatini yangilab bo'lmadi.");
+        return;
+      }
       router.refresh();
+    } catch {
+      setError("Server bilan aloqa uzildi. Qayta urinib ko'ring.");
     } finally {
       setBusyId(null);
     }
@@ -40,7 +49,13 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-border overflow-hidden">
+    <div className="space-y-3">
+      {error && (
+        <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+          {error}
+        </div>
+      )}
+      <div className="bg-white rounded-2xl border border-border overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
@@ -145,6 +160,7 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
             })}
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   );
