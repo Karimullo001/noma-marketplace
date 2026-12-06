@@ -154,7 +154,7 @@ export default function SellerMiniAppPage() {
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [stockSavingId, setStockSavingId] = useState<string | null>(null);
   const [rejectingOrderId, setRejectingOrderId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState<string>("Bu mahsulotdan hozircha qolmagan");
+  const [rejectReason, setRejectReason] = useState<string>(t("rejectNoStock"));
   const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
   const [orderNotice, setOrderNotice] = useState<string | null>(null);
   const [stats, setStats] = useState({
@@ -427,7 +427,7 @@ export default function SellerMiniAppPage() {
         return;
       }
       setRejectingOrderId(null);
-      setRejectReason("Bu mahsulotdan hozircha qolmagan");
+      setRejectReason(t("rejectNoStock"));
       await loadData();
     } catch {
       setOrderNotice("Server bilan bog'lanishda xatolik.");
@@ -497,7 +497,7 @@ export default function SellerMiniAppPage() {
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
-        <p className="text-sm font-bold text-primary">Sotuvchi Mini App yuklanmoqda...</p>
+        <p className="text-sm font-bold text-primary">{t("sellerMiniLoading")}</p>
       </div>
     );
   }
@@ -509,7 +509,7 @@ export default function SellerMiniAppPage() {
         <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-black text-primary">Kirish tasdiqlanmadi</h2>
+        <h2 className="text-lg font-black text-primary">{t("accessDenied")}</h2>
         <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">{authError}</p>
         <a
           href="/sotuvchi/kirish"
@@ -528,12 +528,12 @@ export default function SellerMiniAppPage() {
       {/* Top Mini App Header */}
       <header className="sticky top-0 z-30 noma-glass-header px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <NomaLogo subtitle="Sotuvchi" />
+          <NomaLogo subtitle={t("sellerCabinetTitle")} />
           <div className="min-w-0 border-l border-slate-200/80 pl-2.5">
             <h1 className="max-w-[118px] truncate text-xs font-black text-primary">
-              {store?.name || "Yangi do'kon"}
+              {store?.name || t("newStore")}
             </h1>
-            <span className="text-[10px] font-medium text-slate-500">Mini App</span>
+            <span className="text-[10px] font-medium text-slate-500">{t("miniApp")}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -542,7 +542,7 @@ export default function SellerMiniAppPage() {
             type="button"
             onClick={loadData}
             className="noma-glass-control p-2 rounded-xl text-primary transition"
-            title="Yangilash"
+            title={t("refresh")}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -555,25 +555,25 @@ export default function SellerMiniAppPage() {
           <div className="space-y-4 animate-in fade-in">
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
-                <span className="text-[11px] text-muted-foreground block">Umumiy tushum</span>
+                <span className="text-[11px] text-muted-foreground block">{t("totalRevenue")}</span>
                 <strong className="text-lg font-black text-primary mt-1 block">
                   {formatPrice(stats.totalRevenue)}
                 </strong>
               </div>
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
-                <span className="text-[11px] text-muted-foreground block">Yangi buyurtmalar</span>
+                <span className="text-[11px] text-muted-foreground block">{t("newOrders")}</span>
                 <strong className="text-lg font-black text-accent-600 mt-1 block">
                   {stats.pendingOrders} ta
                 </strong>
               </div>
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
-                <span className="text-[11px] text-muted-foreground block">Faol mahsulotlar</span>
+                <span className="text-[11px] text-muted-foreground block">{t("activeProductsCount")}</span>
                 <strong className="text-lg font-black text-primary mt-1 block">
                   {stats.activeProducts} ta
                 </strong>
               </div>
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
-                <span className="text-[11px] text-muted-foreground block">Kam qoldiq</span>
+                <span className="text-[11px] text-muted-foreground block">{t("lowStockCount")}</span>
                 <strong className={`text-lg font-black mt-1 block ${stats.lowStockCount > 0 ? "text-amber-600" : "text-emerald-600"}`}>
                   {stats.lowStockCount} ta
                 </strong>
@@ -584,14 +584,14 @@ export default function SellerMiniAppPage() {
             {dailySeries.length > 0 && (
               <div className="space-y-3">
                 <SimpleLineChart
-                  title="Buyurtmalar"
-                  subtitle="So'nggi 7 kun"
+                  title={t("orders")}
+                  subtitle={t("lastSevenDays")}
                   data={dailySeries.map((d) => ({ label: d.label, value: d.orders }) as LineChartPoint)}
                   color="#7C3AED"
                 />
                 <SimpleLineChart
-                  title="Tushum"
-                  subtitle="Kunlik savdo"
+                  title={t("totalRevenue")}
+                  subtitle={t("dailySales")}
                   data={dailySeries.map((d) => ({ label: d.label, value: d.revenue }) as LineChartPoint)}
                   color="#059669"
                   valueFormatter={(v) => formatPrice(v)}
@@ -609,7 +609,7 @@ export default function SellerMiniAppPage() {
                   <Zap className="w-3.5 h-3.5" /> Mahsulotlar
                 </span>
                 <strong className="text-sm font-black block mt-0.5">
-                  Yangi mahsulot qo&apos;shish
+                  {t("quickAddProduct")}
                 </strong>
               </div>
               <PlusCircle className="w-6 h-6 text-white shrink-0" />
@@ -623,8 +623,8 @@ export default function SellerMiniAppPage() {
             <div className="flex items-center gap-2 border-b border-border pb-3">
               <Zap className="w-5 h-5 text-accent-600" />
               <div>
-                <h2 className="text-sm font-black text-primary">Mahsulot qo&apos;shish</h2>
-                <p className="text-[11px] text-muted-foreground">Mahsulot ma&apos;lumotlarini kiriting va sotuvga chiqaring</p>
+                <h2 className="text-sm font-black text-primary">{t("addProduct")}</h2>
+                <p className="text-[11px] text-muted-foreground">{t("productEntryHint")}</p>
               </div>
             </div>
 
@@ -635,20 +635,20 @@ export default function SellerMiniAppPage() {
             )}
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1">Mahsulot nomi *</label>
+              <label className="text-xs font-bold text-primary block mb-1">{t("productNameLabel")}</label>
               <input
                 type="text"
                 required
                 value={prodName}
                 onChange={(e) => setProdName(e.target.value)}
-                placeholder="Masalan: Erkaklar klassik ko'ylagi"
+                placeholder={t("productNamePlaceholder")}
                 className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-primary block mb-1">Narxi (so&apos;m) *</label>
+                <label className="text-xs font-bold text-primary block mb-1">{t("priceSoM")}</label>
                 <input
                   type="number"
                   required
@@ -659,7 +659,7 @@ export default function SellerMiniAppPage() {
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-primary block mb-1">Bo&apos;lim *</label>
+                <label className="text-xs font-bold text-primary block mb-1">{t("departmentLabel")}</label>
                 <select
                   value={prodCat}
                   onChange={(e) => {
@@ -682,21 +682,21 @@ export default function SellerMiniAppPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-primary block mb-1">Kimlar uchun</label>
+                <label className="text-xs font-bold text-primary block mb-1">{t("targetAudience")}</label>
                 <select
                   value={prodGender}
                   onChange={(e) => setProdGender(e.target.value as typeof prodGender)}
                   className="w-full px-3 py-2.5 border border-border rounded-xl text-xs bg-white"
                 >
-                  <option value="unisex">Barchaga</option>
-                  <option value="men">Erkaklar</option>
-                  <option value="women">Ayollar</option>
-                  <option value="children">Bolalar</option>
-                  <option value="sport">Sport</option>
+                  <option value="unisex">{t("everyone")}</option>
+                  <option value="men">{t("men")}</option>
+                  <option value="women">{t("women")}</option>
+                  <option value="children">{t("children")}</option>
+                  <option value="sport">{t("sport")}</option>
                 </select>
               </div>
               <div>
-                <label className="text-xs font-bold text-primary block mb-1">Har bir razmer soni</label>
+                <label className="text-xs font-bold text-primary block mb-1">{t("quantityPerSize")}</label>
                 <input
                   type="number"
                   min={1}
@@ -718,10 +718,10 @@ export default function SellerMiniAppPage() {
                   : CLOTHING_SIZES;
               const sizeLabel =
                 sizeType === "shoes"
-                  ? "Oyoq kiyim razmerlari *"
+                  ? t("shoeSizesLabel")
                   : sizeType === "accessories"
-                  ? "O'lcham turi *"
-                  : "Kiyim razmerlari *";
+                  ? t("accessorySizeType")
+                 : t("clothingSizesLabel");
 
               return (
                 <div>
@@ -747,7 +747,7 @@ export default function SellerMiniAppPage() {
             })()}
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1.5">Rang</label>
+              <label className="text-xs font-bold text-primary block mb-1.5">{t("colorLabel")}</label>
               <div className="flex flex-wrap gap-2">
                 {COLORS.map((col) => (
                   <button
@@ -768,7 +768,7 @@ export default function SellerMiniAppPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-primary block mb-1 inline-flex items-center gap-1.5"><ImagePlus className="w-3.5 h-3.5 text-muted-foreground" />Mahsulot rasmi</label>
+              <label className="text-xs font-semibold text-primary block mb-1 inline-flex items-center gap-1.5"><ImagePlus className="w-3.5 h-3.5 text-muted-foreground" />{t("productImage")}</label>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -792,17 +792,17 @@ export default function SellerMiniAppPage() {
                 </div>
               )}
               {prodImageUploading && (
-                <p className="text-[11px] text-accent-600 mt-1 font-semibold animate-pulse">Rasm yuklanmoqda...</p>
+                <p className="text-[11px] text-accent-600 mt-1 font-semibold animate-pulse">{t("uploadImage")}</p>
               )}
             </div>
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1">Qisqa tavsif</label>
+              <label className="text-xs font-bold text-primary block mb-1">{t("shortDescription")}</label>
               <textarea
                 rows={2}
                 value={prodDesc}
                 onChange={(e) => setProdDesc(e.target.value)}
-                placeholder="Mato turi, o'lchamga mosligi haqida..."
+                placeholder={t("fabricSizeHint")}
                 className="w-full px-3.5 py-2 border border-border rounded-xl text-xs resize-none"
               />
             </div>
@@ -812,7 +812,7 @@ export default function SellerMiniAppPage() {
               disabled={prodSaving}
               className="w-full py-3.5 rounded-xl bg-accent-600 hover:bg-accent-700 text-white font-bold text-xs transition disabled:opacity-50"
             >
-              {prodSaving ? "Saqlanmoqda..." : "🚀 Darhol Sotuvga Chiqarish"}
+              {prodSaving ? t("saving") : t("publishNow")}
             </button>
           </form>
         )}
@@ -822,8 +822,8 @@ export default function SellerMiniAppPage() {
           <div className="space-y-3 animate-in fade-in">
             <div className="flex items-center justify-between gap-2 px-1">
               <div>
-                <h2 className="text-sm font-black text-primary">Ombor va qoldiqlar ({products.length})</h2>
-                <span className="text-[10px] text-muted-foreground">Jonli yangilanadi</span>
+                <h2 className="text-sm font-black text-primary">{t("stockAndInventory")} ({products.length})</h2>
+                <span className="text-[10px] text-muted-foreground">{t("liveUpdates")}</span>
               </div>
               <Link
                 href="/sotuvchi/mahsulotlar"
@@ -834,7 +834,7 @@ export default function SellerMiniAppPage() {
             </div>
             {products.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
-                Hozircha mahsulotlar yo&apos;q.
+                {t("inventoryEmpty")}
               </div>
             ) : (
               products.map((p) => (
@@ -886,7 +886,7 @@ export default function SellerMiniAppPage() {
         {/* TAB 3: BUYURTMALAR */}
         {tab === "orders" && (
           <div className="space-y-3 animate-in fade-in">
-            <h2 className="text-sm font-black text-primary px-1">So&apos;nggi buyurtmalar ({orders.length})</h2>
+            <h2 className="text-sm font-black text-primary px-1">{t("recentOrders")} ({orders.length})</h2>
             {orderNotice && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
                 {orderNotice}
@@ -894,7 +894,7 @@ export default function SellerMiniAppPage() {
             )}
             {orders.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
-                Hozircha buyurtmalar yo&apos;q.
+                {t("noOrdersYet")}
               </div>
             ) : (
               orders.map((ord) => {
@@ -912,12 +912,12 @@ export default function SellerMiniAppPage() {
                       <p><strong className="text-primary">{ord.customer_name}</strong> • {ord.customer_phone}</p>
                       <p>{ord.delivery_city} · {ord.delivery_address}</p>
                       <p>
-                        {ord.fulfillment_type === "pickup" ? "Olib ketish" : "Yetkazib berish"}
+                        {ord.fulfillment_type === "pickup" ? t("pickupMethod") : t("deliveryMethod")}
                         {" · "}
-                        {ord.payment_method === "card_on_delivery" ? "Karta orqali" : "Naqd pul"}
+                        {ord.payment_method === "card_on_delivery" ? t("cardPayment") : t("cashPayment")}
                       </p>
                       {ord.delivery_notes && (
-                        <p>Izoh: {ord.delivery_notes}</p>
+                        <p>{t("noteLabel")} {ord.delivery_notes}</p>
                       )}
                     </div>
                     {ord.items && ord.items.length > 0 && (
@@ -934,7 +934,7 @@ export default function SellerMiniAppPage() {
                         ))}
                       </div>
                     )}
-                    <p className="font-bold text-primary pt-1">Jami: {formatPrice(ord.total_amount)}</p>
+                    <p className="font-bold text-primary pt-1">{t("totalLabel")} {formatPrice(ord.total_amount)}</p>
                     {(ord.status === "pending" || (ord.status as string) === "new") && (
                       <div className="space-y-2 pt-1">
                         <div className="flex gap-2">
@@ -957,12 +957,12 @@ export default function SellerMiniAppPage() {
                         </div>
                         {rejectingOrderId === ord.id && (
                           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-                            <span className="text-[11px] font-bold text-rose-900 block">Rad etish sababini tanlang:</span>
+                            <span className="text-[11px] font-bold text-rose-900 block">{t("chooseRejectReason")}</span>
                             <div className="flex flex-wrap gap-1.5">
                               {[
-                                "Bu mahsulotdan hozircha qolmagan",
-                                "Bu razmerdan qolmagan",
-                                "Yetkazib berish hududidan tashqarida",
+                                t("rejectNoStock"),
+                                t("rejectNoSize"),
+                                t("rejectOutsideDelivery"),
                               ].map((reason) => (
                                 <button
                                   key={reason}
@@ -982,7 +982,7 @@ export default function SellerMiniAppPage() {
                               type="text"
                               value={rejectReason}
                               onChange={(e) => setRejectReason(e.target.value)}
-                              placeholder="Sababni yozing..."
+                              placeholder={t("reasonPlaceholder")}
                               className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 text-xs bg-white"
                             />
                             <button
@@ -1005,7 +1005,7 @@ export default function SellerMiniAppPage() {
                           onClick={() => handleOrderStatus(ord.id, nextAction.status)}
                           className="flex-1 py-2 rounded-xl bg-accent-600 text-white text-xs font-bold disabled:opacity-50"
                         >
-                          {statusSavingId === ord.id ? "Saqlanmoqda..." : nextAction.label}
+                          {statusSavingId === ord.id ? t("saving") : nextAction.label}
                         </button>
                         {canCancel && (
                           <button
@@ -1030,7 +1030,7 @@ export default function SellerMiniAppPage() {
         {tab === "store" && (
           <form onSubmit={handleStoreUpdate} className="bg-white p-4 rounded-2xl border border-border space-y-4 animate-in fade-in">
             <h2 className="text-sm font-black text-primary border-b border-border pb-3">
-              Do&apos;kon ko&apos;rinishi va ma&apos;lumotlari
+              {t("storeAppearance")}
             </h2>
 
             {stNotice && (
@@ -1040,7 +1040,7 @@ export default function SellerMiniAppPage() {
             )}
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1">Do&apos;kon nomi *</label>
+              <label className="text-xs font-bold text-primary block mb-1">{t("storeNameLabel")}</label>
               <input
                 type="text"
                 required
@@ -1053,7 +1053,7 @@ export default function SellerMiniAppPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs font-bold text-primary block mb-1">
-                  <Phone className="w-3 h-3 inline mr-1" /> Aloqa raqami *
+                  <Phone className="w-3 h-3 inline mr-1" /> {t("contactPhone")}
                 </label>
                 <input
                   type="tel"
@@ -1066,7 +1066,7 @@ export default function SellerMiniAppPage() {
               </div>
               <div>
                 <label className="text-xs font-bold text-primary block mb-1">
-                  <Clock className="w-3 h-3 inline mr-1" /> Ish vaqti
+                  <Clock className="w-3 h-3 inline mr-1" /> {t("workingHours")}
                 </label>
                 <input
                   type="text"
@@ -1080,21 +1080,21 @@ export default function SellerMiniAppPage() {
 
             <div>
               <label className="text-xs font-bold text-primary block mb-1">
-                <MapPin className="w-3 h-3 inline mr-1" /> Manzil *
+                <MapPin className="w-3 h-3 inline mr-1" /> {t("addressLabel")}
               </label>
               <input
                 type="text"
                 required
                 value={stAddress}
                 onChange={(e) => setStAddress(e.target.value)}
-                placeholder="Namangan sh., Chorsu..."
+                placeholder={t("storeAddressPlaceholder")}
                 className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <label className="text-xs font-bold text-primary block">Do&apos;kon logotipi</label>
+                <label className="text-xs font-bold text-primary block">{t("storeLogo")}</label>
                 <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background p-3 text-center text-xs text-muted-foreground hover:border-primary/40">
                   {stLogo ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -1102,7 +1102,7 @@ export default function SellerMiniAppPage() {
                   ) : (
                     <StoreIcon className="h-7 w-7" />
                   )}
-                  <span>{stAssetUploading === "logo" ? "Yuklanmoqda..." : "Galereyadan tanlash"}</span>
+                  <span>{stAssetUploading === "logo" ? t("uploading") : t("chooseGallery")}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -1113,7 +1113,7 @@ export default function SellerMiniAppPage() {
                 </label>
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-bold text-primary block">Do&apos;kon banneri</label>
+                <label className="text-xs font-bold text-primary block">{t("storeBanner")}</label>
                 <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-background p-3 text-center text-xs text-muted-foreground hover:border-primary/40">
                   {stBanner ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -1121,7 +1121,7 @@ export default function SellerMiniAppPage() {
                   ) : (
                     <Boxes className="h-7 w-7" />
                   )}
-                  <span>{stAssetUploading === "banner" ? "Yuklanmoqda..." : "Galereyadan tanlash"}</span>
+                  <span>{stAssetUploading === "banner" ? t("uploading") : t("chooseGallery")}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -1134,7 +1134,7 @@ export default function SellerMiniAppPage() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1">Do&apos;kon haqida</label>
+              <label className="text-xs font-bold text-primary block mb-1">{t("aboutStore")}</label>
               <textarea
                 rows={2}
                 value={stDesc}
@@ -1145,13 +1145,13 @@ export default function SellerMiniAppPage() {
 
             <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-3 space-y-2.5">
               <div>
-                <h3 className="text-xs font-black text-primary">Karta oʻtkazmasi rekvizitlari</h3>
+                <h3 className="text-xs font-black text-primary">{t("cardTransferDetails")}</h3>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-600">
-                  Xaridor buyurtmani qabul qilganingizdan keyin rekvizitlarni ko&apos;radi. CVV, PIN yoki SMS-kod kiritmang.
+                  {t("cardTransferNotice")}
                 </p>
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-primary block mb-1">16 xonali karta raqami</label>
+                <label className="text-[11px] font-semibold text-primary block mb-1">{t("cardNumberLabel")}</label>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -1164,7 +1164,7 @@ export default function SellerMiniAppPage() {
                 />
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-primary block mb-1">Karta egasining F.I.Sh.</label>
+                <label className="text-[11px] font-semibold text-primary block mb-1">{t("cardHolderLabel")}</label>
                 <input
                   type="text"
                   autoComplete="off"
@@ -1182,7 +1182,7 @@ export default function SellerMiniAppPage() {
               disabled={stSaving || stAssetUploading !== null}
               className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs transition disabled:opacity-50"
             >
-              {stSaving ? "Saqlanmoqda..." : "💾 O'zgarishlarni saqlash"}
+              {stSaving ? t("saving") : "💾 " + t("saveSettings")}
             </button>
           </form>
         )}
@@ -1193,8 +1193,8 @@ export default function SellerMiniAppPage() {
             <div className="flex items-center gap-2 border-b border-border pb-3">
               <MessageSquareWarning className="w-5 h-5 text-amber-600" />
               <div>
-                <h2 className="text-sm font-black text-primary">Ma&apos;muriyatga murojaat / Shikoyat</h2>
-                <p className="text-[11px] text-muted-foreground">Murojaat to&apos;g&apos;ridan-to&apos;g&apos;ri Admin Mini Appga tushadi</p>
+                <h2 className="text-sm font-black text-primary">{t("supportTitle")}</h2>
+                <p className="text-[11px] text-muted-foreground">{t("supportSubtitle")}</p>
               </div>
             </div>
 
@@ -1205,25 +1205,25 @@ export default function SellerMiniAppPage() {
             )}
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1">Mavzu *</label>
+              <label className="text-xs font-bold text-primary block mb-1">{t("topicLabel")}</label>
               <input
                 type="text"
                 required
                 value={compSubject}
                 onChange={(e) => setCompSubject(e.target.value)}
-                placeholder="Masalan: To'lov yoki buyurtma bo'yicha savol"
+                placeholder={t("supportTopicPlaceholder")}
                 className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1">Batafsil matn *</label>
+              <label className="text-xs font-bold text-primary block mb-1">{t("detailedTextLabel")}</label>
               <textarea
                 rows={4}
                 required
                 value={compDesc}
                 onChange={(e) => setCompDesc(e.target.value)}
-                placeholder="Muammoni batafsil yozing..."
+                placeholder={t("supportDetailsPlaceholder")}
                 className="w-full px-3.5 py-2 border border-border rounded-xl text-xs resize-none"
               />
             </div>
@@ -1233,7 +1233,7 @@ export default function SellerMiniAppPage() {
               disabled={compSaving}
               className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition disabled:opacity-50"
             >
-              {compSaving ? "Yuborilmoqda..." : "📤 Admin Panelga Yuborish"}
+              {compSaving ? t("submitting") : "📤 " + t("sendToAdmin")}
             </button>
           </form>
         )}
