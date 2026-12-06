@@ -602,7 +602,7 @@ export default function SellerMiniAppPage() {
                   <Zap className="w-3.5 h-3.5" /> Mahsulotlar
                 </span>
                 <strong className="text-sm font-black block mt-0.5">
-                  Yangi mahsulot qo'shish
+                  Yangi mahsulot qo&apos;shish
                 </strong>
               </div>
               <PlusCircle className="w-6 h-6 text-white shrink-0" />
@@ -616,8 +616,8 @@ export default function SellerMiniAppPage() {
             <div className="flex items-center gap-2 border-b border-border pb-3">
               <Zap className="w-5 h-5 text-accent-600" />
               <div>
-                <h2 className="text-sm font-black text-primary">Mahsulot qo'shish</h2>
-                <p className="text-[11px] text-muted-foreground">Mahsulot ma'lumotlarini kiriting va sotuvga chiqaring</p>
+                <h2 className="text-sm font-black text-primary">Mahsulot qo&apos;shish</h2>
+                <p className="text-[11px] text-muted-foreground">Mahsulot ma&apos;lumotlarini kiriting va sotuvga chiqaring</p>
               </div>
             </div>
 
