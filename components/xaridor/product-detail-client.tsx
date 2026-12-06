@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
 import { formatPrice, formatDateTashkent } from "@/lib/utils";
 import type { Product, ProductVariant, Review } from "@/types/database";
 import { useLocale } from "@/components/shared/locale-provider";
+import { telegramImpact, telegramNotification, telegramSelectionChanged } from "@/lib/telegram/haptics";
 
 interface ProductDetailClientProps {
   product: Product;
@@ -43,6 +44,9 @@ export function ProductDetailClient({
   const [favorited, setFavorited] = useState(initialFavorited);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [cartAdded, setCartAdded] = useState(false);
+  const galleryTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const selectedImageIndex = Math.max(0, product.images.indexOf(selectedImage));
 
   useEffect(() => {
     fetch("/api/xaridor/recently-viewed", {
@@ -52,10 +56,39 @@ export function ProductDetailClient({
     }).catch(() => {});
   }, [product.id]);
 
+  const selectGalleryImage = (index: number) => {
+    const nextImage = product.images[index];
+    if (!nextImage || nextImage === selectedImage) return;
+    setSelectedImage(nextImage);
+    telegramSelectionChanged();
+  };
+
+  const handleGalleryTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    if (!touch) return;
+    galleryTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleGalleryTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = galleryTouchStartRef.current;
+    galleryTouchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch || product.images.length < 2) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (Math.abs(deltaX) < 44 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return;
+
+    const direction = deltaX < 0 ? 1 : -1;
+    const nextIndex = (selectedImageIndex + direction + product.images.length) % product.images.length;
+    selectGalleryImage(nextIndex);
+  };
+
   // Colors available for selected size
   const variantsForSize = variants.filter((v) => v.size === selectedSize);
 
   const handleSizeSelect = (size: string) => {
+    if (size !== selectedSize) telegramSelectionChanged();
     setSelectedSize(size);
     const matchingInStock = variants.find((v) => v.size === size && v.stock_quantity > 0);
     setSelectedVariant(matchingInStock || null);
@@ -65,6 +98,7 @@ export function ProductDetailClient({
 
   const handleColorSelect = (variant: ProductVariant) => {
     if (variant.stock_quantity <= 0) return;
+    if (variant.id !== selectedVariant?.id) telegramSelectionChanged();
     setSelectedVariant(variant);
     setQuantity(1);
     setFeedback(null);
@@ -80,10 +114,12 @@ export function ProductDetailClient({
 
   const addItemToCart = async (redirectCheckout: boolean) => {
     if (!selectedVariant || selectedVariant.stock_quantity <= 0) {
+      telegramNotification("warning");
       setFeedback({ ok: false, text: "Iltimos, omborda mavjud bo'lgan o'lcham va rangni tanlang." });
       return;
     }
 
+    setCartAdded(false);
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -104,10 +140,13 @@ export function ProductDetailClient({
 
       const data = await res.json();
       if (!res.ok) {
+        telegramNotification("error");
         setFeedback({ ok: false, text: data.error || "Savatga qo'shib bo'lmadi." });
         return;
       }
 
+      telegramNotification("success");
+      if (!redirectCheckout) setCartAdded(true);
       router.refresh();
       if (redirectCheckout) {
         router.push("/xaridor/buyurtma");
@@ -115,6 +154,7 @@ export function ProductDetailClient({
         setFeedback({ ok: true, text: "Mahsulot savatingizga qo'shildi!" });
       }
     } catch {
+      telegramNotification("error");
       setFeedback({ ok: false, text: "Server bilan aloqa uzildi. Savat yangilanmadi." });
     } finally {
       setSubmitting(false);
@@ -138,6 +178,7 @@ export function ProductDetailClient({
         return;
       }
       setFavorited(Boolean(data.favorited));
+      telegramImpact("light");
       router.refresh();
     } catch {
       setFeedback({ ok: false, text: "Server bilan aloqa uzildi. Qayta urinib ko'ring." });
@@ -155,8 +196,9 @@ export function ProductDetailClient({
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setSelectedImage(img)}
-                  className={`w-16 h-20 rounded-xl overflow-hidden border-2 shrink-0 ${
+                  aria-pressed={selectedImage === img}
+                  onClick={() => selectGalleryImage(idx)}
+                  className={`noma-tactile-choice w-16 h-20 rounded-xl overflow-hidden border-2 shrink-0 ${
                     selectedImage === img ? "border-accent" : "border-border opacity-75"
                   }`}
                 >
@@ -168,15 +210,30 @@ export function ProductDetailClient({
           )}
 
           <div
-            className="noma-spatial-detail-image relative flex-1 aspect-[3/4] rounded-3xl overflow-hidden bg-muted border border-border"
+            className="noma-spatial-detail-image noma-gallery-image relative flex-1 aspect-[3/4] rounded-3xl overflow-hidden bg-muted border border-border"
             style={{ viewTransitionName: `noma-product-${product.id}` } as React.CSSProperties}
+            onTouchStart={handleGalleryTouchStart}
+            onTouchEnd={handleGalleryTouchEnd}
+            role="group"
+            aria-label="Mahsulot rasmlari"
           >
             {selectedImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={selectedImage} alt={product.name} className="w-full h-full object-cover" />
+              <img src={selectedImage} alt={product.name} draggable={false} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                 <ShoppingBag className="w-12 h-12 opacity-40" />
+              </div>
+            )}
+
+            {product.images.length > 1 && (
+              <div className="noma-gallery-indicators absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-2.5 py-1.5" aria-hidden="true">
+                {product.images.map((_, index) => (
+                  <span
+                    key={index}
+                    className={index === selectedImageIndex ? "noma-gallery-indicator is-active" : "noma-gallery-indicator"}
+                  />
+                ))}
               </div>
             )}
 
@@ -189,8 +246,9 @@ export function ProductDetailClient({
             <button
               type="button"
               onClick={toggleFavorite}
-              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 flex items-center justify-center shadow"
+              className="noma-favorite-button absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 flex items-center justify-center shadow"
               aria-label="Saralash"
+              aria-pressed={favorited}
             >
               <Heart className={`w-5 h-5 ${favorited ? "fill-rose-600 text-rose-600" : "text-primary"}`} />
             </button>
@@ -244,7 +302,7 @@ export function ProductDetailClient({
                     type="button"
                     disabled={!hasStock}
                     onClick={() => handleSizeSelect(size)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition ${
+                    className={`noma-tactile-choice px-4 py-2 rounded-xl text-xs font-bold border transition ${
                       !hasStock
                         ? "bg-muted text-muted-foreground/50 border-border line-through cursor-not-allowed"
                         : isSelected
@@ -273,7 +331,7 @@ export function ProductDetailClient({
                       type="button"
                       disabled={outOfStock}
                       onClick={() => handleColorSelect(v)}
-                      className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition ${
+                      className={`noma-tactile-choice inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border transition ${
                         outOfStock
                           ? "bg-muted text-muted-foreground/60 border-border cursor-not-allowed line-through"
                           : isSelected
@@ -305,7 +363,7 @@ export function ProductDetailClient({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="w-9 h-9 font-bold text-primary"
+                className="noma-tactile-choice w-9 h-9 font-bold text-primary"
               >
                 -
               </button>
@@ -315,7 +373,7 @@ export function ProductDetailClient({
                 onClick={() =>
                   setQuantity((q) => Math.min(selectedVariant?.stock_quantity || 1, q + 1))
                 }
-                className="w-9 h-9 font-bold text-primary"
+                className="noma-tactile-choice w-9 h-9 font-bold text-primary"
               >
                 +
               </button>
@@ -340,15 +398,17 @@ export function ProductDetailClient({
               type="button"
               disabled={submitting || !selectedVariant || selectedVariant.stock_quantity <= 0}
               onClick={() => addItemToCart(false)}
-              className="py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-800 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
+              className="noma-tactile-button py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-800 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
             >
-              Savatga qo&apos;shish
+              <span key={cartAdded ? "added" : "idle"} className="noma-button-state-label inline-flex items-center justify-center gap-1.5" aria-live="polite">
+                {cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : "Savatga qo&apos;shish"}
+              </span>
             </button>
             <button
               type="button"
               disabled={submitting || !selectedVariant || selectedVariant.stock_quantity <= 0}
               onClick={() => addItemToCart(true)}
-              className="py-3.5 px-4 rounded-xl bg-accent hover:bg-accent-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
+              className="noma-tactile-button py-3.5 px-4 rounded-xl bg-accent hover:bg-accent-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
             >
               Hozir sotib olish
             </button>
