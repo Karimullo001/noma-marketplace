@@ -230,7 +230,7 @@ export function ProfileClient({
               className="h-9 rounded-lg border border-border px-3 text-xs bg-background"
             />
           </div>
-          <p className="text-[11px] text-muted-foreground">Manzil uchun telefon: {phone.trim() || "Shaxsiy ma&apos;lumotlarda telefon kiriting"}</p>
+          <p className="text-[11px] text-muted-foreground">Manzil uchun telefon: {phone.trim() || "Shaxsiy ma’lumotlarda telefon kiriting"}</p>
           <LocationPicker value={location} onChange={setLocation} height={220} />
           {!location && <p className="text-[11px] text-rose-600">Saqlash uchun xaritadan joyni belgilang.</p>}
           <button type="submit" className="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold">
