@@ -111,6 +111,25 @@ const NEXT_ORDER_ACTION: Partial<Record<OrderStatus, { status: OrderStatus; labe
   shipped: { status: SELLER_NEXT_STATUSES.shipped[0], label: "Yetkazildi deb belgilash" },
 };
 
+const ORDER_STATUS_KEYS: Partial<Record<OrderStatus, TranslationKey>> = {
+  new: "orderStatusPending",
+  pending: "orderStatusPending",
+  accepted: "orderStatusAccepted",
+  preparing: "orderStatusPreparing",
+  ready: "orderStatusReady",
+  shipped: "orderStatusShipped",
+  delivered: "orderStatusDelivered",
+  cancelled: "orderStatusCancelled",
+  rejected: "orderStatusRejected",
+};
+
+const NEXT_ACTION_LABEL_KEYS: Partial<Record<OrderStatus, TranslationKey>> = {
+  accepted: "startPreparing",
+  preparing: "readyForDelivery",
+  ready: "handToCourier",
+  shipped: "markDelivered",
+};
+
 const CLOTHING_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 const SHOE_SIZES = ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"];
 const ACCESSORY_SIZES = ["Standart", "S", "M", "L"];
@@ -515,7 +534,7 @@ export default function SellerMiniAppPage() {
           href="/sotuvchi/kirish"
           className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold"
         >
-          Veb orqali kirish
+          {t("openWebsite")}
         </a>
       </div>
     );
@@ -829,7 +848,7 @@ export default function SellerMiniAppPage() {
                 href="/sotuvchi/mahsulotlar"
                 className="noma-glass-control rounded-xl px-3 py-2 text-[10px] font-bold text-primary"
               >
-                Mahsulotlarni tahrirlash
+                {t("editProducts")}
               </Link>
             </div>
             {products.length === 0 ? (
@@ -905,7 +924,7 @@ export default function SellerMiniAppPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black text-primary">#{ord.order_number}</span>
                       <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-zinc-100 text-primary uppercase">
-                        {ORDER_STATUS_UZ[ord.status] || ord.status}
+                        {t(ORDER_STATUS_KEYS[ord.status] || "status")}
                       </span>
                     </div>
                     <div className="text-xs space-y-1 text-muted-foreground">
@@ -944,7 +963,7 @@ export default function SellerMiniAppPage() {
                             onClick={() => handleOrderStatus(ord.id, "accepted")}
                             className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"
                           >
-                            ✅ Qabul qilish
+                            ✅ {t("acceptOrder")}
                           </button>
                           <button
                             type="button"
@@ -952,7 +971,7 @@ export default function SellerMiniAppPage() {
                             onClick={() => setRejectingOrderId(rejectingOrderId === ord.id ? null : ord.id)}
                             className="flex-1 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold disabled:opacity-50"
                           >
-                            ❌ Rad etish
+                            ❌ {t("rejectOrder")}
                           </button>
                         </div>
                         {rejectingOrderId === ord.id && (
@@ -991,7 +1010,7 @@ export default function SellerMiniAppPage() {
                               onClick={() => handleOrderStatus(ord.id, "rejected", rejectReason)}
                               className="w-full py-2 rounded-lg bg-rose-600 text-white text-xs font-bold disabled:opacity-50"
                             >
-                              Rad etishni tasdiqlash
+                              {t("confirmRejection")}
                             </button>
                           </div>
                         )}
@@ -1005,7 +1024,7 @@ export default function SellerMiniAppPage() {
                           onClick={() => handleOrderStatus(ord.id, nextAction.status)}
                           className="flex-1 py-2 rounded-xl bg-accent-600 text-white text-xs font-bold disabled:opacity-50"
                         >
-                          {statusSavingId === ord.id ? t("saving") : nextAction.label}
+                          {statusSavingId === ord.id ? t("saving") : t(NEXT_ACTION_LABEL_KEYS[ord.status] || "orders")}
                         </button>
                         {canCancel && (
                           <button
@@ -1014,7 +1033,7 @@ export default function SellerMiniAppPage() {
                             onClick={() => handleOrderStatus(ord.id, "cancelled")}
                             className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold disabled:opacity-50"
                           >
-                            Bekor qilish
+                            {t("cancelOrder")}
                           </button>
                         )}
                       </div>
