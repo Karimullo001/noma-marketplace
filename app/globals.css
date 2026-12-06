@@ -469,3 +469,168 @@ body {
     transform: none !important;
   }
 }
+
+/* NOMA Liquid Glass refinement.
+   The SVG displacement pass is progressive enhancement; blur/saturation remain the
+   cross-browser fallback for Telegram WebViews and browsers without filter URL support. */
+:root {
+  --noma-liquid-surface: rgba(255, 255, 255, 0.68);
+  --noma-liquid-edge: rgba(255, 255, 255, 0.76);
+  --noma-liquid-highlight: rgba(255, 255, 255, 0.58);
+  --noma-liquid-shadow: 0 14px 38px rgba(20, 18, 32, 0.085);
+}
+
+.noma-glass-header,
+.noma-glass-topbar,
+.noma-glass-dark,
+.noma-glass-bottom-nav,
+.noma-glass-control,
+.noma-glass-field,
+.noma-glass-menu,
+.noma-glass-tabs,
+.noma-glass-sidebar,
+.noma-admin-topbar,
+.noma-admin-sidebar,
+.noma-admin-mobile-nav,
+.noma-admin-chart,
+.noma-spatial-action {
+  -webkit-backdrop-filter: blur(24px) saturate(185%) contrast(1.035);
+  backdrop-filter: blur(24px) saturate(185%) contrast(1.035);
+}
+
+.noma-glass-header {
+  background-color: rgba(250, 248, 244, 0.76);
+  background-image:
+    radial-gradient(100% 180% at 7% -70%, rgba(255,255,255,.82), transparent 64%),
+    linear-gradient(112deg, rgba(255,255,255,.24), transparent 42%, rgba(255,255,255,.11));
+  border-bottom-color: rgba(255,255,255,.82);
+  box-shadow:
+    0 10px 32px rgba(28, 24, 38, .075),
+    inset 0 1px 0 rgba(255,255,255,.88);
+}
+
+.noma-glass-topbar {
+  background-image:
+    radial-gradient(100% 160% at 8% -50%, rgba(167,139,250,.26), transparent 62%),
+    linear-gradient(105deg, rgba(255,255,255,.06), transparent 44%, rgba(255,255,255,.035));
+}
+
+.noma-glass-dark,
+.noma-admin-topbar {
+  background-image:
+    radial-gradient(90% 190% at 8% -65%, rgba(167,139,250,.28), transparent 62%),
+    linear-gradient(115deg, rgba(255,255,255,.075), transparent 46%, rgba(255,255,255,.025));
+  box-shadow:
+    0 14px 36px rgba(0,0,0,.16),
+    inset 0 1px 0 rgba(255,255,255,.16);
+}
+
+.noma-glass-bottom-nav {
+  background-color: rgba(250, 249, 253, .74);
+  background-image:
+    radial-gradient(75% 160% at 50% 115%, rgba(196,181,253,.22), transparent 72%),
+    linear-gradient(125deg, rgba(255,255,255,.72), rgba(255,255,255,.12) 55%, rgba(255,255,255,.34));
+  border-color: rgba(255,255,255,.92);
+  box-shadow:
+    0 -12px 40px rgba(28,22,43,.10),
+    inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+.noma-glass-menu,
+.noma-glass-tabs {
+  background-image:
+    radial-gradient(90% 130% at 8% -45%, rgba(255,255,255,.76), transparent 66%),
+    linear-gradient(130deg, rgba(255,255,255,.34), transparent 52%, rgba(196,181,253,.08));
+  box-shadow:
+    var(--noma-glass-shadow),
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 -1px 0 rgba(255,255,255,.22);
+}
+
+.noma-glass-control,
+.noma-spatial-action {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.54), transparent 62%);
+  box-shadow:
+    0 5px 16px rgba(15,14,17,.065),
+    inset 0 1px 0 rgba(255,255,255,.94),
+    inset 0 -1px 0 rgba(255,255,255,.24);
+}
+
+.noma-glass-field {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.42), transparent 58%);
+}
+
+.noma-glass-sidebar,
+.noma-admin-sidebar,
+.noma-admin-mobile-nav,
+.noma-admin-chart {
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    0 18px 44px rgba(9, 12, 24, .15);
+}
+
+.noma-glass-header,
+.noma-glass-bottom-nav,
+.noma-glass-menu,
+.noma-glass-tabs {
+  isolation: isolate;
+}
+
+.noma-glass-header::before,
+.noma-glass-bottom-nav::before,
+.noma-glass-menu::before,
+.noma-glass-tabs::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.48), transparent 34%, transparent 72%, rgba(255,255,255,.14)),
+    radial-gradient(70% 120% at 14% -30%, rgba(255,255,255,.36), transparent 68%);
+  opacity: .72;
+}
+
+.noma-glass-control:active,
+.noma-glass-menu:active {
+  box-shadow:
+    inset 0 1px 2px rgba(15,14,17,.055),
+    inset 0 1px 0 rgba(255,255,255,.78);
+}
+
+@supports ((backdrop-filter: url("#noma-glass-refraction")) or (-webkit-backdrop-filter: url("#noma-glass-refraction"))) {
+  .noma-glass-header,
+  .noma-glass-bottom-nav,
+  .noma-glass-dark,
+  .noma-admin-topbar,
+  .noma-admin-sidebar,
+  .noma-admin-mobile-nav {
+    -webkit-backdrop-filter: blur(8px) url("#noma-glass-refraction") blur(18px) saturate(190%) contrast(1.045);
+    backdrop-filter: blur(8px) url("#noma-glass-refraction") blur(18px) saturate(190%) contrast(1.045);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .noma-glass-control {
+    transition:
+      transform 180ms cubic-bezier(.2,.75,.2,1),
+      box-shadow 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .noma-glass-control:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 9px 22px rgba(15,14,17,.085),
+      inset 0 1px 0 rgba(255,255,255,.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noma-glass-control,
+  .noma-glass-control:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+}
