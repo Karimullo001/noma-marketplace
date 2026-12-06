@@ -11,11 +11,12 @@ import { telegramImpact } from "@/lib/telegram/haptics";
 interface ProductCardProps {
   product: Product;
   initialFavorited?: boolean;
-  variant?: "default" | "storefront";
+  variant?: "default" | "storefront" | "storefront-wide";
 }
 
 export function ProductCard({ product, initialFavorited = false, variant = "default" }: ProductCardProps) {
-  const isStorefront = variant === "storefront";
+  const isStorefront = variant !== "default";
+  const isWide = variant === "storefront-wide";
   const router = useRouter();
   const [favorited, setFavorited] = useState(initialFavorited);
   const [favPending, setFavPending] = useState(false);
@@ -76,7 +77,7 @@ export function ProductCard({ product, initialFavorited = false, variant = "defa
       aria-label="Saralanganlarga qo'shish"
       aria-pressed={favorited}
       className={isStorefront
-        ? "absolute right-1 top-1 z-10 flex h-11 w-11 items-center justify-center rounded-full text-[#201E1A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#395748]"
+        ? `absolute z-10 flex h-11 w-11 items-center justify-center rounded-full text-[#201E1A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#395748] ${isWide ? "bottom-1 left-1" : "right-1 top-1"}`
         : "noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"}
     >
       <span className={isStorefront ? "grid h-8 w-8 place-items-center rounded-full bg-white shadow-sm" : "contents"}>
@@ -87,7 +88,7 @@ export function ProductCard({ product, initialFavorited = false, variant = "defa
 
   return (
     <div className={isStorefront
-      ? "group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E3DED5] bg-white"
+      ? `group relative h-full min-w-0 overflow-hidden rounded-2xl border border-[#E3D5C5] bg-[#FFFBF6] ${isWide ? "grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]" : "flex flex-col"}`
       : "group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full"}>
       <Link
         href={productHref}
@@ -97,7 +98,7 @@ export function ProductCard({ product, initialFavorited = false, variant = "defa
         }}
         style={sharedProductStyle}
         className={isStorefront
-          ? "relative block aspect-[2/3] w-full overflow-hidden bg-[#ECE8E1] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#395748]"
+          ? `relative block w-full overflow-hidden bg-[#ECE8E1] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#395748] ${isWide ? "aspect-[5/6] min-h-40 self-stretch" : "aspect-[2/3]"}`
           : "noma-spatial-media relative aspect-[3/4] w-full bg-[#ECEEF2] overflow-hidden block"}
       >
         {coverImage ? (
@@ -137,13 +138,13 @@ export function ProductCard({ product, initialFavorited = false, variant = "defa
       {isStorefront && favoriteButton}
 
       <div className={isStorefront
-        ? "flex flex-1 flex-col justify-between gap-1 px-2.5 pb-3 pt-2.5 sm:px-3"
+        ? `flex min-w-0 flex-1 flex-col ${isWide ? "justify-center gap-3 px-3 py-4 sm:px-5" : "justify-between gap-1 px-2.5 pb-3 pt-2.5 sm:px-3"}`
         : "p-3 flex-1 flex flex-col justify-between gap-1.5"}>
         <Link
           href={productHref}
           onClick={openProduct}
           className={isStorefront
-            ? "line-clamp-2 break-words text-sm font-medium leading-snug text-[#201E1A] hover:underline"
+            ? `line-clamp-2 break-words leading-snug text-[#201E1A] hover:underline ${isWide ? "text-base font-semibold sm:text-lg" : "text-sm font-medium"}`
             : "text-xs sm:text-sm font-semibold text-[#0F172A] line-clamp-1 hover:underline"}
         >
           {product.name}
@@ -155,7 +156,7 @@ export function ProductCard({ product, initialFavorited = false, variant = "defa
               {formatPrice(product.base_price)}
             </div>
           )}
-          <div className={isStorefront ? "break-words text-[15px] font-bold leading-tight text-[#29483A]" : "text-sm font-black text-[#0F172A]"}>
+          <div className={isStorefront ? `break-words font-bold leading-tight text-[#29483A] ${isWide ? "text-base sm:text-xl" : "text-[15px]"}` : "text-sm font-black text-[#0F172A]"}>
             {formatPrice(activePrice)}
           </div>
           {product.store?.name && (
