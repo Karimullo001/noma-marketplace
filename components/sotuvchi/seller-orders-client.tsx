@@ -51,13 +51,15 @@ export function SellerOrdersClient({ orders }: { orders: Order[] }) {
           tracking_note: trackingNote || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || "Buyurtma yangilanmadi.");
         return;
       }
       setEditingId(null);
       router.refresh();
+    } catch {
+      setError("Server bilan aloqa uzildi. Buyurtma yangilanmadi.");
     } finally {
       setSaving(false);
     }

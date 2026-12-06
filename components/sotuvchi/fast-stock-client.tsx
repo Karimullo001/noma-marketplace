@@ -16,21 +16,30 @@ export function FastStockClient({ products }: { products: Product[] }) {
   });
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const updateStock = async (variant: ProductVariant, nextQty: number) => {
     const clamped = Math.max(0, nextQty);
     setVariantsMap((prev) => ({ ...prev, [variant.id]: clamped }));
     setSavingId(variant.id);
+    setError(null);
     try {
       const res = await fetch("/api/sotuvchi/stock", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ variant_id: variant.id, stock_quantity: clamped }),
       });
-      if (res.ok) {
-        setSavedId(variant.id);
-        setTimeout(() => setSavedId((curr) => (curr === variant.id ? null : curr)), 1500);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setVariantsMap((prev) => ({ ...prev, [variant.id]: variant.stock_quantity }));
+        setError(data.error || "Ombor qoldig'i saqlanmadi.");
+        return;
       }
+      setSavedId(variant.id);
+      setTimeout(() => setSavedId((curr) => (curr === variant.id ? null : curr)), 1500);
+    } catch {
+      setVariantsMap((prev) => ({ ...prev, [variant.id]: variant.stock_quantity }));
+      setError("Server bilan aloqa uzildi. Qoldiq saqlanmadi.");
     } finally {
       setSavingId(null);
     }
@@ -46,6 +55,11 @@ export function FastStockClient({ products }: { products: Product[] }) {
 
   return (
     <div className="space-y-4">
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          {error}
+        </div>
+      )}
       {products.map((p) => (
         <div key={p.id} className="bg-white rounded-2xl border border-border p-4 sm:p-5 space-y-3.5 shadow-sm">
           <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">

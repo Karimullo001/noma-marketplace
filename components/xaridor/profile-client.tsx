@@ -62,18 +62,22 @@ export function ProfileClient({
     e.preventDefault();
     setSavedMsg(null);
     setErrMsg(null);
-    const res = await fetch("/api/xaridor/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: fullName, phone }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErrMsg(data.error || "Saqlanmadi");
-      return;
+    try {
+      const res = await fetch("/api/xaridor/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full_name: fullName, phone }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrMsg(data.error || "Profil ma'lumotlari saqlanmadi.");
+        return;
+      }
+      setSavedMsg("Profil yangilandi");
+      router.refresh();
+    } catch {
+      setErrMsg("Server bilan aloqa uzildi. Profil saqlanmadi.");
     }
-    setSavedMsg("Profil yangilandi");
-    router.refresh();
   };
 
   const addAddress = async (e: React.FormEvent) => {
@@ -83,32 +87,47 @@ export function ProfileClient({
       setErrMsg("Manzilni xaritadan belgilang.");
       return;
     }
-    const res = await fetch("/api/xaridor/addresses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        label,
-        city: APP_CONFIG.defaultCity,
-        street_address: location
-          ? `Xaritada belgilangan joy (${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)})`
-          : "",
-        latitude: location?.latitude ?? null,
-        longitude: location?.longitude ?? null,
-        phone: phone.trim(),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setErrMsg(data.error || "Manzil qo'shilmadi");
-      return;
+    try {
+      const res = await fetch("/api/xaridor/addresses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label,
+          city: APP_CONFIG.defaultCity,
+          street_address: `Xaritada belgilangan joy (${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)})`,
+          latitude: location.latitude,
+          longitude: location.longitude,
+          phone: phone.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrMsg(data.error || "Manzil qo'shilmadi");
+        return;
+      }
+      setLocation(null);
+      setSavedMsg("Manzil saqlandi.");
+      router.refresh();
+    } catch {
+      setErrMsg("Server bilan aloqa uzildi. Manzil saqlanmadi.");
     }
-    setLocation(null);
-    router.refresh();
   };
 
   const deleteAddress = async (id: string) => {
-    await fetch(`/api/xaridor/addresses?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    router.refresh();
+    setErrMsg(null);
+    setSavedMsg(null);
+    try {
+      const res = await fetch(`/api/xaridor/addresses?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrMsg(data.error || "Manzil o'chirilmadi.");
+        return;
+      }
+      setSavedMsg("Manzil o'chirildi.");
+      router.refresh();
+    } catch {
+      setErrMsg("Server bilan aloqa uzildi. Manzil o'chirilmadi.");
+    }
   };
 
   return (

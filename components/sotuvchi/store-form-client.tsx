@@ -48,10 +48,16 @@ export function StoreFormClient({
       return;
     }
 
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      setError("Logotip JPEG, PNG yoki WebP bo'lishi va 5 MB dan oshmasligi kerak.");
+      e.target.value = "";
+      return;
+    }
+
     setUploading(true);
     setError(null);
     try {
-      const ext = file.name.split(".").pop() || "jpg";
+      const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
       const filePath = `${userId}/logo-${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("store-logos")
@@ -64,6 +70,8 @@ export function StoreFormClient({
 
       const { data: pub } = supabase.storage.from("store-logos").getPublicUrl(filePath);
       setLogoUrl(pub.publicUrl);
+    } catch (uploadError: unknown) {
+      setError(uploadError instanceof Error ? uploadError.message : "Logotip yuklashda xatolik yuz berdi.");
     } finally {
       setUploading(false);
     }

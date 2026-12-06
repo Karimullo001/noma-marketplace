@@ -112,25 +112,33 @@ export function ProductDetailClient({
       } else {
         setFeedback({ ok: true, text: "Mahsulot savatingizga qo'shildi!" });
       }
+    } catch {
+      setFeedback({ ok: false, text: "Server bilan aloqa uzildi. Savat yangilanmadi." });
     } finally {
       setSubmitting(false);
     }
   };
 
   const toggleFavorite = async () => {
-    const res = await fetch("/api/xaridor/favorites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ product_id: product.id }),
-    });
-    if (res.status === 401) {
-      router.push("/xaridor/kirish");
-      return;
-    }
-    if (res.ok) {
-      const data = await res.json();
+    try {
+      const res = await fetch("/api/xaridor/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: product.id }),
+      });
+      if (res.status === 401) {
+        router.push("/xaridor/kirish");
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ ok: false, text: data.error || "Saralanganlarga qo'shib bo'lmadi." });
+        return;
+      }
       setFavorited(Boolean(data.favorited));
       router.refresh();
+    } catch {
+      setFeedback({ ok: false, text: "Server bilan aloqa uzildi. Qayta urinib ko'ring." });
     }
   };
 
