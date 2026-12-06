@@ -188,7 +188,7 @@ export default async function XaridorHomePage() {
         </div>
       )}
 
-      {/* Image 1 "{t("newProducts")}" 2-Column Grid */}
+      {/* New arrivals product grid */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black text-[#0F172A]">Yangi tovarlar</h2>
@@ -215,7 +215,7 @@ export default async function XaridorHomePage() {
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-black text-[#0F172A]">
-              {discountProducts.length > 0 ? "{t("discounts")}" : "{t("popularProducts")}"}
+              {discountProducts.length > 0 ? t("discounts") : t("popularProducts")}
             </h2>
             <Link
               href={discountProducts.length > 0 ? "/xaridor/katalog?discount=1" : "/xaridor/katalog?sort=popular"}
@@ -260,7 +260,7 @@ export default async function XaridorHomePage() {
           </div>
           <div className="min-w-0">
             <p className="text-sm font-black truncate">
-              {stores.length} ta faol do&apos;kon
+              {stores.length} {t("activeStores")}
             </p>
             <p className="text-[11px] text-slate-300 truncate">
 Tasdiqlangan do&apos;konlar va mahsulotlar

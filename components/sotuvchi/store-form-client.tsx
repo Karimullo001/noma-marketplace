@@ -313,7 +313,7 @@ export function StoreFormClient({
         disabled={saving}
         className="w-full py-3.5 rounded-xl bg-accent hover:bg-accent-700 text-white text-sm font-bold transition disabled:opacity-50"
       >
-        {saving ? t("saving") : existingStore ? "O'zgarishlarni saqlash" : "Do'konni ishga tushirish"}
+        {saving ? t("saving") : existingStore ? t("storeSaveChanges") : t("launchStore")}
       </button>
     </form>
   );
