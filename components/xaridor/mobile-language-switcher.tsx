@@ -1,6 +1,7 @@
 "use client";
 
-import { Globe } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Check, ChevronUp, Globe, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/components/shared/locale-provider";
 import type { Locale } from "@/lib/i18n";
@@ -15,8 +16,22 @@ const languages = [
 export function MobileLanguageSwitcher() {
   const { locale, setLocale, t } = useLocale();
   const router = useRouter();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const dialogId = useId();
+  const titleId = useId();
+  const active = languages.find(({ value }) => value === locale) ?? languages[0];
+
+  function openPicker() {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    setIsOpen(true);
+    dialog.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  }
 
   function selectLanguage(value: Locale) {
+    dialogRef.current?.close();
     if (value === locale) return;
     setLocale(value);
     telegramSelectionChanged();
@@ -25,33 +40,60 @@ export function MobileLanguageSwitcher() {
   }
 
   return (
-    <fieldset className="flex min-w-0 items-center justify-between gap-2 rounded-[1.2rem] border border-[#E3D6C6] bg-[#F6EFE5] py-0.5 pl-3 pr-0.5">
-      <legend className="sr-only">{t("language")}</legend>
-      <span aria-hidden="true" className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#29483A]">
-        <Globe className="h-4 w-4 shrink-0" />
-        <span className="truncate">{t("language")}</span>
-      </span>
-      <div className="grid shrink-0 grid-cols-3 gap-0.5 rounded-2xl bg-[#FFFBF6] p-0.5">
-        {languages.map(({ value, code, label }) => (
-          <label key={value} className="relative block cursor-pointer">
-            <input
-              type="radio"
-              name="noma-mobile-language"
-              value={value}
-              checked={locale === value}
-              onChange={() => selectLanguage(value)}
-              className="peer sr-only"
-            />
-            <span
-              aria-hidden="true"
-              className="grid h-11 min-w-11 place-items-center rounded-[.85rem] text-xs font-bold tracking-wide text-[#46564D] motion-safe:transition-colors peer-checked:bg-[#203E33] peer-checked:text-white peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-[#A96738]"
+    <>
+      <button
+        type="button"
+        aria-label={`${t("language")}: ${active.label}`}
+        aria-haspopup="dialog"
+        aria-controls={dialogId}
+        aria-expanded={isOpen}
+        onClick={openPicker}
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E0D4C5] bg-[#FFFBF6] px-2.5 text-[11px] font-bold tracking-wide text-[#29483A] shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#395748]"
+      >
+        <Globe aria-hidden="true" className="h-3.5 w-3.5" />
+        {active.code}
+        <ChevronUp aria-hidden="true" className="h-3 w-3" />
+      </button>
+
+      <dialog
+        id={dialogId}
+        ref={dialogRef}
+        aria-labelledby={titleId}
+        onClose={() => setIsOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialogRef.current?.close();
+        }}
+        className="fixed inset-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 m-0 w-[calc(100%-1.5rem)] max-w-64 overflow-y-auto overscroll-contain rounded-[1.25rem] border border-[#E0D4C5] bg-[#FFFBF6] p-0 text-[#203E33] shadow-xl backdrop:bg-black/25"
+      >
+        <div className="p-2.5">
+          <div className="flex items-center justify-between gap-2 pb-1 pl-2.5">
+            <h2 id={titleId} className="text-sm font-bold">{t("language")}</h2>
+            <button
+              type="button"
+              aria-label={t("close")}
+              onClick={() => dialogRef.current?.close()}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#46564D] hover:bg-[#F1E8DC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#395748]"
             >
-              {code}
-            </span>
-            <span lang={value} className="sr-only">{label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="space-y-1">
+            {languages.map(({ value, code, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={value === locale}
+                onClick={() => selectLanguage(value)}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm font-semibold text-[#203E33] hover:bg-[#F1E8DC] aria-pressed:bg-[#E5EEE7] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#395748]"
+              >
+                <span aria-hidden="true" className="w-8 text-xs font-bold tracking-wide text-[#526257]">{code}</span>
+                <span lang={value} className="flex-1">{label}</span>
+                {value === locale && <Check aria-hidden="true" className="h-4 w-4" />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }
