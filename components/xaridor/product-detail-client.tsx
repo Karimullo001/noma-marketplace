@@ -119,6 +119,7 @@ export function ProductDetailClient({
       return;
     }
 
+    telegramImpact("medium");
     setCartAdded(false);
     setSubmitting(true);
     setFeedback(null);
