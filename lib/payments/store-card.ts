@@ -10,7 +10,7 @@ export function omitObjectKeys<T extends object, K extends string>(
   value: T,
   keys: readonly K[]
 ): Omit<T, Extract<K, keyof T>> {
-  const safe: Record<string, unknown> = { ...value };
+  const safe = { ...value } as unknown as Record<string, unknown>;
   for (const key of keys) delete safe[key];
   return safe as Omit<T, Extract<K, keyof T>>;
 }
