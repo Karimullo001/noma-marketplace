@@ -22,12 +22,23 @@ export async function POST(req: NextRequest) {
     }
 
     const update: TelegramUpdate = await req.json();
+    if (!Number.isSafeInteger(update.update_id) || update.update_id < 0) {
+      return NextResponse.json({ error: "Invalid update ID" }, { status: 400 });
+    }
     updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("seller", update.update_id);
       if (!claimed) {
         return NextResponse.json({ ok: true, duplicate: true });
       }
+    }
+
+    // Marketplace bots handle personal account and order data only in private chats.
+    const incoming = update.callback_query?.message ?? update.message;
+    const sender = update.callback_query?.from ?? update.message?.from;
+    if (!incoming || incoming.chat.type !== "private" || !sender || String(incoming.chat.id) !== String(sender.id)) {
+      if (update.callback_query) await answerTelegramCallbackQuery("seller", update.callback_query.id);
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true, ignored: true }));
     }
 
     // 1. Handle Callback Queries (e.g., Qabul qilish, Rad etish, Status o'zgartirish)
@@ -230,7 +241,7 @@ async function handleSellerLowStock(chatId: string | number, telegramId?: number
   }
 
   // Find products of this store with low stock variants (<= 3)
-  const { data: variants } = await admin
+  const { data: variants, error: variantsError } = await admin
     .from("product_variants")
     .select("id, size, color, stock_quantity, product:products!inner(name, store_id)")
     .eq("product.store_id", storeObj.id)
@@ -238,6 +249,7 @@ async function handleSellerLowStock(chatId: string | number, telegramId?: number
     .order("stock_quantity", { ascending: true })
     .limit(10);
 
+  if (variantsError) throw new Error("Seller stock lookup failed");
   if (!variants || variants.length === 0) {
     await sendTelegramMessage("seller", chatId, {
       text: `✅ <b>Omboringizda barcha tovarlar yetarli miqdorda mavjud!</b>\n\nDo'kon: ${storeObj.name}`,
