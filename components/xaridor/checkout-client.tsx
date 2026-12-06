@@ -323,7 +323,7 @@ export function CheckoutClient({
 
         {!cardPaymentAvailable && (
           <p className="text-[11px] leading-relaxed text-slate-500">
-            Savatdagi barcha do&apos;konlar karta o'tkazmasini qabul qilish uchun rekvizit kiritmagan. Naqd pul usuli mavjud.
+            Savatdagi barcha do&apos;konlar karta oʻtkazmasini qabul qilish uchun rekvizit kiritmagan. Naqd pul usuli mavjud.
           </p>
         )}
 

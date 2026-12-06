@@ -1137,9 +1137,9 @@ export default function SellerMiniAppPage() {
 
             <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-3 space-y-2.5">
               <div>
-                <h3 className="text-xs font-black text-primary">Karta o'tkazmasi rekvizitlari</h3>
+                <h3 className="text-xs font-black text-primary">Karta oʻtkazmasi rekvizitlari</h3>
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-600">
-                  Xaridor buyurtmani qabul qilganingizdan keyin rekvizitlarni ko'radi. CVV, PIN yoki SMS-kod kiritmang.
+                  Xaridor buyurtmani qabul qilganingizdan keyin rekvizitlarni ko&apos;radi. CVV, PIN yoki SMS-kod kiritmang.
                 </p>
               </div>
               <div>
