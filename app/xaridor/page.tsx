@@ -2,12 +2,12 @@ import React from "react";
 import { cookies } from "next/headers";
 import { parseLocale, translate, translateCategory } from "@/lib/i18n";
 import Link from "next/link";
-import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Shirt } from "lucide-react";
+import { ArrowRight, Search, Heart, ShoppingBag, Store as StoreIcon, Shirt } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/xaridor/product-card";
 import { formatPrice } from "@/lib/utils";
 import { getHomepageProductSections } from "@/lib/homepage-products";
-import { NomaLogoMark } from "@/components/shared/noma-logo";
+import { MobileHomeTopbar } from "@/components/xaridor/mobile-home-topbar";
 import type { Category, Product, Store } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -93,28 +93,13 @@ export default async function XaridorHomePage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
-      {/* Image 1 Top Greeting Bar */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <NomaLogoMark dark size={44} />
-          <div className="min-w-0">
-            <p className="text-[11px] text-slate-400 font-medium truncate">
-              {t("helloPrefix")}, {greetingName}
-            </p>
-            <h1 className="text-lg font-black text-[#0F172A] leading-tight">
-              {t("welcome")}
-            </h1>
-          </div>
-        </div>
-
-        <Link
-          href="/xaridor/buyurtmalar"
-          aria-label={t("notifications")}
-          className="noma-glass-control w-11 h-11 rounded-full flex items-center justify-center text-[#0F172A] shrink-0"
-        >
-          <Bell className="w-5 h-5" />
-        </Link>
-      </div>
+      {/* Mobile greeting bar morphs into a restrained glass header on scroll. */}
+      <MobileHomeTopbar
+        greetingPrefix={t("helloPrefix")}
+        greetingName={greetingName}
+        welcomeText={t("welcome")}
+        notificationLabel={t("notifications")}
+      />
 
       {/* Image 1 Pill Search Bar */}
       <form action="/xaridor/katalog" method="GET" className="relative md:hidden">
