@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -40,7 +40,28 @@ export function XaridorHeader({
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
   const city = APP_CONFIG.defaultCity;
+
+  useEffect(() => {
+    let frame: number | null = null;
+
+    const updateScrollState = () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        setHeaderScrolled(window.scrollY > 40);
+      });
+    };
+
+    updateScrollState();
+    window.addEventListener("scroll", updateScrollState, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", updateScrollState);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, []);
   const { t, locale } = useLocale();
 
   const mainCategories = categories.filter((c) => !c.parent_id);
@@ -62,7 +83,7 @@ export function XaridorHeader({
   };
 
   return (
-    <header className="sticky top-0 z-40 noma-glass-header">
+    <header className={`sticky top-0 z-40 noma-glass-header ${headerScrolled ? "is-scrolled" : ""}`}>
       {/* Top utility bar */}
       <div className="noma-glass-topbar text-white text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-end">
