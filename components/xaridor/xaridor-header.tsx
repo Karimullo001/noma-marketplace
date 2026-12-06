@@ -21,6 +21,7 @@ import { createClient } from "@/lib/supabase/client";
 import { APP_CONFIG } from "@/lib/config";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
+import { translateCategory } from "@/lib/i18n";
 import type { Category, Profile } from "@/types/database";
 
 interface XaridorHeaderProps {
@@ -40,7 +41,7 @@ export function XaridorHeader({
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const city = APP_CONFIG.defaultCity;
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
 
   const mainCategories = categories.filter((c) => !c.parent_id);
 
@@ -100,7 +101,7 @@ export function XaridorHeader({
                 type="submit"
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-accent hover:bg-accent-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition"
               >
-                Qidirish
+                {t("search")}
               </button>
             </div>
           </form>
@@ -171,7 +172,7 @@ export function XaridorHeader({
               type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
               className="md:hidden p-2 rounded-xl text-primary hover:bg-muted"
-              aria-label="Menyu"
+              aria-label={t("menu")}
             >
               {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -184,7 +185,7 @@ export function XaridorHeader({
             href="/xaridor/katalog"
             className="px-3.5 py-1.5 rounded-full bg-primary text-white whitespace-nowrap hover:bg-primary-800 transition"
           >
-            Barcha mahsulotlar
+            {t("allProducts")}
           </Link>
           {mainCategories.map((cat) => (
             <Link
@@ -192,7 +193,7 @@ export function XaridorHeader({
               href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
               className="px-3.5 py-1.5 rounded-full bg-white border border-border text-primary hover:border-accent hover:text-accent whitespace-nowrap transition"
             >
-              {cat.name}
+              {translateCategory(locale, cat.slug, cat.name)}
             </Link>
           ))}
         </nav>
@@ -213,7 +214,7 @@ export function XaridorHeader({
                 type="submit"
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-accent text-white text-xs font-semibold px-3 py-1.5 rounded-lg"
               >
-                Izlash
+                {t("search")}
               </button>
             </form>
 
@@ -223,7 +224,7 @@ export function XaridorHeader({
                 onClick={() => setMobileOpen(false)}
                 className="px-3 py-1.5 rounded-full bg-primary text-white text-xs font-semibold"
               >
-                Katalog
+                {t("catalog")}
               </Link>
               {mainCategories.map((cat) => (
                 <Link
@@ -241,14 +242,14 @@ export function XaridorHeader({
               <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
                 <div className="flex gap-3">
                   <Link href="/xaridor/buyurtmalar" onClick={() => setMobileOpen(false)} className="font-semibold text-accent">
-                    Buyurtmalarim
+                    {t("myOrders")}
                   </Link>
                   <Link href="/xaridor/profil" onClick={() => setMobileOpen(false)} className="font-semibold text-primary">
-                    Profil
+                    {t("profile")}
                   </Link>
                 </div>
                 <button onClick={handleLogout} className="text-rose-600 font-semibold">
-                  Chiqish
+                  {t("logout")}
                 </button>
               </div>
             )}
