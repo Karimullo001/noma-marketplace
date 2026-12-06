@@ -25,7 +25,6 @@ export function ProfileClient({
 
   const [label, setLabel] = useState("Uy");
   const [location, setLocation] = useState<SelectedLocation | null>(null);
-  const [addrPhone, setAddrPhone] = useState(profile.phone || "+998");
 
   const [compSubject, setCompSubject] = useState("");
   const [compDesc, setCompDesc] = useState("");
@@ -95,7 +94,7 @@ export function ProfileClient({
           : "",
         latitude: location?.latitude ?? null,
         longitude: location?.longitude ?? null,
-        phone: addrPhone,
+        phone: phone.trim(),
       }),
     });
     const data = await res.json();
@@ -222,7 +221,7 @@ export function ProfileClient({
 
         <form onSubmit={addAddress} className="pt-3 border-t border-border space-y-3">
           <h3 className="text-xs font-bold text-primary">Yangi manzil qo&apos;shish</h3>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
             <input
               type="text"
               value={label}
@@ -230,15 +229,8 @@ export function ProfileClient({
               placeholder="Uy / Ishxona"
               className="h-9 rounded-lg border border-border px-3 text-xs bg-background"
             />
-            <input
-              type="tel"
-              required
-              value={addrPhone}
-              onChange={(e) => setAddrPhone(e.target.value)}
-              placeholder="+998901234567"
-              className="h-9 rounded-lg border border-border px-3 text-xs font-mono bg-background"
-            />
           </div>
+          <p className="text-[11px] text-muted-foreground">Manzil uchun telefon: {phone.trim() || "Shaxsiy ma&apos;lumotlarda telefon kiriting"}</p>
           <LocationPicker value={location} onChange={setLocation} height={220} />
           {!location && <p className="text-[11px] text-rose-600">Saqlash uchun xaritadan joyni belgilang.</p>}
           <button type="submit" className="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold">
@@ -280,7 +272,7 @@ export function ProfileClient({
                   subject: compSubject,
                   description: compDesc,
                   target_type: "platform",
-                  phone: phone || addrPhone,
+                  phone: phone || profile.phone || "",
                 }),
               });
               const data = await res.json().catch(() => ({}));
