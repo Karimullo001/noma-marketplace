@@ -83,7 +83,7 @@ export function SellerSidebar({ store }: { store: Store }) {
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                   active
-                    ? "bg-accent text-white shadow-sm"
+                    ? "bg-primary text-white"
                     : "text-primary hover:bg-muted"
                 }`}
               >
