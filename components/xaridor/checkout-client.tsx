@@ -19,6 +19,7 @@ import { formatPrice } from "@/lib/utils";
 import { APP_CONFIG } from "@/lib/config";
 import { LocationPicker, type SelectedLocation } from "@/components/shared/location-picker";
 import type { Address, CartItem, Profile, Store } from "@/types/database";
+import { useLocale } from "@/components/shared/locale-provider";
 
 interface CreatedOrderSummary {
   id: string;
@@ -39,6 +40,7 @@ export function CheckoutClient({
   cardPaymentAvailable?: boolean;
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const defaultAddr = addresses.find((a) => a.is_default) || addresses[0];
 
   const [customerName, setCustomerName] = useState(profile.full_name || "");
@@ -153,7 +155,7 @@ export function CheckoutClient({
           <CheckCircle2 className="w-8 h-8" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-xl font-black text-[#0F172A]">Buyurtmalaringiz yuborildi!</h2>
+          <h2 className="text-xl font-black text-[#0F172A]">{t("checkoutSuccess")}</h2>
           <p className="text-xs text-slate-500">
             Buyurtmangiz do&apos;konga yuborildi. Sotuvchi tasdiqlaganidan so&apos;ng sizga xabar beriladi.
           </p>
@@ -198,22 +200,22 @@ export function CheckoutClient({
 
       {/* Image 5 Card 1: Contact info */}
       <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3.5">
-        <h2 className="text-base font-black text-[#0F172A]">Aloqa ma&apos;lumotlari</h2>
+        <h2 className="text-base font-black text-[#0F172A]">{t("checkoutContact")}</h2>
 
         <div>
-          <label className="text-xs font-medium text-slate-500 block mb-1">Ism familiya *</label>
+          <label className="text-xs font-medium text-slate-500 block mb-1">{t("profileFullName")} *</label>
           <input
             type="text"
             required
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="Ismingiz"
+            placeholder={t("profileFullName")}
             className="w-full h-11 rounded-xl bg-[#ECEEF2] px-3.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
           />
         </div>
 
         <div>
-          <label className="text-xs font-medium text-slate-500 block mb-1">Telefon *</label>
+          <label className="text-xs font-medium text-slate-500 block mb-1">{t("profilePhone")} *</label>
           <input
             type="tel"
             required
@@ -227,7 +229,7 @@ export function CheckoutClient({
 
       {/* Image 5 Card 2: Fulfillment Method (Delivery / Pickup) */}
       <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3.5">
-        <h2 className="text-base font-black text-[#0F172A]">Olish usuli</h2>
+        <h2 className="text-base font-black text-[#0F172A]">{t("fulfillment")}</h2>
 
         <div className="grid grid-cols-2 p-1 rounded-xl bg-[#ECEEF2]">
           <button
@@ -240,7 +242,7 @@ export function CheckoutClient({
             }`}
           >
             <Truck className="w-4 h-4" />
-            <span>Yetkazib berish</span>
+            <span>{t("delivery")}</span>
           </button>
           <button
             type="button"
@@ -252,32 +254,32 @@ export function CheckoutClient({
             }`}
           >
             <StoreIcon className="w-4 h-4" />
-            <span>Olib ketish</span>
+            <span>{t("pickup")}</span>
           </button>
         </div>
 
         {fulfillmentType === "delivery" ? (
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-500 block">Yetkazib berish joyi *</label>
+            <label className="text-xs font-medium text-slate-500 block">{t("deliveryLocation")} *</label>
             <LocationPicker value={coords} onChange={(point) => { setCoords(point); setError(null); }} height={240} />
             {coords ? (
               <p className="text-[11px] font-medium text-emerald-700">
-                Manzil xaritadan tanlandi: {coords.latitude.toFixed(6)}, {coords.longitude.toFixed(6)}
+                {t("selectedLocation")}: {coords.latitude.toFixed(6)}, {coords.longitude.toFixed(6)}
               </p>
             ) : (
-              <p className="text-[11px] text-rose-600">Buyurtma berish uchun xaritada nuqtani belgilang.</p>
+              <p className="text-[11px] text-rose-600">{t("mapPickRequired")}</p>
             )}
           </div>
         ) : (
           <p className="text-xs text-slate-500 bg-[#F3F5F9] p-3 rounded-xl">
-            Buyurtmangiz do&apos;konda tayyorlangach olib ketish kodi yuboriladi. Yetkazib berish haqi olinmaydi.
+            {t("pickupDetails")}
           </p>
         )}
       </div>
 
       {/* Image 6 Card 3: Payment Method */}
       <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-black text-[#0F172A]">To&apos;lov usuli</h2>
+        <h2 className="text-base font-black text-[#0F172A]">{t("paymentMethod")}</h2>
 
         <button
           type="button"
@@ -307,7 +309,7 @@ export function CheckoutClient({
         >
           <span className="inline-flex items-center gap-2.5">
             <CreditCard className="w-4 h-4 text-[#0F172A]" />
-            Karta oʻtkazmasi
+            {t("cardTransfer")}
           </span>
           <span
             className={`w-5 h-5 rounded-full flex items-center justify-center border ${
@@ -323,17 +325,17 @@ export function CheckoutClient({
 
         {!cardPaymentAvailable && (
           <p className="text-[11px] leading-relaxed text-slate-500">
-            Savatdagi barcha do&apos;konlar karta oʻtkazmasini qabul qilish uchun rekvizit kiritmagan. Naqd pul usuli mavjud.
+            {t("cardPaymentUnavailable")}
           </p>
         )}
 
         <div>
-          <label className="text-xs font-medium text-slate-500 block mb-1">Izoh (ixtiyoriy)</label>
+          <label className="text-xs font-medium text-slate-500 block mb-1">{t("optionalComment")}</label>
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Kuryer uchun izoh..."
+            placeholder={t("courierCommentPlaceholder")}
             className="w-full h-11 rounded-xl bg-[#ECEEF2] px-3.5 text-sm text-[#0F172A] focus:outline-none"
           />
         </div>
@@ -346,14 +348,14 @@ export function CheckoutClient({
             className="mt-0.5 rounded border-slate-300"
           />
           <span>
-            <strong>Ommaviy Oferta</strong> shartlariga roziman: buyurtmani sababsiz qabul qilmasam, yetkazib berish xarajatini qoplash majburiyatini olaman.
+            <strong>{t("publicOffer")}</strong> {t("offerTerms")}
           </span>
         </label>
       </div>
 
       {/* Image 6 Card 4: Order Summary */}
       <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-black text-[#0F172A]">Buyurtma</h2>
+        <h2 className="text-base font-black text-[#0F172A]">{t("orderSummary")}</h2>
 
         <div className="space-y-2.5">
           {items.map((item) => {
@@ -385,11 +387,11 @@ export function CheckoutClient({
 
         <div className="border-t border-slate-100 pt-3 space-y-1.5 text-sm">
           <div className="flex items-center justify-between text-slate-500">
-            <span>Tovarlar</span>
+            <span>{t("goods")}</span>
             <span className="font-semibold text-[#0F172A]">{formatPrice(grandSubtotal)}</span>
           </div>
           <div className="flex items-center justify-between pt-1">
-            <span className="text-base font-black text-[#0F172A]">Jami</span>
+            <span className="text-base font-black text-[#0F172A]">{t("grandTotal")}</span>
             <span className="text-lg font-black text-[#0F172A]">{formatPrice(grandSubtotal)}</span>
           </div>
         </div>
@@ -403,11 +405,11 @@ export function CheckoutClient({
         {submitting ? (
           <>
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Yuborilmoqda...</span>
+            <span>{t("submitting")}</span>
           </>
         ) : (
           <>
-            <span>Buyurtma berish</span>
+            <span>{t("placeOrder")}</span>
             <ArrowRight className="w-4 h-4" />
           </>
         )}

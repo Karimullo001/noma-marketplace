@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { Archive, Edit, Eye, RotateCcw } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import type { Product } from "@/types/database";
+import { useLocale } from "@/components/shared/locale-provider";
 
 export function SellerProductsClient({ products }: { products: Product[] }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,12 +39,12 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
   if (products.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-border p-12 text-center space-y-3">
-        <p className="text-sm font-bold text-primary">Hozircha mahsulotlaringiz yo&apos;q</p>
+        <p className="text-sm font-bold text-primary">{t("noProducts")}</p>
         <Link
           href="/sotuvchi/mahsulot-qoshish"
           className="inline-block px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold"
         >
-          Birinchi mahsulotni qo&apos;shish
+          {t("addFirstProduct")}
         </Link>
       </div>
     );
@@ -60,11 +62,11 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
         <table className="w-full text-left text-xs">
           <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
             <tr>
-              <th className="py-3 px-4">Mahsulot</th>
-              <th className="py-3 px-4">Narx</th>
-              <th className="py-3 px-4">Qoldiq</th>
-              <th className="py-3 px-4">Holat</th>
-              <th className="py-3 px-4 text-right">Amallar</th>
+              <th className="py-3 px-4">{t("product")}</th>
+              <th className="py-3 px-4">{t("price")}</th>
+              <th className="py-3 px-4">{t("stock")}</th>
+              <th className="py-3 px-4">{t("status")}</th>
+              <th className="py-3 px-4 text-right">{t("actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -91,7 +93,7 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
                   <td className="py-3 px-4 font-bold text-primary">
                     {formatPrice(p.discount_price ?? p.base_price)}
                   </td>
-                  <td className="py-3 px-4 font-semibold">{totalStock} dona</td>
+                  <td className="py-3 px-4 font-semibold">{totalStock} {t("pieces")}</td>
                   <td className="py-3 px-4">
                     <div className="space-y-1">
                       <span

@@ -1,4 +1,6 @@
 import React from "react";
+import { cookies } from "next/headers";
+import { parseLocale, translate } from "@/lib/i18n";
 import Link from "next/link";
 import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Shirt } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -11,6 +13,8 @@ import type { Category, Product, Store } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export default async function XaridorHomePage() {
+  const locale = parseLocale(cookies().get("noma_locale")?.value);
+  const t = (key: import("@/lib/i18n").TranslationKey) => translate(locale, key);
   const supabase = await createServerSupabaseClient();
 
   let categories: Category[] = [];
@@ -170,11 +174,11 @@ export default async function XaridorHomePage() {
 
                 <div className="p-4 grid grid-cols-2 gap-3 items-center">
                   <div className="min-w-0 pr-2 border-r border-slate-100">
-                    <p className="text-[11px] text-slate-400 font-medium">Yangi kelgan</p>
+                    <p className="text-[11px] text-slate-400 font-medium">{t("homeNewArrival")}</p>
                     <p className="text-sm font-black text-[#0F172A] truncate">{p.name}</p>
                   </div>
                   <div className="min-w-0 pl-1">
-                    <p className="text-[11px] text-slate-400 font-medium">Narx</p>
+                    <p className="text-[11px] text-slate-400 font-medium">{t("price")}</p>
                     <p className="text-sm font-black text-[#0F172A] truncate">{formatPrice(price)}</p>
                   </div>
                 </div>
@@ -184,18 +188,18 @@ export default async function XaridorHomePage() {
         </div>
       )}
 
-      {/* Image 1 "Yangi tovarlar" 2-Column Grid */}
+      {/* Image 1 "{t("newProducts")}" 2-Column Grid */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black text-[#0F172A]">Yangi tovarlar</h2>
           <Link href="/xaridor/katalog?sort=newest" className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]">
-            Barchasini ko&apos;rish
+            {t("seeAll")}
           </Link>
         </div>
 
         {gridNewArrivals.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200/70 p-8 text-center text-xs text-slate-500">
-            Hozircha yangi mahsulotlar qo&apos;shilmagan.
+            {t("noNewProducts")}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
@@ -211,7 +215,7 @@ export default async function XaridorHomePage() {
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-black text-[#0F172A]">
-              {discountProducts.length > 0 ? "Chegirmalar" : "Ommabop tovarlar"}
+              {discountProducts.length > 0 ? "{t("discounts")}" : "{t("popularProducts")}"}
             </h2>
             <Link
               href={discountProducts.length > 0 ? "/xaridor/katalog?discount=1" : "/xaridor/katalog?sort=popular"}
@@ -238,8 +242,8 @@ export default async function XaridorHomePage() {
             <Shirt className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-sm font-black text-[#0F172A]">NOMA AI Stilist</p>
-            <p className="text-[11px] text-slate-500">Tadbir va didingizga mos tayyor obraz yig&apos;ing</p>
+            <p className="text-sm font-black text-[#0F172A]">{t("aiStylistTitle")}</p>
+            <p className="text-[11px] text-slate-500">{t("aiStylistDescription")}</p>
           </div>
         </div>
         <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />

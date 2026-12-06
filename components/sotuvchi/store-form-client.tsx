@@ -6,6 +6,7 @@ import { Upload, Check, AlertCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { APP_CONFIG } from "@/lib/config";
 import type { Store } from "@/types/database";
+import { useLocale } from "@/components/shared/locale-provider";
 
 export function StoreFormClient({
   userId,
@@ -21,6 +22,7 @@ export function StoreFormClient({
   redirectToAfterSave?: string;
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [name, setName] = useState(existingStore?.name || "");
   const [description, setDescription] = useState(existingStore?.description || "");
   const [address, setAddress] = useState(existingStore?.address || "");
@@ -140,7 +142,7 @@ export function StoreFormClient({
           )}
         </div>
         <div className="space-y-1">
-          <label className="text-xs font-bold text-primary block">Do&apos;kon logotipi</label>
+          <label className="text-xs font-bold text-primary block">{t("storeLogo")}</label>
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -154,18 +156,18 @@ export function StoreFormClient({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="text-xs font-semibold text-primary block mb-1">Do&apos;kon nomi *</label>
+          <label className="text-xs font-semibold text-primary block mb-1">{t("storeName")}</label>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Masalan: Chorsu Moda"
+            placeholder={t("storeNamePlaceholder")}
             className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
           />
         </div>
         <div>
-          <label className="text-xs font-semibold text-primary block mb-1">Telefon raqami *</label>
+          <label className="text-xs font-semibold text-primary block mb-1">{t("profilePhone")} *</label>
           <input
             type="tel"
             required
@@ -179,18 +181,18 @@ export function StoreFormClient({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="text-xs font-semibold text-primary block mb-1">Yo&apos;nalishi *</label>
+          <label className="text-xs font-semibold text-primary block mb-1">{t("storeCategory")}</label>
           <input
             type="text"
             required
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            placeholder="Erkaklar, ayollar, poyabzal..."
+            placeholder={t("storeCategoryPlaceholder")}
             className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
           />
         </div>
         <div>
-          <label className="text-xs font-semibold text-primary block mb-1">Shahar *</label>
+          <label className="text-xs font-semibold text-primary block mb-1">{t("city")}</label>
           <select
             value={city}
             onChange={(e) => setCity(e.target.value)}
@@ -204,32 +206,32 @@ export function StoreFormClient({
       </div>
 
       <div>
-        <label className="text-xs font-semibold text-primary block mb-1">Do&apos;kon manzili *</label>
+        <label className="text-xs font-semibold text-primary block mb-1">{t("storeAddress")}</label>
         <input
           type="text"
           required
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          placeholder="Namangan sh., Boburshoh ko'chasi, ..."
+          placeholder={t("storeAddressPlaceholder")}
           className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-background"
         />
       </div>
 
       <div>
-        <label className="text-xs font-semibold text-primary block mb-1">Do&apos;kon haqida qisqacha *</label>
+        <label className="text-xs font-semibold text-primary block mb-1">{t("storeDescription")}</label>
         <textarea
           required
           rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Do'koningizdagi kiyimlar va yetkazib berish shartlari haqida..."
+          placeholder={t("storeDescriptionPlaceholder")}
           className="w-full rounded-xl border border-border p-3 text-sm bg-background"
         />
       </div>
 
       <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 space-y-3">
         <div>
-          <h3 className="text-sm font-bold text-primary">Karta orqali to&apos;lov rekvizitlari</h3>
+          <h3 className="text-sm font-bold text-primary">{t("cardPaymentDetails")}</h3>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
             Xaridor buyurtma berib, siz uni qabul qilganingizdan keyin rekvizitlarni ko&apos;radi.
             CVV, PIN va SMS-kod kiritmang.
@@ -237,7 +239,7 @@ export function StoreFormClient({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-semibold text-primary block mb-1">16 xonali karta raqami</label>
+            <label className="text-xs font-semibold text-primary block mb-1">{t("cardNumber16")}</label>
             <input
               type="text"
               inputMode="numeric"
@@ -253,7 +255,7 @@ export function StoreFormClient({
             />
           </div>
           <div>
-            <label className="text-xs font-semibold text-primary block mb-1">Karta egasining F.I.Sh.</label>
+            <label className="text-xs font-semibold text-primary block mb-1">{t("cardOwner")}</label>
             <input
               type="text"
               autoComplete="off"
@@ -263,7 +265,7 @@ export function StoreFormClient({
                 setCardHolderName(e.target.value);
                 setClearPaymentCard(false);
               }}
-              placeholder="ALI VALIYEV"
+              placeholder={t("cardHolderPlaceholder")}
               className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-white"
             />
           </div>
@@ -278,14 +280,14 @@ export function StoreFormClient({
             }}
             className="text-[11px] font-semibold text-rose-700 hover:underline"
           >
-            Karta rekvizitlarini olib tashlash
+            {t("removeCardDetails")}
           </button>
         )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="text-xs font-semibold text-primary block mb-1">Telegram (ixtiyoriy)</label>
+          <label className="text-xs font-semibold text-primary block mb-1">{t("telegramOptional")}</label>
           <input
             type="text"
             value={telegram}
@@ -295,7 +297,7 @@ export function StoreFormClient({
           />
         </div>
         <div>
-          <label className="text-xs font-semibold text-primary block mb-1">Instagram (ixtiyoriy)</label>
+          <label className="text-xs font-semibold text-primary block mb-1">{t("instagramOptional")}</label>
           <input
             type="text"
             value={instagram}
@@ -311,7 +313,7 @@ export function StoreFormClient({
         disabled={saving}
         className="w-full py-3.5 rounded-xl bg-accent hover:bg-accent-700 text-white text-sm font-bold transition disabled:opacity-50"
       >
-        {saving ? "Saqlanmoqda..." : existingStore ? "O'zgarishlarni saqlash" : "Do'konni ishga tushirish"}
+        {saving ? t("saving") : existingStore ? "O'zgarishlarni saqlash" : "Do'konni ishga tushirish"}
       </button>
     </form>
   );

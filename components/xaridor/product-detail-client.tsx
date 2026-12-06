@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { formatPrice, formatDateTashkent } from "@/lib/utils";
 import type { Product, ProductVariant, Review } from "@/types/database";
+import { useLocale } from "@/components/shared/locale-provider";
 
 interface ProductDetailClientProps {
   product: Product;
@@ -28,6 +29,7 @@ export function ProductDetailClient({
   initialFavorited,
 }: ProductDetailClientProps) {
   const router = useRouter();
+  const { t } = useLocale();
   const variants = product.variants || [];
   const inStockVariants = variants.filter((v) => v.stock_quantity > 0);
   const uniqueSizes = Array.from(new Set(variants.map((v) => v.size)));
@@ -229,7 +231,7 @@ export function ProductDetailClient({
           {/* Size Selection */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-primary">O&apos;lchamni tanlang:</span>
+              <span className="font-bold text-primary">{t("chooseSize")}</span>
               <span className="text-muted-foreground">{selectedSize || "Tanlanmagan"}</span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -260,7 +262,7 @@ export function ProductDetailClient({
           {/* Color Selection */}
           {variantsForSize.length > 0 && (
             <div className="space-y-2">
-              <span className="text-xs font-bold text-primary block">Rang va ombor qoldig&apos;i:</span>
+              <span className="text-xs font-bold text-primary block">{t("colorAndStock")}</span>
               <div className="flex flex-wrap gap-2">
                 {variantsForSize.map((v) => {
                   const outOfStock = v.stock_quantity <= 0;
@@ -298,7 +300,7 @@ export function ProductDetailClient({
 
           {/* Quantity & Actions */}
           <div className="flex items-center gap-4">
-            <span className="text-xs font-bold text-primary">Miqdor:</span>
+            <span className="text-xs font-bold text-primary">{t("quantity")}</span>
             <div className="inline-flex items-center border border-border rounded-xl bg-white">
               <button
                 type="button"
@@ -374,19 +376,19 @@ export function ProductDetailClient({
               </div>
               <div className="pt-2 border-t border-border text-[11px] text-muted-foreground flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>Yetkazib berish do&apos;kon tomonidan mustaqil tashkil etiladi.</span>
+                <span>{t("deliveryByStore")}</span>
               </div>
             </div>
           )}
 
           <div className="space-y-2 pt-2 border-t border-border">
-            <h2 className="text-sm font-bold text-primary">Mahsulot haqida</h2>
+            <h2 className="text-sm font-bold text-primary">{t("productAbout")}</h2>
             <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">
               {product.description}
             </p>
             {product.material && (
               <p className="text-xs text-primary">
-                <strong>Mato tarkibi:</strong> {product.material}
+                <strong>{t("material")}</strong> {product.material}
               </p>
             )}
           </div>
@@ -397,7 +399,7 @@ export function ProductDetailClient({
       <section className="pt-8 border-t border-border space-y-4">
         <h2 className="text-lg font-bold text-primary">Xaridorlar sharhlari ({reviews.length})</h2>
         {reviews.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Hozircha sharhlar qoldirilmagan.</p>
+          <p className="text-xs text-muted-foreground">{t("reviewsEmpty")}</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {reviews.map((r) => (

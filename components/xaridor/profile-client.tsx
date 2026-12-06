@@ -6,6 +6,7 @@ import { MapPin, Trash2, Check, Camera, ExternalLink } from "lucide-react";
 import { APP_CONFIG } from "@/lib/config";
 import type { Address, Profile } from "@/types/database";
 import { LocationPicker, type SelectedLocation } from "@/components/shared/location-picker";
+import { useLocale } from "@/components/shared/locale-provider";
 
 export function ProfileClient({
   profile,
@@ -15,6 +16,7 @@ export function ProfileClient({
   addresses: Address[];
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [fullName, setFullName] = useState(profile.full_name || "");
   const [phone, setPhone] = useState(profile.phone || "");
   const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url || "");
@@ -164,14 +166,14 @@ export function ProfileClient({
             {profile.telegram_username ? `@${profile.telegram_username}` : profile.email || "NOMA Market"}
           </p>
           <p className="text-[11px] text-slate-400 mt-1">
-            {avatarUploading ? "Rasm yuklanmoqda..." : "Rasm ustiga bosing — galereyadan almashtiring"}
+            {avatarUploading ? t("uploadingAvatar") : t("avatarChangeHint")}
           </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <form id="profile-editor" onSubmit={saveProfile} className="bg-white rounded-2xl border border-border p-6 space-y-4">
-        <h2 className="text-base font-bold text-primary">Shaxsiy ma&apos;lumotlar</h2>
+        <h2 className="text-base font-bold text-primary">{t("profilePersonalInfo")}</h2>
         {savedMsg && (
           <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs inline-flex items-center gap-1.5">
             <Check className="w-4 h-4" /> {savedMsg}
@@ -179,7 +181,7 @@ export function ProfileClient({
         )}
         {errMsg && <div className="p-2.5 rounded-xl bg-rose-50 text-rose-800 text-xs">{errMsg}</div>}
         <div>
-          <label className="text-xs font-semibold block mb-1">Ism familiya</label>
+          <label className="text-xs font-semibold block mb-1">{t("profileFullName")}</label>
           <input
             type="text"
             required
@@ -189,7 +191,7 @@ export function ProfileClient({
           />
         </div>
         <div>
-          <label className="text-xs font-semibold block mb-1">Telefon raqami</label>
+          <label className="text-xs font-semibold block mb-1">{t("profilePhone")}</label>
           <input
             type="tel"
             value={phone}
@@ -207,10 +209,10 @@ export function ProfileClient({
       </form>
 
       <div className="bg-white rounded-2xl border border-border p-6 space-y-4">
-        <h2 className="text-base font-bold text-primary">Saqlangan manzillar</h2>
+        <h2 className="text-base font-bold text-primary">{t("profileSavedAddresses")}</h2>
         <div className="space-y-2">
           {addresses.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Saqlangan manzil yo&apos;q.</p>
+            <p className="text-xs text-muted-foreground">{t("noSavedAddresses")}</p>
           ) : (
             addresses.map((a) => (
               <div key={a.id} className="p-3 rounded-xl bg-muted/50 border border-border flex items-center justify-between text-xs">
@@ -226,11 +228,11 @@ export function ProfileClient({
                       rel="noreferrer"
                       className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-accent"
                     >
-                      Xaritada ko&apos;rish <ExternalLink className="h-3 w-3" />
+                      {t("viewOnMap")} <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
-                <button type="button" onClick={() => deleteAddress(a.id)} className="text-muted-foreground hover:text-rose-600">
+                <button type="button" aria-label={t("deleteAddress")} onClick={() => deleteAddress(a.id)} className="text-muted-foreground hover:text-rose-600">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -239,21 +241,21 @@ export function ProfileClient({
         </div>
 
         <form onSubmit={addAddress} className="pt-3 border-t border-border space-y-3">
-          <h3 className="text-xs font-bold text-primary">Yangi manzil qo&apos;shish</h3>
+          <h3 className="text-xs font-bold text-primary">{t("newAddress")}</h3>
           <div className="space-y-2">
             <input
               type="text"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Uy / Ishxona"
+              placeholder={t("homeWorkPlaceholder")}
               className="h-9 rounded-lg border border-border px-3 text-xs bg-background"
             />
           </div>
-          <p className="text-[11px] text-muted-foreground">Manzil uchun telefon: {phone.trim() || "Shaxsiy ma’lumotlarda telefon kiriting"}</p>
+          <p className="text-[11px] text-muted-foreground">{t("addressPhone")}: {phone.trim() || t("enterPhoneInProfile")}</p>
           <LocationPicker value={location} onChange={setLocation} height={220} />
-          {!location && <p className="text-[11px] text-rose-600">Saqlash uchun xaritadan joyni belgilang.</p>}
+          {!location && <p className="text-[11px] text-rose-600">{t("chooseOnMap")}</p>}
           <button type="submit" className="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold">
-            Manzil qo&apos;shish
+            {t("addAddress")}
           </button>
         </form>
       </div>
@@ -261,9 +263,9 @@ export function ProfileClient({
       {/* Shikoyat / Murojaat */}
       <div className="bg-white p-6 rounded-2xl border border-border space-y-4">
         <div>
-          <h3 className="text-sm font-bold text-primary">Yordam va murojaat</h3>
+          <h3 className="text-sm font-bold text-primary">{t("helpAndContact")}</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Savol, taklif yoki shikoyatingizni shu yerda yuboring. Murojaatingiz NOMA ma&apos;muriyatiga yetkaziladi.
+            {t("supportIntro")}
           </p>
         </div>
         {compStatus && (
@@ -315,7 +317,7 @@ export function ProfileClient({
             required
             value={compSubject}
             onChange={(e) => setCompSubject(e.target.value)}
-            placeholder="Mavzu (masalan: Buyurtma kechikdi)"
+            placeholder={t("subjectPlaceholder")}
             className="w-full h-9 rounded-lg border border-border px-3 text-xs bg-background"
           />
           <textarea
@@ -323,11 +325,11 @@ export function ProfileClient({
             required
             value={compDesc}
             onChange={(e) => setCompDesc(e.target.value)}
-            placeholder="Batafsil izoh yozing..."
+            placeholder={t("detailsPlaceholder")}
             className="w-full rounded-lg border border-border p-3 text-xs bg-background resize-none"
           />
           <button type="submit" disabled={compLoading} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold disabled:opacity-50">
-            {compLoading ? "Yuborilmoqda..." : "Murojaatni yuborish"}
+            {compLoading ? t("submitting") : t("sendRequest")}
           </button>
         </form>
       </div>

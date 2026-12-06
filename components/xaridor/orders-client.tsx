@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Package, Store as StoreIcon, Truck, Phone, Star, CheckCircle2 } from "lucide-react";
 import { formatDateTashkent, formatPrice, ORDER_STATUS_UZ } from "@/lib/utils";
 import type { Order } from "@/types/database";
+import { useLocale } from "@/components/shared/locale-provider";
 
 export function OrdersClient({
   orders,
@@ -14,6 +15,7 @@ export function OrdersClient({
   reviewedPairs: string[]; // `${order_id}:${product_id}`
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reviewTarget, setReviewTarget] = useState<{ orderId: string; productId: string; productName: string } | null>(null);
   const [rating, setRating] = useState(5);
@@ -75,8 +77,8 @@ export function OrdersClient({
     return (
       <div className="bg-white rounded-3xl border border-border p-12 text-center space-y-2">
         <Package className="w-10 h-10 text-muted-foreground mx-auto opacity-50" />
-        <h2 className="text-base font-bold text-primary">Hozircha buyurtmalar yo&apos;q</h2>
-        <p className="text-xs text-muted-foreground">Xarid qilganingizdan so&apos;ng buyurtmalaringiz shu yerda ko&apos;rinadi.</p>
+        <h2 className="text-base font-bold text-primary">{t("noOrders")}</h2>
+        <p className="text-xs text-muted-foreground">{t("ordersEmptyHint")}</p>
       </div>
     );
   }
@@ -93,14 +95,14 @@ export function OrdersClient({
         <form onSubmit={handleReviewSubmit} className="bg-white rounded-2xl border-2 border-accent p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-primary">
-              Sharh qoldirish: {reviewTarget.productName}
+              {t("leaveReview")}:  {reviewTarget.productName}
             </h3>
             <button type="button" onClick={() => setReviewTarget(null)} className="text-xs text-muted-foreground">
-              Yopish
+              {t("close")}
             </button>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <span>Baho:</span>
+            <span>{t("rating")}</span>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -117,7 +119,7 @@ export function OrdersClient({
             rows={2}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Mahsulot sifati va o'lchami haqida fikringiz..."
+            placeholder={t("reviewPlaceholder")}
             className="w-full rounded-xl border border-border p-3 text-xs bg-background"
           />
           <button
@@ -247,7 +249,7 @@ export function OrdersClient({
                   ) : null
                 ) : order.store?.payment_card_number ? (
                   <div className="mt-3 rounded-xl border border-violet-200 bg-violet-50/70 p-3 text-left space-y-2">
-                    <div className="text-[11px] font-bold text-slate-700">Sotuvchining karta rekvizitlari</div>
+                    <div className="text-[11px] font-bold text-slate-700">{t("sellerCardDetails")}</div>
                     {order.store.payment_card_holder_name && (
                       <div className="text-[11px] text-slate-600">{order.store.payment_card_holder_name}</div>
                     )}
