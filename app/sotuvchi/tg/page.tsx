@@ -112,7 +112,6 @@ const NEXT_ORDER_ACTION: Partial<Record<OrderStatus, { status: OrderStatus; labe
 };
 
 const ORDER_STATUS_KEYS: Partial<Record<OrderStatus, TranslationKey>> = {
-  new: "orderStatusPending",
   pending: "orderStatusPending",
   accepted: "orderStatusAccepted",
   preparing: "orderStatusPreparing",
