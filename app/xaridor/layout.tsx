@@ -2,6 +2,7 @@ import React from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { XaridorHeader } from "@/components/xaridor/xaridor-header";
 import { XaridorFooter } from "@/components/xaridor/xaridor-footer";
+import { isNomaDemo } from "@/lib/demo/preview-env";
 import { NomaLaunchReveal } from "@/components/xaridor/noma-launch-reveal";
 import { MobileBottomNav } from "@/components/xaridor/mobile-bottom-nav";
 import { RealtimeRefresh } from "@/components/shared/realtime-listener";
@@ -14,6 +15,8 @@ export default async function XaridorLayout({
 }: {
   children: React.ReactNode;
 }) {
+  if (isNomaDemo()) return <><NomaLaunchReveal />{children}</>;
+
   const supabase = await createServerSupabaseClient();
 
   let categories: Category[] = [];
