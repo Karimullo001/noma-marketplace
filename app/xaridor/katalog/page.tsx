@@ -245,6 +245,7 @@ export default async function KatalogPage({
             action="/xaridor/katalog"
             className={`${showFilterForm ? "block" : "hidden lg:block"} bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4 lg:sticky lg:top-24`}
           >
+          {searchParams.q && <input type="hidden" name="q" value={searchParams.q} />}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <span className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4" />
@@ -256,8 +257,9 @@ export default async function KatalogPage({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("sortBy")}</label>
+            <label htmlFor="catalog-sort" className="text-xs font-semibold text-[#0F172A] block mb-1">{t("sortBy")}</label>
             <select
+              id="catalog-sort"
               name="sort"
               defaultValue={searchParams.sort || "recommended"}
               className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
