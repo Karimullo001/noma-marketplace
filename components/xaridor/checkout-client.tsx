@@ -111,13 +111,6 @@ export function CheckoutClient({
           ? `Do'kondan olib ketish (Pickup) — ${city}`
           : `Xaritada belgilangan joy (${coords!.latitude.toFixed(6)}, ${coords!.longitude.toFixed(6)})`;
 
-      const combinedNotes = [
-        fulfillmentType === "pickup" ? "Olish: Do'kondan olib ketish" : "Olish: Yetkazib berish",
-        notes.trim(),
-      ]
-        .filter(Boolean)
-        .join(" | ");
-
       const res = await fetch("/api/xaridor/checkout", {
         method: "POST",
         headers: {
@@ -129,7 +122,7 @@ export function CheckoutClient({
           customer_phone: customerPhone.trim(),
           delivery_city: city,
           delivery_address: resolvedAddress,
-          delivery_notes: combinedNotes || undefined,
+          delivery_notes: notes.trim() || undefined,
           payment_method: paymentMethod,
           fulfillment_type: fulfillmentType,
           latitude: fulfillmentType === "delivery" ? coords?.latitude : undefined,
