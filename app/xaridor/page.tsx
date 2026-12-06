@@ -1,6 +1,6 @@
 import React from "react";
 import { cookies } from "next/headers";
-import { parseLocale, translate } from "@/lib/i18n";
+import { parseLocale, translate, translateCategory } from "@/lib/i18n";
 import Link from "next/link";
 import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Shirt } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -99,17 +99,17 @@ export default async function XaridorHomePage() {
           <NomaLogoMark dark size={44} />
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 font-medium truncate">
-              Salom, {greetingName}
+              {t("helloPrefix")}, {greetingName}
             </p>
             <h1 className="text-lg font-black text-[#0F172A] leading-tight">
-              Xush kelibsiz
+              {t("welcome")}
             </h1>
           </div>
         </div>
 
         <Link
           href="/xaridor/buyurtmalar"
-          aria-label="Buyurtmalar va bildirishnomalar"
+          aria-label={t("notifications")}
           className="noma-glass-control w-11 h-11 rounded-full flex items-center justify-center text-[#0F172A] shrink-0"
         >
           <Bell className="w-5 h-5" />
@@ -122,7 +122,7 @@ export default async function XaridorHomePage() {
         <input
           type="text"
           name="q"
-          placeholder="Qidirish..."
+          placeholder={t("homeSearchPlaceholder")}
           className="noma-glass-field w-full h-12 pl-11 pr-4 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none"
         />
       </form>
@@ -133,7 +133,7 @@ export default async function XaridorHomePage() {
           href="/xaridor/katalog"
           className="shrink-0 px-4 py-2 rounded-full bg-[#0F172A] text-white text-xs font-bold shadow-sm"
         >
-          Barchasi
+          {t("allCategories")}
         </Link>
         {categories.map((cat) => (
           <Link
@@ -141,7 +141,7 @@ export default async function XaridorHomePage() {
             href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
             className="noma-glass-control shrink-0 px-4 py-2 rounded-full text-[#0F172A] text-xs font-semibold transition"
           >
-            {cat.name}
+            {translateCategory(locale, cat.slug, cat.name)}
           </Link>
         ))}
       </div>
@@ -191,7 +191,7 @@ export default async function XaridorHomePage() {
       {/* New arrivals product grid */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-black text-[#0F172A]">Yangi tovarlar</h2>
+          <h2 className="text-lg font-black text-[#0F172A]">{t("newArrivalsTitle")}</h2>
           <Link href="/xaridor/katalog?sort=newest" className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]">
             {t("seeAll")}
           </Link>
