@@ -238,7 +238,7 @@ async function handleCustomerBotLogout(
     .maybeSingle();
 
   if (profile) {
-    await admin
+    const { error: updateError } = await admin
       .from("profiles")
       .update({ telegram_chat_id: null, updated_at: new Date().toISOString() })
       .eq("id", profile.id);
