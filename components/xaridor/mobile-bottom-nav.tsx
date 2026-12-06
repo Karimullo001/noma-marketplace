@@ -40,7 +40,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
       <Link
         href="/xaridor/savat"
         onClick={telegramSelectionChanged}
-        className={`relative flex flex-col items-center gap-0.5 px-3 py-1 transition ${
+        className={`noma-tactile-nav-item relative flex flex-col items-center gap-0.5 px-3 py-1 transition ${
           isCart ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
         }`}
       >
