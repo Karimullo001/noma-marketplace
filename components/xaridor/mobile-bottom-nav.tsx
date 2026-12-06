@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, ShoppingCart, Sparkles, LayoutGrid, User } from "lucide-react";
-import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { MobileLanguageSwitcher } from "@/components/xaridor/mobile-language-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
 import { telegramSelectionChanged } from "@/lib/telegram/haptics";
 
@@ -23,8 +23,8 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   );
 
   return (
-    <nav className="noma-glass-bottom-nav md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 pb-2 flex flex-col gap-1">
-      <div className="flex justify-end px-2"><LocaleSwitcher /></div>
+    <nav className="noma-glass-bottom-nav md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 pb-2 flex flex-col gap-2">
+      <MobileLanguageSwitcher />
       <div className="w-full flex items-end justify-around">
       <Link
         href="/xaridor"
@@ -61,7 +61,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         href="/xaridor/ai-stilist"
         onClick={telegramSelectionChanged}
         aria-label={t("aiStylist")}
-        className="noma-tactile-nav-item flex flex-col items-center -mt-6 group"
+        className="noma-tactile-nav-item flex flex-col items-center -mt-2 group"
       >
         <div
           className={`w-13 h-13 w-[52px] h-[52px] rounded-2xl flex items-center justify-center shadow-lg transition-transform active:scale-95 ${
