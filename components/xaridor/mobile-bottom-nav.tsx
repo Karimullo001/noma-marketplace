@@ -4,9 +4,12 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, ShoppingCart, Sparkles, LayoutGrid, User } from "lucide-react";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useLocale } from "@/components/shared/locale-provider";
 
 export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   const pathname = usePathname();
+  const { t } = useLocale();
 
   const isHome = pathname === "/xaridor";
   const isCart = Boolean(pathname?.startsWith("/xaridor/savat"));
@@ -19,7 +22,9 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   );
 
   return (
-    <nav className="noma-glass-bottom-nav md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 flex items-end justify-around">
+    <nav className="noma-glass-bottom-nav md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 pb-2 flex flex-col gap-1">
+      <div className="flex justify-end px-2"><LocaleSwitcher /></div>
+      <div className="w-full flex items-end justify-around">
       <Link
         href="/xaridor"
         className={`flex flex-col items-center gap-0.5 px-3 py-1 transition ${
@@ -27,7 +32,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         }`}
       >
         <Home className="w-5 h-5" strokeWidth={isHome ? 2.4 : 1.8} />
-        <span className="text-[10px] font-semibold">Asosiy</span>
+        <span className="text-[10px] font-semibold">{t("home")}</span>
       </Link>
 
       <Link
@@ -44,13 +49,13 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
             </span>
           )}
         </div>
-        <span className="text-[10px] font-semibold">Savat</span>
+        <span className="text-[10px] font-semibold">{t("cart")}</span>
       </Link>
 
       {/* Center elevated AI Stylist button */}
       <Link
         href="/xaridor/ai-stilist"
-        aria-label="AI Stilist"
+        aria-label={t("aiStylist")}
         className="flex flex-col items-center -mt-6 group"
       >
         <div
@@ -74,7 +79,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         }`}
       >
         <LayoutGrid className="w-5 h-5" strokeWidth={isCatalog ? 2.4 : 1.8} />
-        <span className="text-[10px] font-semibold">Katalog</span>
+        <span className="text-[10px] font-semibold">{t("catalog")}</span>
       </Link>
 
       <Link
@@ -84,8 +89,9 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         }`}
       >
         <User className="w-5 h-5" strokeWidth={isProfile ? 2.4 : 1.8} />
-        <span className="text-[10px] font-semibold">Profil</span>
+        <span className="text-[10px] font-semibold">{t("profile")}</span>
       </Link>
+      </div>
     </nav>
   );
 }
