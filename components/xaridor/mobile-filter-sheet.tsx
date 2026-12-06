@@ -34,7 +34,7 @@ export function MobileFilterSheet({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") router.push(closeHref);
     };
-    panelRef.current?.style.setProperty("transform", "translate3d(0, 0, 0)");
+    panelRef.current?.style.setProperty("transform", "translate3d(-50%, 0, 0)");
     panelRef.current?.style.removeProperty("transition");
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -56,7 +56,7 @@ export function MobileFilterSheet({
 
     const delta = Math.max(0, touch.clientY - startY);
     currentDeltaRef.current = delta;
-    panel.style.transform = `translate3d(0, ${delta}px, 0)`;
+    panel.style.transform = `translate3d(-50%, ${delta}px, 0)`;
   };
 
   const handleTouchEnd = () => {
@@ -68,10 +68,10 @@ export function MobileFilterSheet({
     if (!panel) return;
     panel.style.transition = "transform 220ms cubic-bezier(.2,.75,.2,1)";
     if (shouldClose) {
-      panel.style.transform = "translate3d(0, 100%, 0)";
+      panel.style.transform = "translate3d(-50%, 100%, 0)";
       router.push(closeHref);
     } else {
-      panel.style.transform = "translate3d(0, 0, 0)";
+      panel.style.transform = "translate3d(-50%, 0, 0)";
     }
   };
 
