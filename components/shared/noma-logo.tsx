@@ -50,13 +50,13 @@ export function NomaLogo({
       <NomaLogoMark dark={dark} size={38} />
       <div className="flex flex-col leading-none">
         <span
-          className={`noma-logo-name text-xl font-black tracking-tight ${
+          className={`noma-logo-name text-lg font-semibold tracking-normal ${
             dark ? "text-white" : "text-primary"
           }`}
         >
           {APP_CONFIG.brandName}
         </span>
-        <span className="noma-logo-subtitle text-[10px] font-bold uppercase tracking-[0.16em] text-accent mt-0.5">
+        <span className="noma-logo-subtitle text-[11px] font-medium tracking-normal text-muted-foreground mt-1">
           {subtitle}
         </span>
       </div>
