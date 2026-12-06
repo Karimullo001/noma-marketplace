@@ -1030,3 +1030,9 @@ body {
     animation: none !important;
   }
 }
+
+@media (pointer: coarse) {
+  .noma-spatial-media img {
+    transition: transform 160ms cubic-bezier(.2, .9, .28, 1.18), opacity 160ms ease;
+  }
+}
