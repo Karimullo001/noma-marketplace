@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Shield, ArrowUpRight } from "lucide-react";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ export default function AdminKirishPage() {
   return (
     <div className="min-h-screen bg-[#0F172A] text-white flex flex-col justify-center py-12 px-4">
       <div className="max-w-md w-full mx-auto space-y-6">
+        <div className="flex justify-end"><LocaleSwitcher dark /></div>
         <div className="text-center space-y-3">
           <Link href="/xaridor" className="inline-block">
             <NomaLogo subtitle="Admin Boshqaruvi" dark />

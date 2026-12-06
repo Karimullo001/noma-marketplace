@@ -4,6 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { getAuthProviderStatus } from "@/lib/config";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { OAuthButtons } from "@/components/shared/auth-oauth-buttons";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ export default function SotuvchiKirishPage({
           <Link href="/xaridor" className="inline-block">
             <NomaLogo subtitle="Sotuvchi Kabineti" />
           </Link>
+          <div className="flex justify-center"><LocaleSwitcher /></div>
           <h1 className="text-2xl font-black text-primary">Sotuvchi sifatida kirish</h1>
           <p className="text-xs text-muted-foreground">
             Do&apos;koningizni boshqarish yoki yangi do&apos;kon ochishga ariza yuborish uchun Google (Gmail) orqali kiring.
