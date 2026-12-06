@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -56,6 +56,7 @@ export function CheckoutClient({
   const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
   const [offerAccepted, setOfferAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const checkoutRequestRef = useRef(false);
   const [idempotencyKey] = useState(() =>
     typeof crypto !== "undefined" && crypto.randomUUID
       ? crypto.randomUUID()
@@ -82,6 +83,7 @@ export function CheckoutClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (checkoutRequestRef.current) return;
     setError(null);
 
     if (!customerName.trim() || customerName.trim().length < 2) {
@@ -101,6 +103,7 @@ export function CheckoutClient({
       return;
     }
 
+    checkoutRequestRef.current = true;
     setSubmitting(true);
     try {
       const resolvedAddress =
@@ -144,6 +147,7 @@ export function CheckoutClient({
     } catch {
       setError("Server bilan bog'lanishda xatolik.");
     } finally {
+      checkoutRequestRef.current = false;
       setSubmitting(false);
     }
   };
@@ -400,6 +404,7 @@ export function CheckoutClient({
       <button
         type="submit"
         disabled={submitting}
+        aria-busy={submitting || undefined}
         className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition"
       >
         {submitting ? (

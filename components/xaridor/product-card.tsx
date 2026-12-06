@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
@@ -14,7 +13,6 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, initialFavorited = false }: ProductCardProps) {
-  const router = useRouter();
   const [favorited, setFavorited] = useState(initialFavorited);
   const [favPending, setFavPending] = useState(false);
 
@@ -30,18 +28,6 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
   const totalStock = inStockVariants.reduce((sum, v) => sum + v.stock_quantity, 0);
   const coverImage = product.images?.[0];
   const productHref = `/xaridor/mahsulot/${product.slug}`;
-  const sharedProductStyle = { viewTransitionName: `noma-product-${product.id}` } as React.CSSProperties;
-
-  const openProduct = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const transitionDocument = document as Document & {
-      startViewTransition?: (update: () => void) => unknown;
-    };
-    if (!transitionDocument.startViewTransition) return;
-    event.preventDefault();
-    transitionDocument.startViewTransition(() => router.push(productHref));
-  };
-
   const handleToggleFavorite = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -62,6 +48,8 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
         setFavorited(Boolean(data.favorited));
         telegramImpact("light");
       }
+    } catch {
+      // A failed favorite request does not interrupt product navigation.
     } finally {
       setFavPending(false);
     }
@@ -69,13 +57,10 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
 
   return (
     <div className="group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full">
+      <div className="relative">
       <Link
         href={productHref}
-        onClick={(event) => {
-          telegramImpact("light");
-          openProduct(event);
-        }}
-        style={sharedProductStyle}
+        onClick={() => telegramImpact("light")}
         className="noma-spatial-media relative aspect-[3/4] w-full bg-[#ECEEF2] overflow-hidden block"
       >
         {coverImage ? (
@@ -105,26 +90,27 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleToggleFavorite}
-          aria-label="Saralanganlarga qo'shish"
-          aria-pressed={favorited}
-          className="noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"
-        >
-          <Heart className={`w-4 h-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
-        </button>
-
         <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0F172A] text-white text-[11px] font-semibold shadow-sm">
           <ShoppingBag className="w-3 h-3" />
           Sotib olish
         </span>
       </Link>
+        <button
+          type="button"
+          onClick={handleToggleFavorite}
+          aria-label="Saralanganlarga qo'shish"
+          aria-pressed={favorited}
+          disabled={favPending}
+          aria-busy={favPending || undefined}
+          className="noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 z-10 w-11 h-11 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors disabled:opacity-60"
+        >
+          <Heart className={`w-4 h-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
+        </button>
+      </div>
 
       <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
         <Link
           href={productHref}
-          onClick={openProduct}
           className="text-xs sm:text-sm font-semibold text-[#0F172A] line-clamp-1 hover:underline"
         >
           {product.name}
