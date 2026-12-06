@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback } from "react";
 import Script from "next/script";
 import {
   BarChart3,
@@ -70,6 +70,7 @@ interface RecentOrder {
 }
 
 export default function AdminMiniAppPage() {
+  const initStartedRef = useRef(false);
   const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error">("loading");
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>("stats");
@@ -141,11 +142,10 @@ export default function AdminMiniAppPage() {
     await loadData();
   }, [loadData]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      initTelegram();
-    }, 300);
-    return () => clearTimeout(timer);
+  const handleScriptReady = useCallback(() => {
+    if (initStartedRef.current) return;
+    initStartedRef.current = true;
+    void initTelegram();
   }, [initTelegram]);
 
   const handleComplaintStatus = async (id: string, status: string) => {
@@ -184,7 +184,7 @@ export default function AdminMiniAppPage() {
   if (authStatus === "loading") {
     return (
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
-        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
         <p className="text-sm font-bold text-primary">Admin Mini App yuklanmoqda...</p>
       </div>
@@ -194,7 +194,7 @@ export default function AdminMiniAppPage() {
   if (authStatus === "error") {
     return (
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
-        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
         <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
           <AlertCircle className="w-6 h-6" />
         </div>
@@ -212,7 +212,7 @@ export default function AdminMiniAppPage() {
 
   return (
     <div className="noma-app-shell min-h-screen pb-24">
-      <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
+      <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
 
       <header className="sticky top-0 z-30 noma-glass-dark px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">

@@ -18,7 +18,7 @@ export default async function MahsulotPage({
 
   const { data: product } = await supabase
     .from("products")
-    .select("*, store:stores!inner(*), category:categories(*), brand:brands(*), variants:product_variants(*)")
+    .select("*, store:stores!inner(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs), category:categories(*), brand:brands(*), variants:product_variants(*)")
     .eq("slug", params.slug)
     .eq("is_active", true)
     .eq("is_archived", false)

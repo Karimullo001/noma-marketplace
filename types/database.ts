@@ -47,6 +47,9 @@ export interface Store {
   review_count: number;
   created_at: string;
   updated_at: string;
+  /** Populated only for this authenticated buyer's own eligible card-payment order. */
+  payment_card_number?: string | null;
+  payment_card_holder_name?: string | null;
 }
 
 export interface SellerApplication {

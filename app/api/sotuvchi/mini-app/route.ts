@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { decryptStorePaymentCard } from "@/lib/payments/store-card";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,18 @@ export async function GET() {
 
   const products = prodRes.data || [];
   const orders = orderRes.data || [];
+  const storeRow = store as typeof store & {
+    card_encrypted?: string | null;
+    card_key_version?: string | null;
+    card_hash?: string | null;
+  };
+  const storeCard = decryptStorePaymentCard(storeRow.card_encrypted, storeRow.card_key_version);
+  const {
+    card_encrypted: _ciphertext,
+    card_key_version: _keyVersion,
+    card_hash: _blindIndex,
+    ...safeStore
+  } = storeRow;
 
   let lowStockCount = 0;
   for (const p of products) {
@@ -86,7 +99,11 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    store,
+    store: {
+      ...safeStore,
+      payment_card_number: storeCard?.cardNumber || "",
+      payment_card_holder_name: storeCard?.cardHolderName || "",
+    },
     categories: categories || [],
     products,
     orders,

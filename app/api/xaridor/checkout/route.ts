@@ -40,7 +40,58 @@ export async function POST(request: Request) {
     }
   }
 
-  // Payment method is stored in orders.payment_method; keep delivery_notes for the customer's actual note only.
+  if (parsed.data.payment_method === "card_on_delivery") {
+    const { data: cart, error: cartError } = await adminClient
+      .from("carts")
+      .select("id")
+      .eq("user_id", guard.ctx.userId)
+      .maybeSingle();
+
+    if (cartError || !cart?.id) {
+      return NextResponse.json({ error: "Savatni tekshirib bo'lmadi." }, { status: 400 });
+    }
+
+    const { data: cartItems, error: itemsError } = await adminClient
+      .from("cart_items")
+      .select("product_id")
+      .eq("cart_id", cart.id);
+
+    if (itemsError || !cartItems?.length) {
+      return NextResponse.json({ error: "Savatdagi mahsulotlar tekshirilmadi." }, { status: 400 });
+    }
+
+    const productIds = Array.from(new Set(cartItems.map((item) => item.product_id)));
+    const { data: products, error: productsError } = await adminClient
+      .from("products")
+      .select("store_id")
+      .in("id", productIds);
+
+    if (productsError || !products?.length) {
+      return NextResponse.json({ error: "Do'konlar ma'lumotini tekshirib bo'lmadi." }, { status: 400 });
+    }
+
+    const storeIds = Array.from(new Set(products.map((product) => product.store_id)));
+    const { data: stores, error: storesError } = await adminClient
+      .from("stores")
+      .select("id, status, verification_status, card_encrypted, card_key_version")
+      .in("id", storeIds);
+
+    const hasEveryCard = !storesError &&
+      stores?.length === storeIds.length &&
+      stores.every((store) =>
+        store.status === "active" &&
+        store.verification_status === "approved" &&
+        Boolean(store.card_encrypted && store.card_key_version)
+      );
+
+    if (!hasEveryCard) {
+      return NextResponse.json({
+        error: "Savatdagi barcha do'konlar karta o'tkazmasini qabul qila olmaydi. Naqd pul usulini tanlang.",
+      }, { status: 400 });
+    }
+  }
+
+  // Payment method is stored in orders.payment_method; keep delivery_notes for the customer's actual note only;
   const combinedNotes = parsed.data.delivery_notes?.trim() || null;
 
   const { data: result, error } = await adminClient.rpc("checkout_cart", {

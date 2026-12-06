@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { Loader2, Sparkles, AlertCircle } from "lucide-react";
@@ -8,6 +8,7 @@ import { NomaLogo } from "@/components/shared/noma-logo";
 
 export default function TelegramMiniAppBridgePage() {
   const router = useRouter();
+  const initStartedRef = useRef(false);
   const [status, setStatus] = useState<"loading" | "authenticating" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -57,20 +58,18 @@ export default function TelegramMiniAppBridgePage() {
     }
   }, [router]);
 
-  useEffect(() => {
-    // Small timeout to give Telegram script a chance to initialize
-    const timer = setTimeout(() => {
-      initTelegramAuth();
-    }, 400);
-    return () => clearTimeout(timer);
+  const handleScriptReady = useCallback(() => {
+    if (initStartedRef.current) return;
+    initStartedRef.current = true;
+    void initTelegramAuth();
   }, [initTelegramAuth]);
 
   return (
     <>
       <Script
         src="https://telegram.org/js/telegram-web-app.js"
-        strategy="beforeInteractive"
-        onLoad={initTelegramAuth}
+        strategy="afterInteractive"
+        onReady={handleScriptReady}
       />
 
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center select-none">
