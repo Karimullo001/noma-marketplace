@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { OrdersClient } from "@/components/xaridor/orders-client";
 import { RealtimeRefresh } from "@/components/shared/realtime-listener";
-import { decryptStorePaymentCard } from "@/lib/payments/store-card";
+import { decryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
 import type { Order } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -52,11 +52,7 @@ export default async function XaridorOrdersPage() {
     }
 
     if (!store) return order as unknown as Order;
-    const {
-      card_encrypted: _ciphertext,
-      card_key_version: _keyVersion,
-      ...safeStore
-    } = store;
+    const safeStore = omitStorePaymentSecrets(store);
 
     return {
       ...order,

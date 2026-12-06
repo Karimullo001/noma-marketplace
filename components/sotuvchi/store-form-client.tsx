@@ -221,9 +221,9 @@ export function StoreFormClient({
 
       <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 space-y-3">
         <div>
-          <h3 className="text-sm font-bold text-primary">Karta orqali to'lov rekvizitlari</h3>
+          <h3 className="text-sm font-bold text-primary">Karta orqali to&apos;lov rekvizitlari</h3>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-            Xaridor buyurtma berib, siz uni qabul qilganingizdan keyin rekvizitlarni ko'radi.
+            Xaridor buyurtma berib, siz uni qabul qilganingizdan keyin rekvizitlarni ko&apos;radi.
             CVV, PIN va SMS-kod kiritmang.
           </p>
         </div>

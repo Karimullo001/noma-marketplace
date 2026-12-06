@@ -5,6 +5,20 @@ export interface StorePaymentCard {
   cardHolderName: string;
 }
 
+/** Strip internal encrypted card fields before returning store data to a client. */
+export function omitObjectKeys<T extends Record<string, unknown>, K extends keyof T>(
+  value: T,
+  keys: readonly K[]
+): Omit<T, K> {
+  const safe: Record<string, unknown> = { ...value };
+  for (const key of keys) delete safe[String(key)];
+  return safe as Omit<T, K>;
+}
+
+export function omitStorePaymentSecrets<T extends Record<string, unknown>>(value: T) {
+  return omitObjectKeys(value, ["card_encrypted", "card_key_version", "card_hash"] as const);
+}
+
 export function normalizeStoreCardNumber(value: string): string {
   return value.replace(/\D/g, "");
 }

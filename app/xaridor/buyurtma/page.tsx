@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { CheckoutClient } from "@/components/xaridor/checkout-client";
 import type { Address, CartItem, Profile } from "@/types/database";
+import { omitObjectKeys } from "@/lib/payments/store-card";
 
 export const dynamic = "force-dynamic";
 
@@ -72,13 +73,9 @@ export default async function CheckoutPage() {
       const variantValue = Array.isArray(row.variant) ? row.variant[0] : row.variant;
 
       if (!productValue) return { ...row, product: null, variant: variantValue } as unknown as CartItem;
-      const {
-        card_encrypted: _ciphertext,
-        card_key_version: _keyVersion,
-        status: _status,
-        verification_status: _verificationStatus,
-        ...safeStore
-      } = store || {};
+      const safeStore = store
+        ? omitObjectKeys(store, ["card_encrypted", "card_key_version", "status", "verification_status"] as const)
+        : null;
 
       return {
         ...row,

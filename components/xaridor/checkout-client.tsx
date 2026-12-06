@@ -307,7 +307,7 @@ export function CheckoutClient({
         >
           <span className="inline-flex items-center gap-2.5">
             <CreditCard className="w-4 h-4 text-[#0F172A]" />
-            Karta o'tkazmasi
+            Karta oʻtkazmasi
           </span>
           <span
             className={`w-5 h-5 rounded-full flex items-center justify-center border ${
@@ -323,7 +323,7 @@ export function CheckoutClient({
 
         {!cardPaymentAvailable && (
           <p className="text-[11px] leading-relaxed text-slate-500">
-            Savatdagi barcha do'konlar karta o'tkazmasini qabul qilish uchun rekvizit kiritmagan. Naqd pul usuli mavjud.
+            Savatdagi barcha do&apos;konlar karta o'tkazmasini qabul qilish uchun rekvizit kiritmagan. Naqd pul usuli mavjud.
           </p>
         )}
 

@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { storeCreateSchema } from "@/lib/validation/schemas";
 import { slugify } from "@/lib/utils";
-import { decryptStorePaymentCard, encryptStorePaymentCard } from "@/lib/payments/store-card";
+import { decryptStorePaymentCard, encryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
 
 type StoreRow = Record<string, unknown> & {
   id: string;
@@ -15,12 +15,7 @@ type StoreRow = Record<string, unknown> & {
 function serializeSellerStore(row: StoreRow | null | undefined) {
   if (!row) return null;
   const card = decryptStorePaymentCard(row.card_encrypted, row.card_key_version);
-  const {
-    card_encrypted: _ciphertext,
-    card_key_version: _keyVersion,
-    card_hash: _blindIndex,
-    ...store
-  } = row;
+  const store = omitStorePaymentSecrets(row);
   return {
     ...store,
     payment_card_number: card?.cardNumber || "",

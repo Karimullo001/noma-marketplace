@@ -2,7 +2,7 @@ import React from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { StoreFormClient } from "@/components/sotuvchi/store-form-client";
 import { SellerTelegramLink } from "@/components/sotuvchi/seller-telegram-link";
-import { decryptStorePaymentCard } from "@/lib/payments/store-card";
+import { decryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
 import type { Store } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export default async function SellerSettingsPage() {
     ? decryptStorePaymentCard(storeRow.card_encrypted, storeRow.card_key_version)
     : null;
   const safeStore = storeRow
-    ? (({ card_encrypted: _ciphertext, card_key_version: _keyVersion, card_hash: _blindIndex, ...safe }) => safe)(storeRow)
+    ? omitStorePaymentSecrets(storeRow as unknown as Record<string, unknown>)
     : null;
 
   return (

@@ -236,7 +236,7 @@ export function OrdersClient({
                 ["pending", "rejected", "cancelled"].includes(order.status) ? (
                   order.status === "pending" ? (
                     <p className="text-[11px] text-slate-500 mt-2">
-                      Sotuvchi buyurtmani qabul qilgach, karta rekvizitlari shu yerda ko'rsatiladi.
+                      Sotuvchi buyurtmani qabul qilgach, karta rekvizitlari shu yerda ko&apos;rsatiladi.
                     </p>
                   ) : null
                 ) : order.store?.payment_card_number ? (
@@ -265,12 +265,12 @@ export function OrdersClient({
                       </button>
                     </div>
                     <p className="text-[10px] leading-relaxed text-slate-600">
-                      O'tkazishdan oldin buyurtma summasi va karta egasini tekshiring. NOMA o'tkazmani avtomatik tasdiqlamaydi.
+                      O&apos;tkazishdan oldin buyurtma summasi va karta egasini tekshiring. NOMA o&apos;tkazmani avtomatik tasdiqlamaydi.
                     </p>
                   </div>
                 ) : (
                   <p className="text-[11px] text-rose-700 mt-2">
-                    Karta rekviziti hozircha mavjud emas. Sotuvchi bilan bog'laning.
+                    Karta rekviziti hozircha mavjud emas. Sotuvchi bilan bog&apos;laning.
                   </p>
                 )
               )}

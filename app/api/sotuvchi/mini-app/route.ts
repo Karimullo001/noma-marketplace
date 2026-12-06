@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { decryptStorePaymentCard } from "@/lib/payments/store-card";
+import { decryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
 
 export const dynamic = "force-dynamic";
 
@@ -65,12 +65,7 @@ export async function GET() {
     card_hash?: string | null;
   };
   const storeCard = decryptStorePaymentCard(storeRow.card_encrypted, storeRow.card_key_version);
-  const {
-    card_encrypted: _ciphertext,
-    card_key_version: _keyVersion,
-    card_hash: _blindIndex,
-    ...safeStore
-  } = storeRow;
+  const safeStore = omitStorePaymentSecrets(storeRow);
 
   let lowStockCount = 0;
   for (const p of products) {
