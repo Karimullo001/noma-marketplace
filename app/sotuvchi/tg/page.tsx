@@ -20,7 +20,7 @@ import {
   Boxes,
   ImagePlus,
 } from "lucide-react";
-import { formatPrice, ORDER_STATUS_UZ, SELLER_NEXT_STATUSES } from "@/lib/utils";
+import { formatPrice, SELLER_NEXT_STATUSES } from "@/lib/utils";
 import type { OrderStatus } from "@/types/database";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
