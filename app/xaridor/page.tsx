@@ -25,7 +25,7 @@ export default async function XaridorHomePage() {
       supabase.from("categories").select("*").is("parent_id", null).eq("is_active", true).order("display_order"),
       supabase
         .from("products")
-        .select("*, store:stores!inner(*), brand:brands(*), variants:product_variants(*)")
+        .select("*, store:stores!inner(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs), brand:brands(*), variants:product_variants(*)")
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("store.status", "active")
@@ -36,7 +36,7 @@ export default async function XaridorHomePage() {
         .limit(8),
       supabase
         .from("products")
-        .select("*, store:stores!inner(*), brand:brands(*), variants:product_variants(*)")
+        .select("*, store:stores!inner(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs), brand:brands(*), variants:product_variants(*)")
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("store.status", "active")
@@ -47,7 +47,7 @@ export default async function XaridorHomePage() {
         .limit(8),
       supabase
         .from("products")
-        .select("*, store:stores!inner(*), brand:brands(*), variants:product_variants(*)")
+        .select("*, store:stores!inner(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs), brand:brands(*), variants:product_variants(*)")
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("store.status", "active")
@@ -57,7 +57,7 @@ export default async function XaridorHomePage() {
         .not("discount_price", "is", null)
         .order("created_at", { ascending: false })
         .limit(8),
-      supabase.from("stores").select("*").eq("status", "active").eq("verification_status", "approved").order("rating", { ascending: false }).limit(20),
+      supabase.from("stores").select("id, name, slug, logo_url, city, category, rating, review_count, avg_rating").eq("status", "active").eq("verification_status", "approved").order("rating", { ascending: false }).limit(20),
       supabase.auth.getUser(),
     ]);
 
@@ -65,7 +65,7 @@ export default async function XaridorHomePage() {
     newArrivals = (newRes.data as Product[]) || [];
     popularProducts = (popRes.data as Product[]) || [];
     discountProducts = (discRes.data as Product[]) || [];
-    stores = (storeRes.data as Store[]) || [];
+    stores = (storeRes.data as unknown as Store[]) || [];
 
     const user = userRes.data?.user;
     if (user) {

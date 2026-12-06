@@ -41,11 +41,11 @@ export default async function KatalogPage({
   if (supabase) {
     const [catRes, storeRes, brandRes, prodRes, userRes] = await Promise.all([
       supabase.from("categories").select("*").eq("is_active", true).order("display_order"),
-      supabase.from("stores").select("*").eq("status", "active").eq("verification_status", "approved").order("name"),
+      supabase.from("stores").select("id, name, slug, logo_url, city, category, rating, review_count, avg_rating").eq("status", "active").eq("verification_status", "approved").order("name"),
       supabase.from("brands").select("*").order("name"),
       supabase
         .from("products")
-        .select("*, store:stores!inner(*), category:categories(*), brand:brands(*), variants:product_variants(*)")
+        .select("*, store:stores!inner(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs), category:categories(*), brand:brands(*), variants:product_variants(*)")
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("store.status", "active")
@@ -56,7 +56,7 @@ export default async function KatalogPage({
     ]);
 
     categories = (catRes.data as Category[]) || [];
-    stores = (storeRes.data as Store[]) || [];
+    stores = (storeRes.data as unknown as Store[]) || [];
     brands = (brandRes.data as Brand[]) || [];
     allActiveProducts = (prodRes.data as Product[]) || [];
     let rows = [...allActiveProducts];

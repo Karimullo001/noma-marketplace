@@ -12,7 +12,7 @@ export async function GET() {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase!
     .from("favorites")
-    .select("id, product_id, product:products(*, store:stores(*), brand:brands(*), variants:product_variants(*))")
+    .select("id, product_id, product:products(*, store:stores(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs), brand:brands(*), variants:product_variants(*))")
     .eq("user_id", guard.ctx.userId)
     .order("created_at", { ascending: false });
 

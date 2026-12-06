@@ -32,7 +32,7 @@ export default async function SavatPage() {
     if (cart) {
       const { data } = await supabase
         .from("cart_items")
-        .select("id, cart_id, product_id, variant_id, quantity, product:products(*, store:stores(*)), variant:product_variants(*)")
+        .select("id, cart_id, product_id, variant_id, quantity, product:products(*, store:stores(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs)), variant:product_variants(*)")
         .eq("cart_id", cart.id)
         .order("created_at", { ascending: true });
       const rows = (data as unknown as BuyerCartItem[]) || [];

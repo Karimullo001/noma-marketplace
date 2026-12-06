@@ -31,10 +31,12 @@ export function CheckoutClient({
   profile,
   items,
   addresses,
+  cardPaymentAvailable = false,
 }: {
   profile: Profile;
   items: CartItem[];
   addresses: Address[];
+  cardPaymentAvailable?: boolean;
 }) {
   const router = useRouter();
   const defaultAddr = addresses.find((a) => a.is_default) || addresses[0];
@@ -297,6 +299,7 @@ export function CheckoutClient({
           </span>
         </button>
 
+        {cardPaymentAvailable && (
         <button
           type="button"
           onClick={() => setPaymentMethod("card_on_delivery")}
@@ -304,7 +307,7 @@ export function CheckoutClient({
         >
           <span className="inline-flex items-center gap-2.5">
             <CreditCard className="w-4 h-4 text-[#0F172A]" />
-            Karta orqali
+            Karta oʻtkazmasi
           </span>
           <span
             className={`w-5 h-5 rounded-full flex items-center justify-center border ${
@@ -316,6 +319,13 @@ export function CheckoutClient({
             {paymentMethod === "card_on_delivery" && <Check className="w-3 h-3" />}
           </span>
         </button>
+        )}
+
+        {!cardPaymentAvailable && (
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            Savatdagi barcha do&apos;konlar karta oʻtkazmasini qabul qilish uchun rekvizit kiritmagan. Naqd pul usuli mavjud.
+          </p>
+        )}
 
         <div>
           <label className="text-xs font-medium text-slate-500 block mb-1">Izoh (ixtiyoriy)</label>

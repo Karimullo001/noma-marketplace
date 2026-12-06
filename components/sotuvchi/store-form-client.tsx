@@ -10,10 +10,14 @@ import type { Store } from "@/types/database";
 export function StoreFormClient({
   userId,
   existingStore,
+  paymentCardNumber = "",
+  paymentCardHolderName = "",
   redirectToAfterSave = "/sotuvchi",
 }: {
   userId: string;
   existingStore: Store | null;
+  paymentCardNumber?: string;
+  paymentCardHolderName?: string;
   redirectToAfterSave?: string;
 }) {
   const router = useRouter();
@@ -26,6 +30,9 @@ export function StoreFormClient({
   const [logoUrl, setLogoUrl] = useState(existingStore?.logo_url || "");
   const [telegram, setTelegram] = useState(existingStore?.social_links?.telegram || "");
   const [instagram, setInstagram] = useState(existingStore?.social_links?.instagram || "");
+  const [cardNumber, setCardNumber] = useState(paymentCardNumber);
+  const [cardHolderName, setCardHolderName] = useState(paymentCardHolderName);
+  const [clearPaymentCard, setClearPaymentCard] = useState(false);
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -81,6 +88,9 @@ export function StoreFormClient({
           logo_url: logoUrl || null,
           telegram: telegram || undefined,
           instagram: instagram || undefined,
+          payment_card_number: cardNumber.replace(/\D/g, "") || undefined,
+          payment_card_holder_name: cardHolderName.trim() || undefined,
+          clear_payment_card: clearPaymentCard,
         }),
       });
       const data = await res.json();
@@ -207,6 +217,62 @@ export function StoreFormClient({
           placeholder="Do'koningizdagi kiyimlar va yetkazib berish shartlari haqida..."
           className="w-full rounded-xl border border-border p-3 text-sm bg-background"
         />
+      </div>
+
+      <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 space-y-3">
+        <div>
+          <h3 className="text-sm font-bold text-primary">Karta orqali to&apos;lov rekvizitlari</h3>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+            Xaridor buyurtma berib, siz uni qabul qilganingizdan keyin rekvizitlarni ko&apos;radi.
+            CVV, PIN va SMS-kod kiritmang.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs font-semibold text-primary block mb-1">16 xonali karta raqami</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={19}
+              value={cardNumber}
+              onChange={(e) => {
+                setCardNumber(e.target.value.replace(/[^0-9 ]/g, ""));
+                setClearPaymentCard(false);
+              }}
+              placeholder="8600 0000 0000 0000"
+              className="w-full h-10 rounded-xl border border-border px-3 text-sm font-mono bg-white"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-primary block mb-1">Karta egasining F.I.Sh.</label>
+            <input
+              type="text"
+              autoComplete="off"
+              maxLength={100}
+              value={cardHolderName}
+              onChange={(e) => {
+                setCardHolderName(e.target.value);
+                setClearPaymentCard(false);
+              }}
+              placeholder="ALI VALIYEV"
+              className="w-full h-10 rounded-xl border border-border px-3 text-sm bg-white"
+            />
+          </div>
+        </div>
+        {(paymentCardNumber || cardNumber) && (
+          <button
+            type="button"
+            onClick={() => {
+              setCardNumber("");
+              setCardHolderName("");
+              setClearPaymentCard(true);
+            }}
+            className="text-[11px] font-semibold text-rose-700 hover:underline"
+          >
+            Karta rekvizitlarini olib tashlash
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

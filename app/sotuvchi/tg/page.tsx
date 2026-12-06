@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import {
@@ -60,6 +60,8 @@ interface StoreData {
   category: string;
   phone: string;
   logo_url: string | null;
+  payment_card_number?: string;
+  payment_card_holder_name?: string;
   social_links?: {
     banner_url?: string;
     working_hours?: string;
@@ -136,6 +138,7 @@ const COLORS = [
 ];
 
 export default function SellerMiniAppPage() {
+  const initStartedRef = useRef(false);
   const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error">("loading");
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabType>("stats");
@@ -183,6 +186,8 @@ export default function SellerMiniAppPage() {
   const [stBanner, setStBanner] = useState("");
   const [stDesc, setStDesc] = useState("");
   const [stCategory, setStCategory] = useState("Kiyim-kechak");
+  const [stCardNumber, setStCardNumber] = useState("");
+  const [stCardHolderName, setStCardHolderName] = useState("");
   const [stSaving, setStSaving] = useState(false);
   const [stAssetUploading, setStAssetUploading] = useState<"logo" | "banner" | null>(null);
   const [stNotice, setStNotice] = useState<string | null>(null);
@@ -224,6 +229,8 @@ export default function SellerMiniAppPage() {
         setStBanner(data.store.social_links?.banner_url || "");
         setStDesc(data.store.description || "");
         setStCategory(data.store.category || "Kiyim-kechak");
+        setStCardNumber(data.store.payment_card_number || "");
+        setStCardHolderName(data.store.payment_card_holder_name || "");
       }
       setAuthStatus("ready");
     } catch (err: unknown) {
@@ -257,11 +264,10 @@ export default function SellerMiniAppPage() {
     await loadData();
   }, [loadData]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      initTelegram();
-    }, 300);
-    return () => clearTimeout(timer);
+  const handleScriptReady = useCallback(() => {
+    if (initStartedRef.current) return;
+    initStartedRef.current = true;
+    void initTelegram();
   }, [initTelegram]);
 
   const toggleSize = (sz: string) => {
@@ -380,6 +386,8 @@ export default function SellerMiniAppPage() {
           logo_url: stLogo || null,
           banner_url: stBanner || null,
           working_hours: stHours,
+          payment_card_number: stCardNumber.replace(/\D/g, "") || undefined,
+          payment_card_holder_name: stCardHolderName.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -482,7 +490,7 @@ export default function SellerMiniAppPage() {
   if (authStatus === "loading") {
     return (
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
-        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
         <p className="text-sm font-bold text-primary">Sotuvchi Mini App yuklanmoqda...</p>
       </div>
@@ -492,7 +500,7 @@ export default function SellerMiniAppPage() {
   if (authStatus === "error") {
     return (
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
-        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
         <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
           <AlertCircle className="w-6 h-6" />
         </div>
@@ -510,7 +518,7 @@ export default function SellerMiniAppPage() {
 
   return (
     <div className="noma-app-shell min-h-screen pb-24">
-      <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" />
+      <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
 
       {/* Top Mini App Header */}
       <header className="sticky top-0 z-30 noma-glass-header px-4 py-3 flex items-center justify-between gap-3">
@@ -1125,6 +1133,40 @@ export default function SellerMiniAppPage() {
                 onChange={(e) => setStDesc(e.target.value)}
                 className="w-full px-3.5 py-2 border border-border rounded-xl text-xs resize-none"
               />
+            </div>
+
+            <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-3 space-y-2.5">
+              <div>
+                <h3 className="text-xs font-black text-primary">Karta oʻtkazmasi rekvizitlari</h3>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-600">
+                  Xaridor buyurtmani qabul qilganingizdan keyin rekvizitlarni ko&apos;radi. CVV, PIN yoki SMS-kod kiritmang.
+                </p>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-primary block mb-1">16 xonali karta raqami</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={19}
+                  value={stCardNumber}
+                  onChange={(e) => setStCardNumber(e.target.value.replace(/[^0-9 ]/g, ""))}
+                  placeholder="8600 0000 0000 0000"
+                  className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-primary block mb-1">Karta egasining F.I.Sh.</label>
+                <input
+                  type="text"
+                  autoComplete="off"
+                  maxLength={100}
+                  value={stCardHolderName}
+                  onChange={(e) => setStCardHolderName(e.target.value)}
+                  placeholder="ALI VALIYEV"
+                  className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs"
+                />
+              </div>
             </div>
 
             <button

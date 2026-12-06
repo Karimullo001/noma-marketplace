@@ -17,7 +17,7 @@ export default async function StorePublicPage({
 
   const { data: store } = await supabase
     .from("stores")
-    .select("*")
+    .select("id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs")
     .eq("slug", params.slug)
     .eq("status", "active")
     .eq("verification_status", "approved")
@@ -27,7 +27,7 @@ export default async function StorePublicPage({
 
   const { data: products } = await supabase
     .from("products")
-    .select("*, store:stores(*), brand:brands(*), variants:product_variants(*)")
+    .select("*, store:stores(id, name, slug, description, logo_url, address, city, category, phone, social_links, status, verification_status, rating, review_count, avg_rating, fulfillment_rate, completed_orders_count, storefront_photo_url, working_hours, delivery_mode, max_delivery_km, delivery_fee_zones, free_delivery_over_uzs), brand:brands(*), variants:product_variants(*)")
     .eq("store_id", store.id)
     .eq("is_active", true)
     .eq("is_archived", false)
@@ -35,7 +35,7 @@ export default async function StorePublicPage({
     .eq("hidden_due_to_reports", false)
     .order("created_at", { ascending: false });
 
-  const typedStore = store as Store;
+  const typedStore = store as unknown as Store;
   const storeProducts = (products as Product[]) || [];
 
   return (

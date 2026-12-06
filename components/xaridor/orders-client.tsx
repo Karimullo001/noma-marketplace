@@ -19,6 +19,7 @@ export function OrdersClient({
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [copiedCardOrderId, setCopiedCardOrderId] = useState<string | null>(null);
 
   const handleOrderAction = async (orderId: string, action: "confirm_delivered" | "cancel") => {
     setBusyId(orderId);
@@ -229,8 +230,50 @@ export function OrdersClient({
                 Jami: {formatPrice(order.total_amount)}
               </div>
               <div className="text-[11px] text-muted-foreground">
-                To&apos;lov: Yetkazib berilganda ({order.payment_status === "paid" ? "To'langan" : "To'lanmagan"})
+                To&apos;lov: {order.payment_method === "card_on_delivery" ? "Karta o'tkazmasi" : "Naqd pul"} ({order.payment_status === "paid" ? "To'langan" : "To'lanmagan"})
               </div>
+              {order.payment_method === "card_on_delivery" && order.payment_status !== "paid" && (
+                ["pending", "rejected", "cancelled"].includes(order.status) ? (
+                  order.status === "pending" ? (
+                    <p className="text-[11px] text-slate-500 mt-2">
+                      Sotuvchi buyurtmani qabul qilgach, karta rekvizitlari shu yerda ko&apos;rsatiladi.
+                    </p>
+                  ) : null
+                ) : order.store?.payment_card_number ? (
+                  <div className="mt-3 rounded-xl border border-violet-200 bg-violet-50/70 p-3 text-left space-y-2">
+                    <div className="text-[11px] font-bold text-slate-700">Sotuvchining karta rekvizitlari</div>
+                    {order.store.payment_card_holder_name && (
+                      <div className="text-[11px] text-slate-600">{order.store.payment_card_holder_name}</div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold tracking-wide text-primary">
+                        {order.store.payment_card_number.replace(/(\d{4})(?=\d)/g, "$1 ")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(order.store!.payment_card_number!);
+                            setCopiedCardOrderId(order.id);
+                          } catch {
+                            setError("Karta raqamini nusxalab bo'lmadi. Qo'lda belgilang.");
+                          }
+                        }}
+                        className="shrink-0 rounded-lg border border-violet-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-violet-800"
+                      >
+                        {copiedCardOrderId === order.id ? "Nusxalandi" : "Nusxalash"}
+                      </button>
+                    </div>
+                    <p className="text-[10px] leading-relaxed text-slate-600">
+                      O&apos;tkazishdan oldin buyurtma summasi va karta egasini tekshiring. NOMA o&apos;tkazmani avtomatik tasdiqlamaydi.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-rose-700 mt-2">
+                    Karta rekviziti hozircha mavjud emas. Sotuvchi bilan bog&apos;laning.
+                  </p>
+                )
+              )}
             </div>
           </div>
         </div>
