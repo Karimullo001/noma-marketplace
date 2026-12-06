@@ -360,7 +360,7 @@ export default async function KatalogPage({
             type="submit"
             className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition"
           >
-            Filtrlarni qo&apos;llash
+            {t("applyFilters")}
           </button>
         </form>
 
@@ -376,7 +376,7 @@ export default async function KatalogPage({
                 >
                   <div className="min-w-0 space-y-1">
                     <h3 className="text-sm font-black text-[#0F172A] leading-tight line-clamp-2">
-                      {cat.name}
+                      {translateCategory(locale, cat.slug, cat.name)}
                     </h3>
                     <p className="text-[11px] text-slate-400 font-medium">
                       {count} {t("productsCount")}
@@ -407,7 +407,7 @@ export default async function KatalogPage({
                 href="/xaridor/katalog"
                 className="inline-block px-5 py-2.5 rounded-full bg-[#0F172A] text-white text-xs font-semibold"
               >
-                Filtrlarni tozalash
+                {t("resetFilters")}
               </Link>
             </div>
           ) : (
