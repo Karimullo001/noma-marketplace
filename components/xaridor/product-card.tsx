@@ -71,7 +71,10 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
     <div className="group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full">
       <Link
         href={productHref}
-        onClick={openProduct}
+        onClick={(event) => {
+          telegramImpact("light");
+          openProduct(event);
+        }}
         style={sharedProductStyle}
         className="noma-spatial-media relative aspect-[4/5] w-full bg-[#ECEEF2] overflow-hidden block"
       >
