@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -16,9 +16,29 @@ export function MobileFilterSheet({
   children,
 }: MobileFilterSheetProps) {
   const router = useRouter();
+  const [isMobile, setIsMobile] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const startYRef = useRef<number | null>(null);
   const currentDeltaRef = useRef(0);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const update = () => setIsMobile(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !isMobile) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") router.push(closeHref);
+    };
+    panelRef.current?.style.setProperty("transform", "translate3d(0, 0, 0)");
+    panelRef.current?.style.removeProperty("transition");
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, isMobile, closeHref, router]);
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     const touch = event.touches[0];
@@ -70,9 +90,9 @@ export function MobileFilterSheet({
         <section
           ref={panelRef}
           className="noma-mobile-filter-sheet-panel lg:contents"
-          role={open ? "dialog" : undefined}
-          aria-modal={open ? true : undefined}
-          aria-label={open ? "Katalog filtrlari" : undefined}
+          role={open && isMobile ? "dialog" : undefined}
+          aria-modal={open && isMobile ? true : undefined}
+          aria-label={open && isMobile ? "Katalog filtrlari" : undefined}
         >
           {open && (
             <div
