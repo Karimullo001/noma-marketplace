@@ -38,11 +38,11 @@ export function decryptStorePaymentCard(
     const parsed = JSON.parse(plaintext) as Partial<StorePaymentCard>;
     const cardNumber = typeof parsed.cardNumber === "string" ? normalizeStoreCardNumber(parsed.cardNumber) : "";
     const cardHolderName = typeof parsed.cardHolderName === "string" ? parsed.cardHolderName.trim() : "";
-    if (!/^\\d{16}$/.test(cardNumber)) return null;
+    if (!/^\d{16}$/.test(cardNumber)) return null;
     return { cardNumber, cardHolderName };
   } catch {
     const cardNumber = normalizeStoreCardNumber(plaintext);
-    if (!/^\\d{16}$/.test(cardNumber)) return null;
+    if (!/^\d{16}$/.test(cardNumber)) return null;
     return { cardNumber, cardHolderName: "" };
   }
 }
