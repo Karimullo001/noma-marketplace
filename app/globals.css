@@ -859,3 +859,302 @@ body {
     transform: none !important;
   }
 }
+
+
+
+/* NOMA tactile interaction layer: transform/opacity are compositor-friendly. */
+:where(a, button, [role="button"]) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.noma-tactile-button,
+.noma-tactile-choice,
+.noma-tactile-nav-item,
+.noma-favorite-button {
+  transform-origin: center;
+  transition:
+    transform 190ms cubic-bezier(.2, .9, .28, 1.18),
+    box-shadow 190ms ease,
+    background-color 190ms ease,
+    border-color 190ms ease;
+}
+
+.noma-tactile-button:active:not(:disabled) {
+  transform: scale(.97);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.32);
+}
+
+.noma-tactile-choice:active:not(:disabled) {
+  transform: scale(.94);
+}
+
+.noma-tactile-nav-item:active {
+  transform: scale(.94);
+}
+
+.noma-favorite-button:active {
+  transform: scale(.82);
+  box-shadow: 0 0 0 4px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.7);
+}
+
+.noma-favorite-button[aria-pressed="true"] svg {
+  animation: noma-heart-confirm 260ms cubic-bezier(.2,.9,.28,1.18);
+}
+
+@keyframes noma-heart-confirm {
+  0% { transform: scale(.82); }
+  68% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.noma-spatial-media:active img {
+  transform: scale(.985);
+  opacity: .92;
+}
+
+.noma-gallery-image {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.noma-gallery-image img {
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.noma-gallery-indicators {
+  background: rgba(28, 27, 25, .22);
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+.noma-gallery-indicator {
+  display: block;
+  width: 5px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.72);
+  opacity: .55;
+  transition: width 220ms cubic-bezier(.2,.9,.28,1.18), opacity 180ms ease;
+}
+
+.noma-gallery-indicator.is-active {
+  width: 16px;
+  opacity: 1;
+}
+
+.noma-button-state-label {
+  animation: noma-button-state-enter 220ms cubic-bezier(.22,1,.36,1) both;
+}
+
+@keyframes noma-button-state-enter {
+  from { opacity: 0; transform: translateY(5px); filter: blur(3px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+.noma-counter-tick {
+  animation: noma-counter-enter 220ms cubic-bezier(.22,1,.36,1) both;
+}
+
+@keyframes noma-counter-enter {
+  from { opacity: 0; transform: translateY(5px) scale(.88); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* The mobile storefront greeting becomes a compact glass header after scrolling. */
+.noma-mobile-storefront-header {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  margin-inline: -1rem;
+  padding: .65rem 1rem;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    backdrop-filter 220ms ease;
+}
+
+.noma-mobile-storefront-header.is-scrolled {
+  background: rgba(249,248,245,.88);
+  border-bottom-color: rgba(25,23,20,.075);
+  box-shadow: 0 5px 18px rgba(20,18,16,.055), inset 0 1px 0 rgba(255,255,255,.88);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+.noma-glass-header.is-scrolled {
+  background: rgba(249,248,245,.92);
+  box-shadow: 0 8px 24px rgba(20,18,16,.06), inset 0 1px 0 rgba(255,255,255,.92);
+}
+
+/* Keep touch WebViews on the simpler blur/tint path instead of SVG displacement. */
+@media (pointer: coarse) {
+  .noma-glass-header,
+  .noma-glass-bottom-nav,
+  .noma-glass-control,
+  .noma-glass-menu,
+  .noma-glass-tabs,
+  .noma-glass-sidebar,
+  .noma-spatial-action {
+    -webkit-backdrop-filter: blur(15px) saturate(138%);
+    backdrop-filter: blur(15px) saturate(138%);
+  }
+
+  .noma-glass-bottom-nav {
+    box-shadow: 0 -6px 22px rgba(20,18,16,.055), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noma-tactile-button,
+  .noma-tactile-choice,
+  .noma-tactile-nav-item,
+  .noma-favorite-button,
+  .noma-gallery-indicator,
+  .noma-mobile-storefront-header {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .noma-button-state-label,
+  .noma-counter-tick,
+  .noma-favorite-button[aria-pressed="true"] svg {
+    animation: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .noma-spatial-media img {
+    transition: transform 160ms cubic-bezier(.2, .9, .28, 1.18), opacity 160ms ease;
+  }
+}
+
+
+
+/* Mobile catalog filters are presented as a native-feeling, draggable bottom sheet. */
+.noma-mobile-filter-sheet {
+  display: none;
+}
+
+.noma-mobile-filter-sheet.is-open {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: block;
+  pointer-events: none;
+}
+
+.noma-mobile-filter-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(20, 18, 16, .28);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.noma-mobile-filter-sheet-panel {
+  position: fixed;
+  z-index: 71;
+  left: 50%;
+  bottom: 0;
+  width: min(100%, 720px);
+  max-height: min(88vh, 780px);
+  max-height: min(88dvh, 780px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translate3d(-50%, 0, 0);
+  padding: .65rem 1rem max(.85rem, env(safe-area-inset-bottom));
+  color: #191816;
+  background: rgba(250, 249, 246, .97);
+  border: 1px solid rgba(255,255,255,.82);
+  border-bottom: 0;
+  border-radius: 1.4rem 1.4rem 0 0;
+  box-shadow: 0 -14px 42px rgba(20,18,16,.16), inset 0 1px 0 rgba(255,255,255,.92);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(145%);
+  transition: transform 220ms cubic-bezier(.2,.75,.2,1);
+}
+
+.noma-mobile-filter-sheet-grabber {
+  display: flex;
+  min-height: 26px;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: .25rem;
+  touch-action: none;
+  cursor: grab;
+}
+
+.noma-mobile-filter-sheet-grabber span {
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(25,23,20,.22);
+}
+
+@media (max-width: 1023px) {
+  .noma-mobile-filter-sheet-panel > form {
+    position: static !important;
+    margin: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .noma-mobile-filter-sheet-panel > form > div:first-child {
+    padding-top: .2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .noma-mobile-filter-sheet,
+  .noma-mobile-filter-sheet.is-open {
+    position: static;
+    display: contents !important;
+    inset: auto;
+    z-index: auto;
+    pointer-events: auto;
+  }
+
+  .noma-mobile-filter-sheet-panel {
+    position: static;
+    display: contents !important;
+    left: auto;
+    bottom: auto;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none !important;
+    transition: none;
+  }
+
+  .noma-mobile-filter-sheet-backdrop,
+  .noma-mobile-filter-sheet-grabber {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noma-mobile-filter-sheet-panel {
+    transition: none !important;
+  }
+}

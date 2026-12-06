@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, SlidersHorizontal, ShoppingBag } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/xaridor/product-card";
+import { MobileFilterSheet } from "@/components/xaridor/mobile-filter-sheet";
 import type { Brand, Category, Product, Store } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -181,6 +182,21 @@ export default async function KatalogPage({
   );
 
   const showFilterForm = searchParams.filters === "1";
+  const filterCloseParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (key !== "filters" && typeof value === "string" && value.length > 0) {
+      filterCloseParams.set(key, value);
+    }
+  }
+  const filterCloseQuery = filterCloseParams.toString();
+  const filterCloseHref = filterCloseQuery
+    ? `/xaridor/katalog?${filterCloseQuery}`
+    : "/xaridor/katalog";
+  const filterToggleParams = new URLSearchParams(filterCloseParams);
+  if (!showFilterForm) filterToggleParams.set("filters", "1");
+  const filterToggleHref = filterToggleParams.toString()
+    ? `/xaridor/katalog?${filterToggleParams.toString()}`
+    : "/xaridor/katalog";
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-10 space-y-5">
@@ -195,9 +211,9 @@ export default async function KatalogPage({
           )}
         </div>
         <Link
-          href={showFilterForm ? "/xaridor/katalog" : "/xaridor/katalog?filters=1"}
+          href={filterToggleHref}
           aria-label={t("filterLabel")}
-          className={`w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition ${
+          className={`noma-tactile-choice w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition ${
             showFilterForm
               ? "bg-[#0F172A] text-white border-[#0F172A]"
               : "bg-white text-[#0F172A] border-slate-200/70"
@@ -221,11 +237,12 @@ export default async function KatalogPage({
 
       {/* Expandable Filter Form (always visible on lg desktop, toggleable on mobile) */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-        <form
-          method="GET"
-          action="/xaridor/katalog"
-          className={`${showFilterForm ? "block" : "hidden lg:block"} bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4 lg:sticky lg:top-24`}
-        >
+        <MobileFilterSheet open={showFilterForm} closeHref={filterCloseHref}>
+          <form
+            method="GET"
+            action="/xaridor/katalog"
+            className={`${showFilterForm ? "block" : "hidden lg:block"} bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4 lg:sticky lg:top-24`}
+          >
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <span className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4" />
@@ -362,7 +379,8 @@ export default async function KatalogPage({
           >
             {t("applyFilters")}
           </button>
-        </form>
+          </form>
+        </MobileFilterSheet>
 
         <div className="lg:col-span-3 space-y-6">
           {/* Image 7 Category Cards Grid (shown when no specific filter is active) */}

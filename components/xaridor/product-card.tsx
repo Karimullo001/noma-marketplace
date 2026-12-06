@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import type { Product } from "@/types/database";
+import { telegramImpact } from "@/lib/telegram/haptics";
 
 interface ProductCardProps {
   product: Product;
@@ -59,6 +60,7 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
       if (res.ok) {
         const data = await res.json();
         setFavorited(Boolean(data.favorited));
+        telegramImpact("light");
       }
     } finally {
       setFavPending(false);
@@ -69,9 +71,12 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
     <div className="group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full">
       <Link
         href={productHref}
-        onClick={openProduct}
+        onClick={(event) => {
+          telegramImpact("light");
+          openProduct(event);
+        }}
         style={sharedProductStyle}
-        className="noma-spatial-media relative aspect-[4/5] w-full bg-[#ECEEF2] overflow-hidden block"
+        className="noma-spatial-media relative aspect-[3/4] w-full bg-[#ECEEF2] overflow-hidden block"
       >
         {coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -104,7 +109,8 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           type="button"
           onClick={handleToggleFavorite}
           aria-label="Saralanganlarga qo'shish"
-          className="noma-spatial-action absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"
+          aria-pressed={favorited}
+          className="noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"
         >
           <Heart className={`w-4 h-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
         </button>

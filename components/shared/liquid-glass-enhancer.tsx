@@ -72,7 +72,10 @@ export function LiquidGlassEnhancer() {
       supportProbe.style.backdropFilter === 'url("#noma-glass-test")' ||
       supportProbe.style.backdropFilter === "url(#noma-glass-test)";
 
-    if (!supportsFilterUrl) return;
+    // SVG displacement maps are deliberately skipped on coarse-pointer devices.
+    // Telegram WebViews still get the CSS blur/tint fallback without the extra filter pass.
+    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    if (!supportsFilterUrl || isCoarsePointer) return;
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {

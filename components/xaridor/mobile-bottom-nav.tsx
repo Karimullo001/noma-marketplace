@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Home, ShoppingCart, Sparkles, LayoutGrid, User } from "lucide-react";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
+import { telegramSelectionChanged } from "@/lib/telegram/haptics";
 
 export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   const pathname = usePathname();
@@ -27,7 +28,8 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
       <div className="w-full flex items-end justify-around">
       <Link
         href="/xaridor"
-        className={`flex flex-col items-center gap-0.5 px-3 py-1 transition ${
+        onClick={telegramSelectionChanged}
+        className={`noma-tactile-nav-item flex flex-col items-center gap-0.5 px-3 py-1 transition ${
           isHome ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
         }`}
       >
@@ -37,14 +39,16 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
 
       <Link
         href="/xaridor/savat"
-        className={`relative flex flex-col items-center gap-0.5 px-3 py-1 transition ${
+        onClick={telegramSelectionChanged}
+        className={`noma-tactile-nav-item relative flex flex-col items-center gap-0.5 px-3 py-1 transition ${
           isCart ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
         }`}
       >
         <div className="relative">
           <ShoppingCart className="w-5 h-5" strokeWidth={isCart ? 2.4 : 1.8} />
           {cartCount > 0 && (
-            <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#0F172A] text-white text-[9px] font-bold flex items-center justify-center">
+            <span className="noma-counter-tick absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#0F172A] text-white text-[9px] font-bold flex items-center justify-center"
+              key={cartCount}>
               {cartCount > 99 ? "99+" : cartCount}
             </span>
           )}
@@ -55,8 +59,9 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
       {/* Center elevated AI Stylist button */}
       <Link
         href="/xaridor/ai-stilist"
+        onClick={telegramSelectionChanged}
         aria-label={t("aiStylist")}
-        className="flex flex-col items-center -mt-6 group"
+        className="noma-tactile-nav-item flex flex-col items-center -mt-6 group"
       >
         <div
           className={`w-13 h-13 w-[52px] h-[52px] rounded-2xl flex items-center justify-center shadow-lg transition-transform active:scale-95 ${
@@ -74,7 +79,8 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
 
       <Link
         href="/xaridor/katalog"
-        className={`flex flex-col items-center gap-0.5 px-3 py-1 transition ${
+        onClick={telegramSelectionChanged}
+        className={`noma-tactile-nav-item flex flex-col items-center gap-0.5 px-3 py-1 transition ${
           isCatalog ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
         }`}
       >
@@ -84,7 +90,8 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
 
       <Link
         href="/xaridor/profil"
-        className={`flex flex-col items-center gap-0.5 px-3 py-1 transition ${
+        onClick={telegramSelectionChanged}
+        className={`noma-tactile-nav-item flex flex-col items-center gap-0.5 px-3 py-1 transition ${
           isProfile ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
         }`}
       >
