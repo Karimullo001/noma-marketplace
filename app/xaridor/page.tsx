@@ -221,7 +221,7 @@ export default async function XaridorHomePage() {
               href={discountProducts.length > 0 ? "/xaridor/katalog?discount=1" : "/xaridor/katalog?sort=popular"}
               className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]"
             >
-              Barchasini ko&apos;rish
+              {t("seeAll")}
             </Link>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">

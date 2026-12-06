@@ -233,7 +233,7 @@ export function XaridorHeader({
                   onClick={() => setMobileOpen(false)}
                   className="noma-glass-control px-3 py-1.5 rounded-full text-xs font-medium"
                 >
-                  {cat.name}
+                  {translateCategory(locale, cat.slug, cat.name)}
                 </Link>
               ))}
             </div>
