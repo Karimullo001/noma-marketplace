@@ -407,7 +407,7 @@ export function ProductDetailClient({
               className="noma-tactile-button py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-800 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
             >
               <span key={cartAdded ? "added" : "idle"} className="noma-button-state-label inline-flex items-center justify-center gap-1.5" aria-live="polite">
-                {submitting ? t("submitting") : cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : "Savatga qo&apos;shish"}
+                {submitting ? t("submitting") : cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : t("addToCart")}
               </span>
             </button>
             <button
