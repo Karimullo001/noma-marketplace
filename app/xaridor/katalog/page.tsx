@@ -56,7 +56,7 @@ export default async function KatalogPage({
     ]);
 
     categories = (catRes.data as Category[]) || [];
-    stores = (storeRes.data as Store[]) || [];
+    stores = (storeRes.data as unknown as Store[]) || [];
     brands = (brandRes.data as Brand[]) || [];
     allActiveProducts = (prodRes.data as Product[]) || [];
     let rows = [...allActiveProducts];

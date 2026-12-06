@@ -65,7 +65,7 @@ export default async function XaridorHomePage() {
     newArrivals = (newRes.data as Product[]) || [];
     popularProducts = (popRes.data as Product[]) || [];
     discountProducts = (discRes.data as Product[]) || [];
-    stores = (storeRes.data as Store[]) || [];
+    stores = (storeRes.data as unknown as Store[]) || [];
 
     const user = userRes.data?.user;
     if (user) {

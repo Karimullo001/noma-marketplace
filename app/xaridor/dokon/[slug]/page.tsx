@@ -35,7 +35,7 @@ export default async function StorePublicPage({
     .eq("hidden_due_to_reports", false)
     .order("created_at", { ascending: false });
 
-  const typedStore = store as Store;
+  const typedStore = store as unknown as Store;
   const storeProducts = (products as Product[]) || [];
 
   return (

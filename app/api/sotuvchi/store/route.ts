@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   };
   if (parsed.data.telegram !== undefined) socialLinks.telegram = parsed.data.telegram;
   if (parsed.data.instagram !== undefined) socialLinks.instagram = parsed.data.instagram;
-  if (parsed.data.banner_url !== undefined) socialLinks.banner_url = parsed.data.banner_url;
+  if (parsed.data.banner_url) socialLinks.banner_url = parsed.data.banner_url;
   if (parsed.data.working_hours !== undefined) socialLinks.working_hours = parsed.data.working_hours;
 
   let cardUpdate: Record<string, string | null> = {};
