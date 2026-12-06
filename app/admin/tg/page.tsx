@@ -190,7 +190,7 @@ export default function AdminMiniAppPage() {
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
-        <p className="text-sm font-bold text-primary">Admin Mini App yuklanmoqda...</p>
+        <p className="text-sm font-bold text-primary">{t("adminMiniLoading")}</p>
       </div>
     );
   }
@@ -202,7 +202,7 @@ export default function AdminMiniAppPage() {
         <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-black text-primary">Kirish taqiqlangan</h2>
+        <h2 className="text-lg font-black text-primary">{t("accessDeniedTitle")}</h2>
         <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">{authError}</p>
         <div className="noma-glass-menu w-full max-w-sm p-4 text-left text-xs text-muted-foreground">
           Faqat oldindan ruxsat berilgan ikkita Telegram administrator hisobi kirishi mumkin.
@@ -220,9 +220,9 @@ export default function AdminMiniAppPage() {
 
       <header className="sticky top-0 z-30 noma-glass-dark px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <NomaLogo subtitle="Admin" dark />
+          <NomaLogo subtitle={t("adminPanelTitle")} dark />
           <div className="h-8 w-px shrink-0 bg-white/20" />
-          <h1 className="text-sm font-black text-white">Boshqaruv</h1>
+          <h1 className="text-sm font-black text-white">{t("adminControl")}</h1>
         </div>
         <div className="flex items-center gap-2">
           <LocaleSwitcher dark />
@@ -242,11 +242,11 @@ export default function AdminMiniAppPage() {
           <div className="space-y-3 animate-in fade-in">
             {/* GMV Hero Card */}
             <div className="bg-gradient-to-br from-primary to-accent-950 text-white p-5 rounded-2xl shadow-md">
-              <span className="text-xs text-zinc-300">Umumiy savdo aylanmasi (GMV)</span>
+              <span className="text-xs text-zinc-300">{t("gmv")}</span>
               <strong className="text-2xl font-black block mt-1">{formatPrice(stats.gmv)}</strong>
               <div className="flex gap-4 mt-2 text-[11px] text-zinc-400">
-                <span>📦 {stats.ordersCount} buyurtma</span>
-                <span>⏳ {stats.pendingOrders} kutmoqda</span>
+                <span>📦 {stats.ordersCount} {t("orderCount")}</span>
+                <span>⏳ {stats.pendingOrders} {t("waiting")}</span>
               </div>
             </div>
 
@@ -255,7 +255,7 @@ export default function AdminMiniAppPage() {
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
                 <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
                   <Users className="w-4 h-4 text-accent-600" />
-                  <span>Foydalanuvchilar</span>
+                  <span>{t("users")}</span>
                 </div>
                 <strong className="text-xl font-black text-primary">{stats.usersCount}</strong>
               </div>
@@ -263,7 +263,7 @@ export default function AdminMiniAppPage() {
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
                 <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
                   <StoreIcon className="w-4 h-4 text-emerald-600" />
-                  <span>Faol do&apos;konlar</span>
+                  <span>{t("activeStoresCount")}</span>
                 </div>
                 <strong className="text-xl font-black text-primary">{stats.activeStores}</strong>
               </div>
@@ -271,7 +271,7 @@ export default function AdminMiniAppPage() {
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
                 <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
                   <Package className="w-4 h-4 text-blue-600" />
-                  <span>Tovarlar soni</span>
+                  <span>{t("totalProducts")}</span>
                 </div>
                 <strong className="text-xl font-black text-primary">{stats.productsCount}</strong>
               </div>
@@ -279,7 +279,7 @@ export default function AdminMiniAppPage() {
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
                 <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
                   <ShoppingBag className="w-4 h-4 text-amber-600" />
-                  <span>Buyurtmalar</span>
+                  <span>{t("orders")}</span>
                 </div>
                 <strong className="text-xl font-black text-primary">{stats.ordersCount}</strong>
               </div>
@@ -289,27 +289,27 @@ export default function AdminMiniAppPage() {
             <div className="space-y-3">
               <div className="flex items-center gap-2 px-1">
                 <TrendingUp className="w-4 h-4 text-accent-600" />
-                <h3 className="text-xs font-black text-primary">So&apos;nggi 7 kun statistikasi</h3>
+                <h3 className="text-xs font-black text-primary">{t("lastSevenDaysStats")}</h3>
               </div>
 
               <SimpleLineChart
-                title="Buyurtmalar"
-                subtitle="Kunlik buyurtmalar soni"
+                title={t("orders")}
+                subtitle={t("dailyOrders")}
                 data={ordersChartData}
                 color="#7C3AED"
               />
 
               <SimpleLineChart
-                title="Tushum (GMV)"
-                subtitle="Kunlik savdo aylanmasi"
+                title={t("gmv")}
+                subtitle={t("dailyRevenue")}
                 data={revenueChartData}
                 color="#059669"
                 valueFormatter={(v) => formatPrice(v)}
               />
 
               <SimpleLineChart
-                title="Yangi foydalanuvchilar"
-                subtitle="Kunlik ro'yxatdan o'tganlar"
+                title={t("newUsers")}
+                subtitle={t("dailySignups")}
                 data={usersChartData}
                 color="#2563EB"
               />
@@ -324,9 +324,9 @@ export default function AdminMiniAppPage() {
               >
                 <div className="flex items-center gap-2.5 text-xs font-bold">
                   <AlertTriangle className="w-5 h-5 text-rose-600" />
-                  <span>{stats.pendingComplaints} ta yangi shikoyat kutmoqda!</span>
+                  <span>{stats.pendingComplaints} {t("waitingComplaints")}</span>
                 </div>
-                <span className="text-xs font-black underline">Ko&apos;rish</span>
+                <span className="text-xs font-black underline">{t("view")}</span>
               </button>
             )}
 
@@ -338,16 +338,16 @@ export default function AdminMiniAppPage() {
               >
                 <div className="flex items-center gap-2.5 text-xs font-bold">
                   <FileText className="w-5 h-5 text-amber-600" />
-                  <span>{stats.pendingApplications} ta yangi sotuvchi arizasi!</span>
+                  <span>{stats.pendingApplications} {t("waitingSellerApps")}</span>
                 </div>
-                <span className="text-xs font-black underline">Ko&apos;rish</span>
+                <span className="text-xs font-black underline">{t("view")}</span>
               </button>
             )}
 
             {/* Recent Orders */}
             {recentOrders.length > 0 && (
               <div className="space-y-2">
-                <h3 className="text-xs font-black text-primary px-1">So&apos;nggi buyurtmalar</h3>
+                <h3 className="text-xs font-black text-primary px-1">{t("adminOrders")}</h3>
                 {recentOrders.slice(0, 5).map((o) => (
                   <div key={o.id} className="bg-white p-3 rounded-xl border border-border flex items-center justify-between text-xs">
                     <div>
@@ -374,11 +374,11 @@ export default function AdminMiniAppPage() {
         {tab === "complaints" && (
           <div className="space-y-3 animate-in fade-in">
             <h2 className="text-sm font-black text-primary px-1">
-              Shikoyat va murojaatlar ({complaints.length})
+              {t("complaintsTitle")} ({complaints.length})
             </h2>
             {complaints.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
-                Hozircha hech qanday shikoyat tushmagan.
+                {t("noComplaints")}
               </div>
             ) : (
               complaints.map((c) => (
@@ -394,12 +394,12 @@ export default function AdminMiniAppPage() {
                           : "bg-rose-100 text-rose-700"
                       }`}
                     >
-                      {c.status}
+                      {c.status === "resolved" ? t("resolvedStatus") : c.status === "investigating" ? t("investigatingStatus") : t("pendingStatus")}
                     </span>
                   </div>
                   <p className="text-xs text-zinc-700 leading-relaxed">{c.description}</p>
                   <div className="text-[11px] text-muted-foreground">
-                    <strong>{c.reporter_name}</strong> ({c.reporter_role}) • {c.reporter_phone || "Tel yo'q"}
+                    <strong>{c.reporter_name}</strong> ({c.reporter_role}) • {c.reporter_phone || t("noPhone")}
                   </div>
                   {c.status !== "resolved" && (
                     <div className="flex gap-2 pt-1">
@@ -408,14 +408,14 @@ export default function AdminMiniAppPage() {
                         onClick={() => handleComplaintStatus(c.id, "investigating")}
                         className="flex-1 py-2 rounded-xl bg-amber-100 text-amber-800 text-xs font-bold"
                       >
-                        🔍 Ko&apos;rib chiqish
+                        🔍 {t("reviewComplaint")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleComplaintStatus(c.id, "resolved")}
                         className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
                       >
-                        ✅ Hal qilindi
+                        ✅ {t("resolved")}
                       </button>
                     </div>
                   )}
@@ -428,7 +428,7 @@ export default function AdminMiniAppPage() {
         {/* TAB 3: DO'KONLAR */}
         {tab === "stores" && (
           <div className="space-y-3 animate-in fade-in">
-            <h2 className="text-sm font-black text-primary px-1">Barcha do&apos;konlar ({stores.length})</h2>
+            <h2 className="text-sm font-black text-primary px-1">{t("allStores")} ({stores.length})</h2>
             {stores.map((st) => (
               <div key={st.id} className="bg-white p-4 rounded-2xl border border-border flex items-center justify-between gap-3">
                 <div>
@@ -443,7 +443,7 @@ export default function AdminMiniAppPage() {
                         : "bg-rose-100 text-rose-700"
                     }`}
                   >
-                    {st.status === "active" ? "Faol" : "To'xtatilgan"}
+                    {st.status === "active" ? t("activeStatus") : t("suspendedStatus")}
                   </span>
                 </div>
                 <button
@@ -458,12 +458,12 @@ export default function AdminMiniAppPage() {
                   {st.status === "active" ? (
                     <>
                       <Ban className="w-3.5 h-3.5" />
-                      <span>To&apos;xtatish</span>
+                      <span>{t("suspendStore")}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Yoqish</span>
+                      <span>{t("enableStore")}</span>
                     </>
                   )}
                 </button>
@@ -475,10 +475,10 @@ export default function AdminMiniAppPage() {
         {/* TAB 4: ARIZALAR */}
         {tab === "apps" && (
           <div className="space-y-3 animate-in fade-in">
-            <h2 className="text-sm font-black text-primary px-1">Sotuvchi arizalari ({applications.length})</h2>
+            <h2 className="text-sm font-black text-primary px-1">{t("sellerApplications")} ({applications.length})</h2>
             {applications.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
-                Hozircha arizalar yo&apos;q.
+                {t("noApplications")}
               </div>
             ) : (
               applications.map((app) => (
