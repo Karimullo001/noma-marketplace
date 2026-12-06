@@ -106,7 +106,12 @@ export const MESSAGES = {
     imageUploadError: "Rasm yuklashda tarmoq xatoligi.",
     productFormRequired: "Mahsulot ma'lumotlarini to'ldiring, o'lcham va galereyadan kamida 1 ta rasm tanlang.",
     adminAccessOnly: "Faqat NOMA platformasi administratorlari kira oladi.",
-    accessDeniedTitle: "Kirish taqiqlangan", adminOrders: "So'nggi buyurtmalar"
+    accessDeniedTitle: "Kirish taqiqlangan", adminOrders: "So'nggi buyurtmalar",
+    orderStatusPending: "Kutilmoqda", orderStatusAccepted: "Qabul qilindi", orderStatusPreparing: "Tayyorlanmoqda",
+    orderStatusReady: "Yetkazishga tayyor", orderStatusShipped: "Kuryerga topshirildi", orderStatusDelivered: "Yetkazildi",
+    orderStatusCancelled: "Bekor qilindi", orderStatusRejected: "Rad etildi",
+    startPreparing: "Tayyorlashni boshlash", readyForDelivery: "Yetkazishga tayyor",
+    handToCourier: "Kuryerga topshirildi", markDelivered: "Yetkazildi deb belgilash"
   },
   ru: {
     language: "Язык", sellerCabinet: "Кабинет продавца",
@@ -212,7 +217,12 @@ export const MESSAGES = {
     imageUploadError: "Ошибка сети при загрузке фото.",
     productFormRequired: "Заполните данные товара, выберите размеры и загрузите хотя бы одно фото из галереи.",
     adminAccessOnly: "Доступ разрешён только администраторам платформы NOMA.",
-    accessDeniedTitle: "Доступ запрещён", adminOrders: "Последние заказы"
+    accessDeniedTitle: "Доступ запрещён", adminOrders: "Последние заказы",
+    orderStatusPending: "Ожидает", orderStatusAccepted: "Принят", orderStatusPreparing: "Готовится",
+    orderStatusReady: "Готов к доставке", orderStatusShipped: "Передан курьеру", orderStatusDelivered: "Доставлен",
+    orderStatusCancelled: "Отменён", orderStatusRejected: "Отклонён",
+    startPreparing: "Начать подготовку", readyForDelivery: "Готов к доставке",
+    handToCourier: "Передать курьеру", markDelivered: "Отметить доставленным"
   },
   en: {
     language: "Language", sellerCabinet: "Seller dashboard",
@@ -318,7 +328,12 @@ export const MESSAGES = {
     imageUploadError: "Network error while uploading the image.",
     productFormRequired: "Complete the product details, choose sizes and upload at least one image from your gallery.",
     adminAccessOnly: "Only NOMA platform administrators can access this area.",
-    accessDeniedTitle: "Access denied", adminOrders: "Recent orders"
+    accessDeniedTitle: "Access denied", adminOrders: "Recent orders",
+    orderStatusPending: "Pending", orderStatusAccepted: "Accepted", orderStatusPreparing: "Preparing",
+    orderStatusReady: "Ready for delivery", orderStatusShipped: "Handed to courier", orderStatusDelivered: "Delivered",
+    orderStatusCancelled: "Cancelled", orderStatusRejected: "Rejected",
+    startPreparing: "Start preparing", readyForDelivery: "Ready for delivery",
+    handToCourier: "Hand to courier", markDelivered: "Mark as delivered"
   }
 } as const;
 
