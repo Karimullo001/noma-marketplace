@@ -21,23 +21,26 @@ import {
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { createClient } from "@/lib/supabase/client";
 import type { Store } from "@/types/database";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useLocale } from "@/components/shared/locale-provider";
 
 const NAV_ITEMS = [
-  { label: "Boshqaruv", href: "/sotuvchi", icon: LayoutDashboard },
-  { label: "Do'konim", href: "/sotuvchi/dokonim", icon: StoreIcon },
-  { label: "Mahsulotlar", href: "/sotuvchi/mahsulotlar", icon: Package },
-  { label: "Mahsulot qo'shish", href: "/sotuvchi/mahsulot-qoshish", icon: PlusCircle },
-  { label: "Buyurtmalar", href: "/sotuvchi/buyurtmalar", icon: ShoppingBag },
-  { label: "Ombor", href: "/sotuvchi/ombor", icon: Boxes },
-  { label: "Sharhlar", href: "/sotuvchi/sharhlar", icon: MessageSquare },
-  { label: "Tahlil", href: "/sotuvchi/tahlil", icon: BarChart3 },
-  { label: "Sozlamalar", href: "/sotuvchi/sozlamalar", icon: Settings },
-];
+  { label: "dashboard", href: "/sotuvchi", icon: LayoutDashboard },
+  { label: "myStore", href: "/sotuvchi/dokonim", icon: StoreIcon },
+  { label: "products", href: "/sotuvchi/mahsulotlar", icon: Package },
+  { label: "addProduct", href: "/sotuvchi/mahsulot-qoshish", icon: PlusCircle },
+  { label: "orders", href: "/sotuvchi/buyurtmalar", icon: ShoppingBag },
+  { label: "warehouse", href: "/sotuvchi/ombor", icon: Boxes },
+  { label: "reviews", href: "/sotuvchi/sharhlar", icon: MessageSquare },
+  { label: "analytics", href: "/sotuvchi/tahlil", icon: BarChart3 },
+  { label: "settings", href: "/sotuvchi/sozlamalar", icon: Settings },
+] as const;
 
 export function SellerSidebar({ store }: { store: Store }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useLocale();
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -50,7 +53,7 @@ export function SellerSidebar({ store }: { store: Store }) {
     <div className="flex flex-col h-full justify-between">
       <div>
         <div className="h-18 px-5 py-4 border-b border-border">
-          <NomaLogo subtitle="Sotuvchi" />
+          <NomaLogo subtitle={t("seller")} />
         </div>
 
         <div className="noma-glass-control m-4 p-3 rounded-2xl">
@@ -64,7 +67,7 @@ export function SellerSidebar({ store }: { store: Store }) {
                   : "bg-rose-50 text-rose-700 border border-rose-200"
               }`}
             >
-              {store.status === "active" ? "Faol" : "To'xtatilgan"}
+              {store.status === "active" ? t("active") : t("suspended")}
             </span>
           </div>
         </div>
@@ -88,7 +91,7 @@ export function SellerSidebar({ store }: { store: Store }) {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
               </Link>
             );
           })}
@@ -96,6 +99,7 @@ export function SellerSidebar({ store }: { store: Store }) {
       </div>
 
       <div className="p-4 border-t border-border space-y-2">
+        <LocaleSwitcher />
         <Link
           href={`/xaridor/dokon/${store.slug}`}
           className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-primary hover:bg-muted"
@@ -109,7 +113,7 @@ export function SellerSidebar({ store }: { store: Store }) {
           className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50"
         >
           <LogOut className="w-4 h-4" />
-          <span>Chiqish</span>
+          <span>{t("logout")}</span>
         </button>
       </div>
     </div>
