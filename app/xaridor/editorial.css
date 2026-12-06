@@ -1,0 +1,272 @@
+/* Buyer-only visual theme. Other panels keep their existing palette. */
+.noma-buyer-editorial {
+  --noma-paper: #f7efe7;
+  --noma-ink: #191e26;
+  --noma-editorial-blue: #254f80;
+  --noma-editorial-blue-dark: #1c3b62;
+  --noma-editorial-teal: #164e59;
+  --noma-editorial-peach: #f2d7c6;
+  --noma-editorial-line: #dcc9bc;
+  --noma-editorial-light: #fffaf4;
+  --noma-editorial-soft-blue: #e4edf2;
+  background: var(--noma-paper);
+  color: var(--noma-ink);
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+.noma-buyer-editorial :focus-visible {
+  outline: 2px solid var(--noma-editorial-blue);
+  outline-offset: 3px;
+}
+.noma-buyer-editorial .noma-glass-header,
+.noma-buyer-editorial .noma-glass-header.is-scrolled {
+  background: #fcf5ed;
+  border-color: var(--noma-editorial-line);
+  box-shadow: none;
+}
+.noma-buyer-editorial .noma-glass-topbar {
+  background: var(--noma-editorial-teal);
+}
+.noma-buyer-editorial :is(.noma-glass-field, .noma-glass-control, .noma-glass-menu) {
+  border-color: var(--noma-editorial-line);
+  background: var(--noma-editorial-light);
+  box-shadow: none;
+}
+.noma-buyer-editorial .noma-glass-field:focus {
+  border-color: var(--noma-editorial-blue);
+  box-shadow: 0 0 0 2px var(--noma-editorial-soft-blue);
+}
+.noma-buyer-editorial .noma-logo-dot { fill: #e29b72; }
+.noma-buyer-editorial .noma-editorial-dock {
+  background: #fff9f1;
+  border-color: var(--noma-editorial-line);
+  border-radius: 1rem 1rem 0 0;
+  box-shadow: 0 -6px 24px rgb(42 37 32 / 10%);
+}
+.noma-buyer-editorial .noma-editorial-dock > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.noma-buyer-editorial .noma-editorial-dock a {
+  min-width: 0;
+  min-height: 2.75rem;
+  justify-content: flex-end;
+  padding-inline: .3rem;
+}
+.noma-buyer-editorial .noma-editorial-dock a[aria-current="page"] { color: var(--noma-editorial-blue-dark); }
+.noma-buyer-editorial .noma-editorial-dock a > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noma-buyer-editorial .noma-editorial-home {
+  max-width: 76rem;
+  margin-inline: auto;
+  background: #fbf3ea;
+}
+.noma-editorial-masthead {
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.5rem;
+  padding: .4rem 1.125rem;
+  border-bottom: 1px solid var(--noma-editorial-line);
+  background: linear-gradient(100deg, #f7dfd0, #fcf5eb 72%);
+}
+@media (max-width: 767px) {
+  .noma-editorial-masthead { display: flex; }
+}
+.noma-editorial-wordmark,
+.noma-editorial-icon { display: inline-flex; align-items: center; }
+.noma-editorial-wordmark { gap: .5rem; font-size: .875rem; font-weight: 800; letter-spacing: .20em; }
+.noma-editorial-icon { width: 2.75rem; height: 2.75rem; justify-content: center; border-radius: 50%; color: var(--noma-editorial-teal); }
+.noma-editorial-hero {
+  display: grid;
+  gap: 1.65rem;
+  padding: 1.55rem 1.125rem 1.5rem;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 0 0, #f3cdb7 0%, #f8e6d7 35%, #fbf3ea 76%);
+}
+.noma-editorial-copy { min-width: 0; align-self: center; }
+.noma-editorial-kicker { margin: 0 0 .625rem; color: var(--noma-editorial-teal); font-weight: 750; letter-spacing: .17em; font-size: .66rem; }
+.noma-editorial-copy h1 {
+  max-width: 11ch;
+  font-size: clamp(2.35rem, 9vw, 6.15rem);
+  font-weight: 450;
+  letter-spacing: -.065em;
+  line-height: .99;
+  margin: 0;
+}
+.noma-editorial-copy h1 span { color: var(--noma-editorial-blue); }
+.noma-editorial-intro { max-width: 30ch; margin: .85rem 0 1.05rem; color: #514c48; font-size: .85rem; line-height: 1.5; }
+.noma-editorial-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem;
+  min-height: 2.75rem;
+  padding: .4rem .85rem;
+  background: var(--noma-editorial-blue);
+  color: white;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.noma-editorial-action:hover { background: var(--noma-editorial-blue-dark); }
+.noma-editorial-art { position: relative; width: min(100% - 1rem, 23rem); min-width: 0; margin-inline: auto; }
+.noma-editorial-art::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -6px 9% 7% -5px;
+  border: 1px solid #cba894;
+  transform: rotate(-6deg);
+}
+.noma-editorial-photo {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #e6c3b0;
+  transform: rotate(-2deg);
+  border: .32rem solid #fff6ed;
+}
+.noma-editorial-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
+.noma-editorial-stamp {
+  display: grid;
+  gap: 2px;
+  padding: .5rem .65rem;
+  position: absolute;
+  right: -.45rem;
+  bottom: .5rem;
+  background: var(--noma-editorial-blue-dark);
+  color: white;
+  font-size: .9rem;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+.noma-editorial-stamp span { font-size: .52rem; font-weight: 550; letter-spacing: .08em; }
+.noma-editorial-ribbon {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(.6rem, 3.3vw, 2.5rem);
+  overflow: hidden;
+  white-space: nowrap;
+  color: white;
+  background: var(--noma-editorial-teal);
+  padding: .45rem .5rem;
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .10em;
+}
+.noma-editorial-body { display: grid; gap: 1.15rem; padding: 1.2rem 1.125rem 2.25rem; }
+.noma-editorial-search {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding-inline: .8rem;
+  min-height: 2.85rem;
+  color: var(--noma-editorial-teal);
+  border: 1px solid var(--noma-editorial-line);
+  background: var(--noma-editorial-light);
+}
+.noma-editorial-search:focus-within { border-color: var(--noma-editorial-blue); }
+.noma-editorial-search input { flex: 1; min-width: 0; padding-block: .6rem; background: transparent; color: var(--noma-ink); font-size: 1rem; }
+.noma-editorial-search input:focus-visible { outline-offset: 0; }
+.noma-editorial-categories { display: flex; overflow-x: auto; gap: .5rem; padding: .2rem .2rem .35rem; margin: -.45rem -.2rem 0; }
+.noma-editorial-categories a {
+  display: inline-flex; align-items: center; flex-shrink: 0; gap: .45rem;
+  min-height: 2.75rem; padding: .25rem .65rem; font-size: .79rem; font-weight: 650;
+  border: 1px solid var(--noma-editorial-line); background: #f6e4d9;
+}
+.noma-editorial-categories a:hover { background: var(--noma-editorial-peach); }
+.noma-editorial-categories a span { color: var(--noma-editorial-teal); font-size: .65rem; }
+.noma-editorial-categories .noma-editorial-category-all { background: var(--noma-editorial-teal); color: white; border-color: var(--noma-editorial-teal); }
+.noma-editorial-categories .noma-editorial-category-all:hover { background: #103b44; }
+.noma-editorial-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  border-bottom: 1px solid #ab9b8d;
+}
+.noma-editorial-section-heading h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 4.8vw, 2.1rem);
+  line-height: 1.15;
+  font-weight: 520;
+  letter-spacing: -.045em;
+}
+.noma-editorial-section-heading a {
+  display: inline-flex; align-items: center; gap: .25rem; flex-shrink: 0;
+  min-height: 2.75rem; color: var(--noma-editorial-blue-dark); font-size: .72rem; font-weight: 700;
+}
+.noma-editorial-section-heading a:hover { text-decoration: underline; }
+.noma-editorial-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
+.noma-editorial-grid.is-single { width: min(100%, 19rem); grid-template-columns: minmax(0,1fr); }
+.noma-editorial-empty { display: flex; align-items: center; gap: .75rem; min-height: 5rem; padding: .9rem; border: 1px solid var(--noma-editorial-line); color: var(--noma-editorial-teal); font-size: .8rem; }
+.noma-editorial-feature {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  min-height: 4.5rem; padding: .75rem 1rem; border: 1px solid var(--noma-editorial-line);
+}
+.noma-editorial-feature-light { background: #f4d9c9; }
+.noma-editorial-feature-dark { background: var(--noma-editorial-teal); color: white; border-color: var(--noma-editorial-teal); }
+.noma-editorial-feature:hover { box-shadow: 0 2px 0 var(--noma-editorial-line); }
+
+.noma-buyer-editorial .noma-spatial-card {
+  background: var(--noma-editorial-peach);
+  border: 1px solid #ead0c2;
+  border-radius: .25rem;
+  box-shadow: none;
+  min-width: 0;
+}
+.noma-buyer-editorial .noma-spatial-card:hover {
+  border-color: #a66d58;
+  transform: none;
+  box-shadow: 0 5px 17px rgb(84 60 52 / 12%);
+}
+.noma-buyer-editorial .noma-spatial-media {
+  background: var(--noma-editorial-peach);
+  padding: .42rem .42rem 0;
+  border-radius: 0;
+}
+.noma-buyer-editorial .noma-spatial-media::after { display: none; }
+.noma-buyer-editorial .noma-spatial-media > img {
+  border-radius: 49% 49% .125rem .125rem / 30% 30% .125rem .125rem;
+  filter: none;
+  transform: none;
+}
+.noma-buyer-editorial .noma-spatial-media .noma-editorial-discount { border-radius: .15rem; background: var(--noma-editorial-teal); }
+.noma-buyer-editorial .noma-spatial-media .noma-editorial-quick-buy { display: none; }
+.noma-buyer-editorial .noma-editorial-product-meta { border-top: 1px solid rgb(125 70 50 / 16%); color: var(--noma-ink); }
+.noma-buyer-editorial .noma-editorial-product-meta [class~="text-slate-400"] { color: #65534c; }
+.noma-buyer-editorial .noma-spatial-detail-image { border-color: var(--noma-editorial-line); background: var(--noma-editorial-peach); }
+.noma-buyer-editorial .noma-tactile-button,
+.noma-buyer-editorial .noma-tactile-choice { border-radius: .35rem; }
+.noma-buyer-editorial [class~="bg-accent"],
+.noma-buyer-editorial [class~="bg-[#0F172A]"] { background-color: var(--noma-editorial-blue); }
+.noma-buyer-editorial [class~="bg-accent-50"],
+.noma-buyer-editorial [class~="bg-accent-100"] { background-color: var(--noma-editorial-soft-blue); }
+.noma-buyer-editorial :is([class~="hover:bg-accent-700"], [class~="hover:bg-[#1E293B]"]):hover { background-color: var(--noma-editorial-blue-dark); }
+.noma-buyer-editorial :is([class~="text-accent"], [class~="text-accent-700"]) { color: var(--noma-editorial-blue-dark); }
+.noma-buyer-editorial [class~="text-accent-400"] { color: #d5e8ef; }
+.noma-buyer-editorial [class~="hover:text-accent"]:hover { color: var(--noma-editorial-blue-dark); }
+.noma-buyer-editorial [class~="hover:text-accent-200"]:hover { color: #e5f2f5; }
+.noma-buyer-editorial :is([class~="border-accent"], [class~="hover:border-accent"]:hover) { border-color: var(--noma-editorial-blue); }
+.noma-buyer-editorial [class~="focus:ring-accent-500"] { --tw-ring-color: var(--noma-editorial-blue); }
+.noma-buyer-editorial .noma-glass-prism { background: linear-gradient(150deg, var(--noma-editorial-teal), var(--noma-editorial-blue)); }
+.noma-buyer-editorial main > :not(.noma-editorial-home) { accent-color: var(--noma-editorial-blue); }
+
+@media (min-width: 768px) {
+  .noma-editorial-hero { grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr); align-items: center; padding: clamp(3rem,7vw,5.5rem) clamp(2.5rem,7vw,5.75rem); gap: clamp(1.5rem,4vw,4rem); }
+  .noma-editorial-copy h1 { font-size: clamp(3rem,6.8vw,6.15rem); }
+  .noma-editorial-intro { font-size: 1rem; margin: 1rem 0 1.4rem; }
+  .noma-editorial-photo { aspect-ratio: 4 / 5; }
+  .noma-editorial-body { padding: 2rem clamp(2.5rem,7vw,5.75rem) 3.5rem; gap: 1.5rem; }
+  .noma-editorial-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .85rem; }
+  .noma-editorial-grid.is-single { width: min(100%, 18rem); grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 359px) {
+  .noma-editorial-copy h1 { font-size: 2.15rem; }
+  .noma-editorial-ribbon span:last-child { display: none; }
+  .noma-buyer-editorial .noma-editorial-dock a { padding-inline: .35rem; }
+}
