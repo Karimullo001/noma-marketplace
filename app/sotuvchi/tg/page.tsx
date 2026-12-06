@@ -18,6 +18,7 @@ import {
   MessageSquareWarning,
   RefreshCw,
   Boxes,
+  ImagePlus,
 } from "lucide-react";
 import { formatPrice, ORDER_STATUS_UZ, SELLER_NEXT_STATUSES } from "@/lib/utils";
 import type { OrderStatus } from "@/types/database";
@@ -594,14 +595,14 @@ export default function SellerMiniAppPage() {
             <button
               type="button"
               onClick={() => setTab("add")}
-              className="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-primary to-accent-900 text-white flex items-center justify-between shadow-lg"
+              className="w-full py-4 px-5 rounded-2xl bg-primary text-white flex items-center justify-between shadow-sm"
             >
               <div className="text-left">
-                <span className="text-xs font-bold text-amber-300 flex items-center gap-1">
-                  <Zap className="w-3.5 h-3.5" /> Tezkor rejim
+                <span className="text-xs font-medium text-white/70 flex items-center gap-1">
+                  <Zap className="w-3.5 h-3.5" /> Mahsulotlar
                 </span>
                 <strong className="text-sm font-black block mt-0.5">
-                  1 daqiqada yangi tovar joylash
+                  Yangi mahsulot qo'shish
                 </strong>
               </div>
               <PlusCircle className="w-6 h-6 text-white shrink-0" />
@@ -609,14 +610,14 @@ export default function SellerMiniAppPage() {
           </div>
         )}
 
-        {/* TAB 2: 1-DAQIQADA MAHSULOT JOYLASH */}
+        {/* TAB 2: MAHSULOT QO'SHISH */}
         {tab === "add" && (
           <form onSubmit={handleQuickProductSubmit} className="bg-white p-4 rounded-2xl border border-border space-y-4 animate-in fade-in">
             <div className="flex items-center gap-2 border-b border-border pb-3">
               <Zap className="w-5 h-5 text-accent-600" />
               <div>
-                <h2 className="text-sm font-black text-primary">1-Daqiqada Mahsulot Joylash</h2>
-                <p className="text-[11px] text-muted-foreground">Tezkor formani to&apos;ldiring va darhol sotuvga chiqaring</p>
+                <h2 className="text-sm font-black text-primary">Mahsulot qo'shish</h2>
+                <p className="text-[11px] text-muted-foreground">Mahsulot ma'lumotlarini kiriting va sotuvga chiqaring</p>
               </div>
             </div>
 
@@ -760,7 +761,7 @@ export default function SellerMiniAppPage() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-primary block mb-1">📷 Mahsulot rasmi</label>
+              <label className="text-xs font-semibold text-primary block mb-1 inline-flex items-center gap-1.5"><ImagePlus className="w-3.5 h-3.5 text-muted-foreground" />Mahsulot rasmi</label>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
