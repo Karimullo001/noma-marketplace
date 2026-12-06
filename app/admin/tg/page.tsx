@@ -22,6 +22,7 @@ import { NomaLogo } from "@/components/shared/noma-logo";
 import { SimpleLineChart, type LineChartPoint } from "@/components/shared/line-chart";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
+import type { TranslationKey } from "@/lib/i18n";
 
 type AdminTab = "stats" | "complaints" | "stores" | "apps";
 
@@ -515,7 +516,7 @@ export default function AdminMiniAppPage() {
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-bold">{t(item.label)}</span>
+              <span className="text-[10px] font-bold">{t(item.label as TranslationKey)}</span>
             </button>
           );
         })}
