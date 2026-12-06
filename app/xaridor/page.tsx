@@ -2,10 +2,9 @@ import React from "react";
 import { cookies } from "next/headers";
 import { parseLocale, translate, translateCategory } from "@/lib/i18n";
 import Link from "next/link";
-import { ArrowRight, Search, Heart, ShoppingBag, Store as StoreIcon, Shirt } from "lucide-react";
+import { ArrowRight, Search, ShoppingBag, Store as StoreIcon, Shirt } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/xaridor/product-card";
-import { formatPrice } from "@/lib/utils";
 import { getHomepageProductSections } from "@/lib/homepage-products";
 import { MobileHomeTopbar } from "@/components/xaridor/mobile-home-topbar";
 import type { Category, Product, Store } from "@/types/database";
@@ -90,10 +89,11 @@ export default async function XaridorHomePage() {
     popularProducts,
     discountProducts
   );
+  // The same products stay in the same sections, but new arrivals share one grid.
+  const storefrontNewArrivals = [...featuredProducts, ...gridNewArrivals];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
-      {/* Mobile greeting bar morphs into a restrained glass header on scroll. */}
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 pt-1 sm:px-6 md:pt-6 lg:px-8">
       <MobileHomeTopbar
         greetingPrefix={t("helloPrefix")}
         greetingName={greetingName}
@@ -101,95 +101,55 @@ export default async function XaridorHomePage() {
         notificationLabel={t("notifications")}
       />
 
-      {/* Image 1 Pill Search Bar */}
-      <form action="/xaridor/katalog" method="GET" className="relative md:hidden">
-        <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="text"
-          name="q"
-          placeholder={t("homeSearchPlaceholder")}
-          className="noma-glass-field w-full h-12 pl-11 pr-4 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none"
-        />
-      </form>
+      <div className="!mt-2 space-y-2.5 md:hidden">
+        <form action="/xaridor/katalog" method="GET" role="search" className="relative">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500" />
+          <input
+            type="search"
+            name="q"
+            aria-label={t("search")}
+            placeholder={t("searchPlaceholder")}
+            className="h-12 w-full rounded-2xl border border-[#DEDAD2] bg-white pl-11 pr-3 text-base text-[#201E1A] outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#395748]"
+          />
+        </form>
 
-      {/* Image 1 Horizontal Category Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar md:hidden">
-        <Link
-          href="/xaridor/katalog"
-          className="shrink-0 px-4 py-2 rounded-full bg-[#0F172A] text-white text-xs font-bold shadow-sm"
-        >
-          {t("allCategories")}
-        </Link>
-        {categories.map((cat) => (
+        <nav aria-label={t("catalog")} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
           <Link
-            key={cat.id}
-            href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
-            className="noma-glass-control shrink-0 px-4 py-2 rounded-full text-[#0F172A] text-xs font-semibold transition"
+            href="/xaridor/katalog"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[#29483A] px-4 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-white"
           >
-            {translateCategory(locale, cat.slug, cat.name)}
+            {t("allCategories")}
           </Link>
-        ))}
+          {categories.map((cat) => (
+            <Link
+              key={cat.id}
+              href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-[#DEDAD2] bg-white px-4 text-sm font-medium text-[#201E1A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#395748]"
+            >
+              {translateCategory(locale, cat.slug, cat.name)}
+            </Link>
+          ))}
+        </nav>
       </div>
 
-      {/* Image 1 Featured Horizontal Carousel */}
-      {featuredProducts.length > 0 && (
-        <div className="flex gap-3.5 overflow-x-auto pb-2 no-scrollbar snap-x snap-mandatory">
-          {featuredProducts.map((p) => {
-            const price = p.discount_price ?? p.base_price;
-            const img = p.images?.[0];
-            return (
-              <Link
-                key={p.id}
-                href={`/xaridor/mahsulot/${p.slug}`}
-                className="snap-start shrink-0 w-[82%] sm:w-[340px] bg-white rounded-2xl border border-black/8 shadow-sm overflow-hidden flex flex-col"
-              >
-                <div className="relative aspect-[4/3] w-full bg-[#ECEEF2] overflow-hidden">
-                  {img ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={img} alt={p.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-400">
-                      <ShoppingBag className="w-10 h-10 opacity-40" />
-                    </div>
-                  )}
-                  <span className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 shadow-sm flex items-center justify-center text-[#0F172A]">
-                    <Heart className={`w-4 h-4 ${favoriteIds.has(p.id) ? "fill-rose-500 text-rose-500" : ""}`} />
-                  </span>
-                </div>
-
-                <div className="p-4 grid grid-cols-2 gap-3 items-center">
-                  <div className="min-w-0 pr-2 border-r border-slate-100">
-                    <p className="text-[11px] text-slate-400 font-medium">{t("homeNewArrival")}</p>
-                    <p className="text-sm font-black text-[#0F172A] truncate">{p.name}</p>
-                  </div>
-                  <div className="min-w-0 pl-1">
-                    <p className="text-[11px] text-slate-400 font-medium">{t("price")}</p>
-                    <p className="text-sm font-black text-[#0F172A] truncate">{formatPrice(price)}</p>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-
-      {/* New arrivals product grid */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-black text-[#0F172A]">{t("newArrivalsTitle")}</h2>
-          <Link href="/xaridor/katalog?sort=newest" className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]">
+      <section aria-labelledby="noma-new-arrivals" className="!mt-4 space-y-2.5 md:!mt-0">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="noma-new-arrivals" className="text-xl font-bold tracking-tight text-[#201E1A]">{t("newArrivalsTitle")}</h2>
+          <Link href="/xaridor/katalog?sort=newest" className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-[#29483A] hover:underline">
             {t("seeAll")}
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </Link>
         </div>
 
-        {gridNewArrivals.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200/70 p-8 text-center text-xs text-slate-500">
+        {storefrontNewArrivals.length === 0 ? (
+          <div className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl border border-[#DEDAD2] bg-white p-6 text-center text-sm text-slate-600">
+            <ShoppingBag aria-hidden="true" className="h-6 w-6 text-[#395748]" />
             {t("noNewProducts")}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            {gridNewArrivals.map((p) => (
-              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4">
+            {storefrontNewArrivals.map((p) => (
+              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} variant="storefront" />
             ))}
           </div>
         )}
@@ -197,21 +157,22 @@ export default async function XaridorHomePage() {
 
       {/* A product appears only once across the home-page sections. */}
       {gridDiscounts.length > 0 && (
-        <section className="space-y-3">
+        <section aria-labelledby="noma-secondary-products" className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-black text-[#0F172A]">
+            <h2 id="noma-secondary-products" className="text-xl font-bold tracking-tight text-[#201E1A]">
               {discountProducts.length > 0 ? t("discounts") : t("popularProducts")}
             </h2>
             <Link
               href={discountProducts.length > 0 ? "/xaridor/katalog?discount=1" : "/xaridor/katalog?sort=popular"}
-              className="text-xs font-semibold text-slate-500 hover:text-[#0F172A]"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-[#29483A] hover:underline"
             >
               {t("seeAll")}
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
             </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4">
             {gridDiscounts.map((p) => (
-              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} />
+              <ProductCard key={p.id} product={p} initialFavorited={favoriteIds.has(p.id)} variant="storefront" />
             ))}
           </div>
         </section>

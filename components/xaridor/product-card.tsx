@@ -11,9 +11,11 @@ import { telegramImpact } from "@/lib/telegram/haptics";
 interface ProductCardProps {
   product: Product;
   initialFavorited?: boolean;
+  variant?: "default" | "storefront";
 }
 
-export function ProductCard({ product, initialFavorited = false }: ProductCardProps) {
+export function ProductCard({ product, initialFavorited = false, variant = "default" }: ProductCardProps) {
+  const isStorefront = variant === "storefront";
   const router = useRouter();
   const [favorited, setFavorited] = useState(initialFavorited);
   const [favPending, setFavPending] = useState(false);
@@ -67,8 +69,26 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
     }
   };
 
+  const favoriteButton = (
+    <button
+      type="button"
+      onClick={handleToggleFavorite}
+      aria-label="Saralanganlarga qo'shish"
+      aria-pressed={favorited}
+      className={isStorefront
+        ? "absolute right-1 top-1 z-10 flex h-11 w-11 items-center justify-center rounded-full text-[#201E1A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#395748]"
+        : "noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"}
+    >
+      <span className={isStorefront ? "grid h-8 w-8 place-items-center rounded-full bg-white shadow-sm" : "contents"}>
+        <Heart aria-hidden="true" className={`h-4 w-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
+      </span>
+    </button>
+  );
+
   return (
-    <div className="group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full">
+    <div className={isStorefront
+      ? "group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E3DED5] bg-white"
+      : "group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full"}>
       <Link
         href={productHref}
         onClick={(event) => {
@@ -76,7 +96,9 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           openProduct(event);
         }}
         style={sharedProductStyle}
-        className="noma-spatial-media relative aspect-[3/4] w-full bg-[#ECEEF2] overflow-hidden block"
+        className={isStorefront
+          ? "relative block aspect-[2/3] w-full overflow-hidden bg-[#ECE8E1] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#395748]"
+          : "noma-spatial-media relative aspect-[3/4] w-full bg-[#ECEEF2] overflow-hidden block"}
       >
         {coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -105,27 +127,24 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={handleToggleFavorite}
-          aria-label="Saralanganlarga qo'shish"
-          aria-pressed={favorited}
-          className="noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"
-        >
-          <Heart className={`w-4 h-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
-        </button>
+        {!isStorefront && favoriteButton}
 
-        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0F172A] text-white text-[11px] font-semibold shadow-sm">
+        {!isStorefront && <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0F172A] text-white text-[11px] font-semibold shadow-sm">
           <ShoppingBag className="w-3 h-3" />
           Sotib olish
-        </span>
+        </span>}
       </Link>
+      {isStorefront && favoriteButton}
 
-      <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
+      <div className={isStorefront
+        ? "flex flex-1 flex-col justify-between gap-1 px-2.5 pb-3 pt-2.5 sm:px-3"
+        : "p-3 flex-1 flex flex-col justify-between gap-1.5"}>
         <Link
           href={productHref}
           onClick={openProduct}
-          className="text-xs sm:text-sm font-semibold text-[#0F172A] line-clamp-1 hover:underline"
+          className={isStorefront
+            ? "line-clamp-2 break-words text-sm font-medium leading-snug text-[#201E1A] hover:underline"
+            : "text-xs sm:text-sm font-semibold text-[#0F172A] line-clamp-1 hover:underline"}
         >
           {product.name}
         </Link>
@@ -136,11 +155,11 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
               {formatPrice(product.base_price)}
             </div>
           )}
-          <div className="text-sm font-black text-[#0F172A]">
+          <div className={isStorefront ? "break-words text-[15px] font-bold leading-tight text-[#29483A]" : "text-sm font-black text-[#0F172A]"}>
             {formatPrice(activePrice)}
           </div>
           {product.store?.name && (
-            <div className="text-[10px] text-slate-400 truncate">
+            <div className={isStorefront ? "truncate text-xs text-slate-600" : "text-[10px] text-slate-400 truncate"}>
               {product.store.name}
             </div>
           )}
