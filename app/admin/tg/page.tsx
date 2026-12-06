@@ -20,6 +20,8 @@ import {
 import { formatPrice } from "@/lib/utils";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { SimpleLineChart, type LineChartPoint } from "@/components/shared/line-chart";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useLocale } from "@/components/shared/locale-provider";
 
 type AdminTab = "stats" | "complaints" | "stores" | "apps";
 
@@ -74,6 +76,7 @@ export default function AdminMiniAppPage() {
   const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error">("loading");
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>("stats");
+  const { t } = useLocale();
 
   const [stats, setStats] = useState({
     usersCount: 0,
@@ -220,13 +223,16 @@ export default function AdminMiniAppPage() {
           <div className="h-8 w-px shrink-0 bg-white/20" />
           <h1 className="text-sm font-black text-white">Boshqaruv</h1>
         </div>
-        <button
-          type="button"
-          onClick={loadData}
-          className="noma-glass-control p-2 rounded-xl text-white transition"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2">
+          <LocaleSwitcher dark />
+          <button
+            type="button"
+            onClick={loadData}
+            className="noma-glass-control p-2 rounded-xl text-white transition"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
       </header>
 
       <main className="max-w-lg mx-auto p-4 space-y-4">
@@ -492,10 +498,10 @@ export default function AdminMiniAppPage() {
 
       <nav className="noma-glass-bottom-nav bottom-0 inset-x-0 z-40 px-2 pt-2 flex items-center justify-around">
         {[
-          { id: "stats", icon: BarChart3, label: "Statistika" },
-          { id: "complaints", icon: AlertTriangle, label: "Jalobalar" },
-          { id: "stores", icon: StoreIcon, label: "Do'konlar" },
-          { id: "apps", icon: FileText, label: "Arizalar" },
+          { id: "stats", icon: BarChart3, label: "analytics" },
+          { id: "complaints", icon: AlertTriangle, label: "complaints" },
+          { id: "stores", icon: StoreIcon, label: "stores" },
+          { id: "apps", icon: FileText, label: "applications" },
         ].map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -509,7 +515,7 @@ export default function AdminMiniAppPage() {
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-bold">{item.label}</span>
+              <span className="text-[10px] font-bold">{t(item.label)}</span>
             </button>
           );
         })}

@@ -23,6 +23,8 @@ import {
 import { formatPrice, ORDER_STATUS_UZ, SELLER_NEXT_STATUSES } from "@/lib/utils";
 import type { OrderStatus } from "@/types/database";
 import { NomaLogo } from "@/components/shared/noma-logo";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useLocale } from "@/components/shared/locale-provider";
 import { SimpleLineChart, type LineChartPoint } from "@/components/shared/line-chart";
 
 type TabType = "stats" | "add" | "inventory" | "orders" | "store" | "support";
@@ -143,6 +145,7 @@ export default function SellerMiniAppPage() {
   const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error">("loading");
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabType>("stats");
+  const { t } = useLocale();
 
   const [store, setStore] = useState<StoreData | null>(null);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -532,14 +535,17 @@ export default function SellerMiniAppPage() {
             <span className="text-[10px] font-medium text-slate-500">Mini App</span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={loadData}
-          className="noma-glass-control p-2 rounded-xl text-primary transition"
-          title="Yangilash"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2">
+          <LocaleSwitcher />
+          <button
+            type="button"
+            onClick={loadData}
+            className="noma-glass-control p-2 rounded-xl text-primary transition"
+            title="Yangilash"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
       </header>
 
       <main className="max-w-lg mx-auto p-4 space-y-4">
@@ -1235,12 +1241,12 @@ export default function SellerMiniAppPage() {
       {/* Bottom Tab Bar */}
       <nav className="noma-glass-bottom-nav bottom-0 inset-x-0 z-40 px-1 pt-2 flex items-center justify-around">
         {[
-          { id: "stats", icon: BarChart3, label: "Statistika" },
-          { id: "add", icon: PlusCircle, label: "Qo'shish" },
-          { id: "inventory", icon: Boxes, label: "Ombor" },
-          { id: "orders", icon: Package, label: "Buyurtma" },
-          { id: "store", icon: StoreIcon, label: "Do'kon" },
-          { id: "support", icon: AlertTriangle, label: "Shikoyat" },
+          { id: "stats", icon: BarChart3, label: "analytics" },
+          { id: "add", icon: PlusCircle, label: "addProduct" },
+          { id: "inventory", icon: Boxes, label: "warehouse" },
+          { id: "orders", icon: Package, label: "orders" },
+          { id: "store", icon: StoreIcon, label: "myStore" },
+          { id: "support", icon: AlertTriangle, label: "support" },
         ].map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -1254,7 +1260,7 @@ export default function SellerMiniAppPage() {
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-bold">{item.label}</span>
+              <span className="text-[10px] font-bold">{t(item.label)}</span>
             </button>
           );
         })}
