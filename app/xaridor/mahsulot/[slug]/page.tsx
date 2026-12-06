@@ -57,9 +57,9 @@ export default async function MahsulotPage({
         subscriptions={[{ table: "product_variants", filter: `product_id=eq.${product.id}` }]}
       />
       <div className="text-xs text-muted-foreground flex items-center gap-2">
-        <Link href="/xaridor" className="hover:text-accent">Bosh sahifa</Link>
+        <Link href="/xaridor" className="hover:text-[#29483A]">Bosh sahifa</Link>
         <span>/</span>
-        <Link href="/xaridor/katalog" className="hover:text-accent">Katalog</Link>
+        <Link href="/xaridor/katalog" className="hover:text-[#29483A]">Katalog</Link>
         <span>/</span>
         <span className="text-primary font-medium truncate">{product.name}</span>
       </div>

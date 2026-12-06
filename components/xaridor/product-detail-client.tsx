@@ -200,7 +200,7 @@ export function ProductDetailClient({
                   aria-pressed={selectedImage === img}
                   onClick={() => selectGalleryImage(idx)}
                   className={`noma-tactile-choice w-16 h-20 rounded-xl overflow-hidden border-2 shrink-0 ${
-                    selectedImage === img ? "border-accent" : "border-border opacity-75"
+                    selectedImage === img ? "border-[#395748]" : "border-border opacity-75"
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -239,7 +239,7 @@ export function ProductDetailClient({
             )}
 
             {hasDiscount && (
-              <span className="absolute top-4 left-4 bg-accent text-white text-xs font-bold px-3 py-1 rounded-lg shadow-sm">
+              <span className="absolute top-4 left-4 bg-[#203E33] text-white text-xs font-bold px-3 py-1 rounded-lg shadow-sm">
                 -{discountPct}% Chegirma
               </span>
             )}
@@ -260,7 +260,7 @@ export function ProductDetailClient({
         <div className="lg:col-span-5 space-y-6">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span className="font-bold uppercase tracking-wider text-accent">
+              <span className="font-bold uppercase tracking-wider text-[#29483A]">
                 {product.brand?.name || product.category?.name || "Moda"}
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-primary">
@@ -273,7 +273,7 @@ export function ProductDetailClient({
 
           <div className="p-4 rounded-2xl bg-white border border-border space-y-1">
             <div className="flex items-baseline gap-3">
-              <span className="text-2xl sm:text-3xl font-black text-primary">
+              <span className="text-2xl sm:text-3xl font-black text-[#29483A]">
                 {formatPrice(activePrice)}
               </span>
               {hasDiscount && (
@@ -282,7 +282,7 @@ export function ProductDetailClient({
                 </span>
               )}
             </div>
-            <p className="text-xs text-accent font-medium">
+            <p className="text-xs text-[#29483A] font-medium">
               To&apos;lov buyurtma yetkazib berilganda (naqd yoki karta)
             </p>
           </div>
@@ -307,8 +307,8 @@ export function ProductDetailClient({
                       !hasStock
                         ? "bg-muted text-muted-foreground/50 border-border line-through cursor-not-allowed"
                         : isSelected
-                        ? "bg-primary text-white border-primary"
-                        : "bg-white text-primary border-border hover:border-accent"
+                        ? "bg-[#203E33] text-white border-[#203E33]"
+                        : "bg-white text-primary border-border hover:border-[#395748]"
                     }`}
                   >
                     {size}
@@ -336,8 +336,8 @@ export function ProductDetailClient({
                         outOfStock
                           ? "bg-muted text-muted-foreground/60 border-border cursor-not-allowed line-through"
                           : isSelected
-                          ? "border-accent bg-accent-50 text-accent font-bold"
-                          : "bg-white border-border text-primary hover:border-accent"
+                          ? "border-[#395748] bg-[#E5EEE7] text-[#203E33] font-bold"
+                          : "bg-white border-border text-primary hover:border-[#395748]"
                       }`}
                     >
                       {v.color_hex && (
@@ -399,7 +399,7 @@ export function ProductDetailClient({
               type="button"
               disabled={submitting || !selectedVariant || selectedVariant.stock_quantity <= 0}
               onClick={() => addItemToCart(false)}
-              className="noma-tactile-button py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-800 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
+              className="noma-tactile-button py-3.5 px-4 rounded-xl bg-[#203E33] hover:bg-[#142C23] focus-visible:ring-2 focus-visible:ring-[#395748] focus-visible:ring-offset-2 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
             >
               <span key={cartAdded ? "added" : "idle"} className="noma-button-state-label inline-flex items-center justify-center gap-1.5" aria-live="polite">
                 {cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : "Savatga qo&apos;shish"}
@@ -409,7 +409,7 @@ export function ProductDetailClient({
               type="button"
               disabled={submitting || !selectedVariant || selectedVariant.stock_quantity <= 0}
               onClick={() => addItemToCart(true)}
-              className="noma-tactile-button py-3.5 px-4 rounded-xl bg-accent hover:bg-accent-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
+              className="noma-tactile-button py-3.5 px-4 rounded-xl border border-[#395748] bg-[#E5EEE7] hover:bg-[#D8E8DB] focus-visible:ring-2 focus-visible:ring-[#395748] focus-visible:ring-offset-2 disabled:opacity-50 text-[#203E33] text-xs sm:text-sm font-bold transition"
             >
               Hozir sotib olish
             </button>
@@ -420,7 +420,7 @@ export function ProductDetailClient({
             <div className="p-4 rounded-2xl bg-white border border-border space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <StoreIcon className="w-4 h-4 text-accent" />
+                  <StoreIcon className="w-4 h-4 text-[#29483A]" />
                   <div>
                     <div className="text-xs font-bold text-primary">{product.store.name}</div>
                     <div className="text-[11px] text-muted-foreground flex items-center gap-1">
@@ -430,13 +430,13 @@ export function ProductDetailClient({
                 </div>
                 <Link
                   href={`/xaridor/dokon/${product.store.slug}`}
-                  className="text-xs font-semibold text-accent hover:underline"
+                  className="text-xs font-semibold text-[#29483A] hover:underline"
                 >
                   Do&apos;kon &rarr;
                 </Link>
               </div>
               <div className="pt-2 border-t border-border text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-accent shrink-0" />
+                <Truck className="w-3.5 h-3.5 text-[#29483A] shrink-0" />
                 <span>{t("deliveryByStore")}</span>
               </div>
             </div>
