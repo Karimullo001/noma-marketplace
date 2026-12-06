@@ -19,6 +19,8 @@ import {
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { createClient } from "@/lib/supabase/client";
 import { APP_CONFIG } from "@/lib/config";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useLocale } from "@/components/shared/locale-provider";
 import type { Category, Profile } from "@/types/database";
 
 interface XaridorHeaderProps {
@@ -38,6 +40,7 @@ export function XaridorHeader({
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const city = APP_CONFIG.defaultCity;
+  const { t } = useLocale();
 
   const mainCategories = categories.filter((c) => !c.parent_id);
 
@@ -63,12 +66,13 @@ export function XaridorHeader({
       <div className="noma-glass-topbar text-white text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-end">
           <div className="flex items-center gap-3 sm:gap-4">
+            <LocaleSwitcher dark />
             <Link
               href="/sotuvchi"
               className="hidden sm:inline-flex hover:text-accent-200 transition items-center gap-1 font-medium whitespace-nowrap"
             >
               <StoreIcon className="w-3.5 h-3.5 text-accent-400" />
-              <span>Sotuvchi kabineti</span>
+              <span>{t("sellerCabinet")}</span>
             </Link>
           </div>
         </div>
@@ -88,7 +92,7 @@ export function XaridorHeader({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Kiyim, poyabzal, brend yoki do'kon nomini qidiring..."
+                placeholder={t("searchPlaceholder")}
                 className="noma-glass-field w-full h-11 rounded-xl pl-11 pr-24 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
               <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -106,7 +110,7 @@ export function XaridorHeader({
             <Link
               href="/xaridor/sevimlilar"
               className="noma-glass-control relative p-2.5 rounded-xl text-primary"
-              title="Saralanganlar"
+              title={t("favorites")}
             >
               <Heart className="w-5 h-5" />
               {favoritesCount > 0 && (
@@ -119,7 +123,7 @@ export function XaridorHeader({
             <Link
               href="/xaridor/savat"
               className="relative p-2.5 rounded-xl text-primary hover:bg-muted transition"
-              title="Savat"
+              title={t("cart")}
             >
               <ShoppingBag className="w-5 h-5" />
               {cartCount > 0 && (
@@ -136,7 +140,7 @@ export function XaridorHeader({
                   className="noma-glass-control px-3 py-2 rounded-xl text-xs font-semibold text-primary inline-flex items-center gap-1.5"
                 >
                   <Package className="w-3.5 h-3.5 text-accent" />
-                  <span>Buyurtmalar</span>
+                  <span>{t("orders")}</span>
                 </Link>
                 <Link
                   href="/xaridor/profil"
@@ -148,7 +152,7 @@ export function XaridorHeader({
                 <button
                   onClick={handleLogout}
                   className="p-2 rounded-xl text-muted-foreground hover:text-rose-600 hover:bg-rose-50 transition"
-                  title="Chiqish"
+                  title={t("logout")}
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -159,7 +163,7 @@ export function XaridorHeader({
                 className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
               >
                 <User className="w-4 h-4" />
-                <span>Kirish</span>
+                <span>{t("signIn")}</span>
               </Link>
             )}
 
@@ -201,7 +205,7 @@ export function XaridorHeader({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Kiyim, do'kon, brend..."
+                placeholder={t("searchPlaceholder")}
                 className="noma-glass-field w-full h-10 rounded-xl pl-10 pr-20 text-sm focus:outline-none"
               />
               <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
