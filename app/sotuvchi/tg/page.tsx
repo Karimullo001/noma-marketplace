@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import {
@@ -264,11 +264,10 @@ export default function SellerMiniAppPage() {
     await loadData();
   }, [loadData]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      initTelegram();
-    }, 300);
-    return () => clearTimeout(timer);
+  const handleScriptReady = useCallback(() => {
+    if (initStartedRef.current) return;
+    initStartedRef.current = true;
+    void initTelegram();
   }, [initTelegram]);
 
   const toggleSize = (sz: string) => {
