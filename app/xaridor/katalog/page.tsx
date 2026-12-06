@@ -1,4 +1,6 @@
 import React from "react";
+import { cookies } from "next/headers";
+import { parseLocale, translate, translateCategory } from "@/lib/i18n";
 import Link from "next/link";
 import { Search, SlidersHorizontal, ShoppingBag } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -29,6 +31,8 @@ export default async function KatalogPage({
 }: {
   searchParams: SearchParams;
 }) {
+  const locale = parseLocale(cookies().get("noma_locale")?.value);
+  const t = (key: import("@/lib/i18n").TranslationKey) => translate(locale, key);
   const supabase = await createServerSupabaseClient();
 
   let allActiveProducts: Product[] = [];
@@ -183,16 +187,16 @@ export default async function KatalogPage({
       {/* Image 7 Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-black text-[#0F172A]">Katalog</h1>
+          <h1 className="text-2xl font-black text-[#0F172A]">{t("catalog")}</h1>
           {hasActiveFilter && (
             <p className="text-xs text-slate-500 mt-0.5">
-              Topildi: <strong className="text-[#0F172A]">{products.length} ta tovar</strong>
+              {t("found")} <strong className="text-[#0F172A]">{products.length} {t("productsCount")}</strong>
             </p>
           )}
         </div>
         <Link
           href={showFilterForm ? "/xaridor/katalog" : "/xaridor/katalog?filters=1"}
-          aria-label="Filtrlar"
+          aria-label={t("filterLabel")}
           className={`w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition ${
             showFilterForm
               ? "bg-[#0F172A] text-white border-[#0F172A]"
@@ -210,7 +214,7 @@ export default async function KatalogPage({
           type="text"
           name="q"
           defaultValue={searchParams.q || ""}
-          placeholder="Tovarlarni qidirish..."
+          placeholder={t("searchPlaceholder")}
           className="w-full h-12 pl-11 pr-4 rounded-2xl bg-white border border-slate-200/70 shadow-sm text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
         />
       </form>
@@ -225,60 +229,60 @@ export default async function KatalogPage({
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <span className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4" />
-              Filtrlar
+              {t("filterLabel")}
             </span>
             <Link href="/xaridor/katalog" className="text-xs text-slate-500 hover:text-[#0F172A] font-medium">
-              Tozalash
+              {t("clearFilters")}
             </Link>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Saralash</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("sortBy")}</label>
             <select
               name="sort"
               defaultValue={searchParams.sort || "recommended"}
               className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
             >
-              <option value="recommended">Tavsiya etilgan</option>
-              <option value="price_asc">Avval arzonlari</option>
-              <option value="price_desc">Avval qimmatlari</option>
-              <option value="newest">Eng yangilari</option>
-              <option value="popular">Eng ommaboplari</option>
-              <option value="rating">Yuqori reyting</option>
+              <option value="recommended">{t("recommended")}</option>
+              <option value="price_asc">{t("priceLowHigh")}</option>
+              <option value="price_desc">{t("priceHighLow")}</option>
+              <option value="newest">{t("newestFirst")}</option>
+              <option value="popular">{t("popularSort")}</option>
+              <option value="rating">{t("topRated")}</option>
             </select>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Bo&apos;lim</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("category")}</label>
             <select
               name="category"
               defaultValue={searchParams.category || ""}
               className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
             >
-              <option value="">Barcha bo&apos;limlar</option>
+              <option value="">{t("allCategoriesOption")}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.slug}>
-                  {c.parent_id ? `— ${c.name}` : c.name}
+                  {c.parent_id ? `— ${translateCategory(locale, c.slug, c.name)}` : translateCategory(locale, c.slug, c.name)}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Narx (so&apos;m)</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("priceInSom")}</label>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="number"
                 name="minPrice"
                 defaultValue={searchParams.minPrice || ""}
-                placeholder="Dan"
+                placeholder={t("from")}
                 className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
               <input
                 type="number"
                 name="maxPrice"
                 defaultValue={searchParams.maxPrice || ""}
-                placeholder="Gacha"
+                placeholder={t("to")}
                 className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
             </div>
@@ -286,35 +290,35 @@ export default async function KatalogPage({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-xs font-semibold text-[#0F172A] block mb-1">O&apos;lcham</label>
+              <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("size")}</label>
               <input
                 type="text"
                 name="size"
                 defaultValue={searchParams.size || ""}
-                placeholder="M, L, 42..."
+                placeholder={t("sizePlaceholder")}
                 className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-[#0F172A] block mb-1">Rang</label>
+              <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("color")}</label>
               <input
                 type="text"
                 name="color"
                 defaultValue={searchParams.color || ""}
-                placeholder="Qora, Oq..."
+                placeholder={t("colorPlaceholder")}
                 className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#0F172A] block mb-1">Do&apos;kon</label>
+            <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("store")}</label>
             <select
               name="store"
               defaultValue={searchParams.store || ""}
               className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
             >
-              <option value="">Barcha do&apos;konlar</option>
+              <option value="">{t("allStores")}</option>
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -325,13 +329,13 @@ export default async function KatalogPage({
 
           {brands.length > 0 && (
             <div>
-              <label className="text-xs font-semibold text-[#0F172A] block mb-1">Brend</label>
+              <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("brand")}</label>
               <select
                 name="brand"
                 defaultValue={searchParams.brand || ""}
                 className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
               >
-                <option value="">Barcha brendlar</option>
+                <option value="">{t("allBrands")}</option>
                 {brands.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -344,11 +348,11 @@ export default async function KatalogPage({
           <div className="space-y-2 pt-1 text-xs">
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" name="inStock" value="1" defaultChecked={searchParams.inStock === "1"} />
-              <span>Faqat omborda mavjudlari</span>
+              <span>{t("inStockOnly")}</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" name="discount" value="1" defaultChecked={searchParams.discount === "1"} />
-              <span>Faqat chegirmadagi tovarlar</span>
+              <span>{t("discountOnly")}</span>
             </label>
           </div>
 
@@ -375,7 +379,7 @@ export default async function KatalogPage({
                       {cat.name}
                     </h3>
                     <p className="text-[11px] text-slate-400 font-medium">
-                      {count} ta tovar
+                      {count} {t("productsCount")}
                     </p>
                   </div>
                   <div className="w-16 h-16 rounded-xl bg-[#F3F5F9] overflow-hidden shrink-0 flex items-center justify-center">
@@ -395,9 +399,9 @@ export default async function KatalogPage({
           {products.length === 0 ? (
             <div className="p-12 rounded-2xl bg-white border border-slate-200/70 text-center space-y-3">
               <Search className="w-10 h-10 text-slate-400 mx-auto opacity-60" />
-              <h3 className="text-base font-bold text-[#0F172A]">Mos mahsulot topilmadi</h3>
+              <h3 className="text-base font-bold text-[#0F172A]">{t("noMatchingProducts")}</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Qidiruv so&apos;rovingiz yoki filtrlaringiz bo&apos;yicha hozircha mahsulot yo&apos;q.
+                {t("noMatchingProductsHelp")}
               </p>
               <Link
                 href="/xaridor/katalog"
@@ -409,7 +413,7 @@ export default async function KatalogPage({
           ) : (
             <div className="space-y-3">
               {!hasActiveFilter && (
-                <h2 className="text-base font-black text-[#0F172A]">Barcha tovarlar</h2>
+                <h2 className="text-base font-black text-[#0F172A]">{t("allProductsTitle")}</h2>
               )}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-5">
                 {products.map((p) => (
