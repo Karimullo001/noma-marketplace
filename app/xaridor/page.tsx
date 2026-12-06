@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Sparkles } from "lucide-react";
+import { ArrowRight, Bell, Search, Heart, ShoppingBag, Store as StoreIcon, Shirt } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductCard } from "@/components/xaridor/product-card";
 import { formatPrice } from "@/lib/utils";
@@ -116,7 +116,7 @@ export default async function XaridorHomePage() {
           type="text"
           name="q"
           placeholder="Qidirish..."
-          className="noma-glass-field w-full h-12 pl-11 pr-4 rounded-2xl text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none"
+          className="noma-glass-field w-full h-12 pl-11 pr-4 rounded-xl text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none"
         />
       </form>
 
@@ -149,7 +149,7 @@ export default async function XaridorHomePage() {
               <Link
                 key={p.id}
                 href={`/xaridor/mahsulot/${p.slug}`}
-                className="snap-start shrink-0 w-[82%] sm:w-[340px] bg-white rounded-3xl border border-slate-200/70 shadow-sm overflow-hidden flex flex-col"
+                className="snap-start shrink-0 w-[82%] sm:w-[340px] bg-white rounded-2xl border border-black/8 shadow-sm overflow-hidden flex flex-col"
               >
                 <div className="relative aspect-[4/3] w-full bg-[#ECEEF2] overflow-hidden">
                   {img ? (
@@ -232,8 +232,8 @@ export default async function XaridorHomePage() {
         className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-md transition"
       >
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#0F172A] text-amber-300 flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+            <Shirt className="w-5 h-5" />
           </div>
           <div>
             <p className="text-sm font-black text-[#0F172A]">NOMA AI Stilist</p>
