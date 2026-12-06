@@ -25,6 +25,8 @@ import { NomaLogo } from "@/components/shared/noma-logo";
 import { createClient } from "@/lib/supabase/client";
 import { formatDateTashkent, formatPrice, ORDER_STATUS_UZ, slugify } from "@/lib/utils";
 import type { Category, Order, Product, Profile, SellerApplication, SellerInvitationCode, Store } from "@/types/database";
+import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useLocale } from "@/components/shared/locale-provider";
 
 interface AuditLogRow {
   id: string;
@@ -57,6 +59,7 @@ export function AdminDashboardClient({
   auditLogs,
 }: AdminDashboardProps) {
   const router = useRouter();
+  const { t } = useLocale();
   const [tab, setTab] = useState<
     "analytics" | "applications" | "stores" | "products" | "customers" | "orders" | "categories" | "logs"
   >("analytics");
@@ -127,14 +130,14 @@ export function AdminDashboardClient({
   });
 
   const navigationItems = [
-    { id: "analytics", label: "Tahlil", mobileLabel: "Tahlil", detail: "Umumiy ko'rsatkichlar", icon: TrendingUp },
-    { id: "applications", label: "Sotuvchi arizalari", mobileLabel: "Arizalar", detail: "Yangi hamkorlarni tekshirish", icon: KeyRound, count: applications.length },
-    { id: "stores", label: "Do'konlar", mobileLabel: "Do'konlar", detail: "Savdo nuqtalari boshqaruvi", icon: StoreIcon, count: stores.length },
-    { id: "products", label: "Mahsulotlar", mobileLabel: "Tovarlar", detail: "Katalog va faollik nazorati", icon: Package, count: products.length },
-    { id: "customers", label: "Xaridorlar", mobileLabel: "Xaridorlar", detail: "Foydalanuvchilar boshqaruvi", icon: Users, count: customers.length },
-    { id: "orders", label: "Buyurtmalar", mobileLabel: "Buyurtma", detail: "Buyurtmalar va holatlar", icon: ShoppingBag, count: orders.length },
-    { id: "categories", label: "Kategoriyalar", mobileLabel: "Bo'limlar", detail: "Katalog tuzilmasi", icon: Layers, count: categories.length },
-    { id: "logs", label: "Audit log", mobileLabel: "Loglar", detail: "Administrator harakatlari", icon: FileText },
+    { id: "analytics", label: "analytics", mobileLabel: "analytics", detail: "Umumiy ko'rsatkichlar", icon: TrendingUp },
+    { id: "applications", label: "applications", mobileLabel: "applications", detail: "Yangi hamkorlarni tekshirish", icon: KeyRound, count: applications.length },
+    { id: "stores", label: "stores", mobileLabel: "stores", detail: "Savdo nuqtalari boshqaruvi", icon: StoreIcon, count: stores.length },
+    { id: "products", label: "products", mobileLabel: "products", detail: "Katalog va faollik nazorati", icon: Package, count: products.length },
+    { id: "customers", label: "customers", mobileLabel: "customers", detail: "Foydalanuvchilar boshqaruvi", icon: Users, count: customers.length },
+    { id: "orders", label: "orders", mobileLabel: "orders", detail: "Buyurtmalar va holatlar", icon: ShoppingBag, count: orders.length },
+    { id: "categories", label: "categories", mobileLabel: "categories", detail: "Katalog tuzilmasi", icon: Layers, count: categories.length },
+    { id: "logs", label: "auditLog", mobileLabel: "auditLog", detail: "Administrator harakatlari", icon: FileText },
   ] as const;
 
   const revenueDateKey = (date: Date) => {
@@ -184,8 +187,9 @@ export function AdminDashboardClient({
             </span>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <LocaleSwitcher dark />
             <Link href="/xaridor" className="noma-admin-utility-link text-xs font-medium">
-              Bozorga o&apos;tish
+              {t("goToMarket")}
             </Link>
             <button
               type="button"
@@ -201,8 +205,8 @@ export function AdminDashboardClient({
       <div className="max-w-[1600px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] gap-4 lg:gap-6 p-3 sm:p-5 lg:p-6">
         <aside className="noma-admin-sidebar hidden lg:flex flex-col rounded-3xl p-4 h-[calc(100vh-8.5rem)] sticky top-24">
           <div className="px-3 pt-2 pb-4">
-            <span className="text-xs font-medium text-white/60">Ish maydoni</span>
-            <h2 className="text-sm font-bold text-white mt-1">Platforma boshqaruvi</h2>
+            <span className="text-xs font-medium text-white/60">{t("workspace")}</span>
+            <h2 className="text-sm font-bold text-white mt-1">{t("platformManagement")}</h2>
             <p className="text-[11px] text-white/40 mt-1">Namangan • NOMA Market</p>
           </div>
           <nav aria-label="Admin bo'limlari" className="flex-1 space-y-1.5">
@@ -221,7 +225,7 @@ export function AdminDashboardClient({
                     <Icon className="w-4 h-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold truncate">{item.label}</span>
+                    <span className="block text-xs font-semibold truncate">{t(item.label)}</span>
                     <span className="block text-[10px] text-white/40 truncate mt-0.5">{item.detail}</span>
                   </span>
                   {"count" in item && (
@@ -255,7 +259,7 @@ export function AdminDashboardClient({
                   className={`noma-admin-mobile-tab shrink-0 inline-flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${active ? "is-active" : ""}`}
                 >
                   <Icon className="w-4 h-4" />
-                  {item.mobileLabel}
+                  {t(item.mobileLabel)}
                   {"count" in item && <span className="text-[10px] opacity-65">{item.count}</span>}
                 </button>
               );
