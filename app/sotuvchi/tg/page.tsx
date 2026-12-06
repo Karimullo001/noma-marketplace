@@ -387,7 +387,7 @@ export default function SellerMiniAppPage() {
           logo_url: stLogo || null,
           banner_url: stBanner || null,
           working_hours: stHours,
-          payment_card_number: stCardNumber.replace(/\\D/g, "") || undefined,
+          payment_card_number: stCardNumber.replace(/\D/g, "") || undefined,
           payment_card_holder_name: stCardHolderName.trim() || undefined,
         }),
       });

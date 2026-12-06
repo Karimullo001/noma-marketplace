@@ -40,7 +40,7 @@ export const storeCreateSchema = z.object({
   working_hours: z.string().trim().max(100).optional(),
   telegram: z.string().trim().max(80).optional(),
   instagram: z.string().trim().max(80).optional(),
-  payment_card_number: z.string().trim().regex(/^(?:\\d{16})?$/, "Karta raqami 16 ta raqamdan iborat bo'lishi kerak").optional(),
+  payment_card_number: z.string().trim().regex(/^(?:\d{16})?$/, "Karta raqami 16 ta raqamdan iborat bo'lishi kerak").optional(),
   payment_card_holder_name: z.string().trim().max(100).optional(),
   clear_payment_card: z.boolean().optional(),
 }).refine(

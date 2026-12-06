@@ -247,7 +247,7 @@ export function OrdersClient({
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-sm font-bold tracking-wide text-primary">
-                        {order.store.payment_card_number.replace(/(\\d{4})(?=\\d)/g, "$1 ")}
+                        {order.store.payment_card_number.replace(/(\d{4})(?=\d)/g, "$1 ")}
                       </span>
                       <button
                         type="button"

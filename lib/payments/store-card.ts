@@ -6,14 +6,14 @@ export interface StorePaymentCard {
 }
 
 export function normalizeStoreCardNumber(value: string): string {
-  return value.replace(/\\D/g, "");
+  return value.replace(/\D/g, "");
 }
 
 export function encryptStorePaymentCard(cardNumberInput: string, cardHolderNameInput: string) {
   const cardNumber = normalizeStoreCardNumber(cardNumberInput);
-  const cardHolderName = cardHolderNameInput.trim().replace(/\\s+/g, " ");
+  const cardHolderName = cardHolderNameInput.trim().replace(/\s+/g, " ");
 
-  if (!/^\\d{16}$/.test(cardNumber)) {
+  if (!/^\d{16}$/.test(cardNumber)) {
     throw new Error("Karta raqami 16 ta raqamdan iborat bo'lishi kerak.");
   }
   if (cardHolderName.length < 3 || cardHolderName.length > 100) {

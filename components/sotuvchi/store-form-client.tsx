@@ -88,7 +88,7 @@ export function StoreFormClient({
           logo_url: logoUrl || null,
           telegram: telegram || undefined,
           instagram: instagram || undefined,
-          payment_card_number: cardNumber.replace(/\\D/g, "") || undefined,
+          payment_card_number: cardNumber.replace(/\D/g, "") || undefined,
           payment_card_holder_name: cardHolderName.trim() || undefined,
           clear_payment_card: clearPaymentCard,
         }),
