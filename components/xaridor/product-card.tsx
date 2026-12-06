@@ -76,7 +76,7 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           openProduct(event);
         }}
         style={sharedProductStyle}
-        className="noma-spatial-media relative aspect-[4/5] w-full bg-[#ECEEF2] overflow-hidden block"
+        className="noma-spatial-media relative aspect-[3/4] w-full bg-[#ECEEF2] overflow-hidden block"
       >
         {coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element
