@@ -599,17 +599,7 @@ body {
     inset 0 1px 0 rgba(255,255,255,.78);
 }
 
-@supports ((backdrop-filter: url("#noma-glass-refraction")) or (-webkit-backdrop-filter: url("#noma-glass-refraction"))) {
-  .noma-glass-header,
-  .noma-glass-bottom-nav,
-  .noma-glass-dark,
-  .noma-admin-topbar,
-  .noma-admin-sidebar,
-  .noma-admin-mobile-nav {
-    -webkit-backdrop-filter: blur(8px) url("#noma-glass-refraction") blur(18px) saturate(190%) contrast(1.045);
-    backdrop-filter: blur(8px) url("#noma-glass-refraction") blur(18px) saturate(190%) contrast(1.045);
-  }
-}
+
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .noma-glass-control {
@@ -630,6 +620,241 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .noma-glass-control,
   .noma-glass-control:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* NOMA direction refined with unslop principles: warm boutique materials,
+   quiet chrome, real product imagery and one restrained brand accent. */
+:root {
+  --noma-glass-bg: rgba(250, 249, 246, 0.76);
+  --noma-glass-edge: rgba(255, 255, 255, 0.82);
+  --noma-glass-shadow: 0 10px 28px rgba(20, 18, 16, 0.065);
+}
+
+.noma-app-shell {
+  background: #f7f6f3;
+}
+
+.noma-glass-header {
+  background: rgba(249, 248, 245, 0.78);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.58), rgba(248,247,244,.2));
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
+  backdrop-filter: blur(20px) saturate(138%);
+  border-bottom: 1px solid rgba(25, 23, 20, .075);
+  box-shadow: 0 6px 22px rgba(20, 18, 16, .045), inset 0 1px 0 rgba(255,255,255,.88);
+}
+
+.noma-glass-topbar {
+  background: rgba(23, 22, 20, .94);
+  background-image: none;
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
+  border-bottom: 1px solid rgba(255,255,255,.10);
+}
+
+.noma-glass-dark,
+.noma-admin-topbar {
+  background: rgba(23, 22, 20, .91);
+  background-image: linear-gradient(110deg, rgba(255,255,255,.045), transparent 52%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  backdrop-filter: blur(20px) saturate(130%);
+  border-bottom: 1px solid rgba(255,255,255,.11);
+  box-shadow: 0 10px 30px rgba(12, 11, 10, .13), inset 0 1px 0 rgba(255,255,255,.07);
+}
+
+.noma-glass-bottom-nav {
+  background: rgba(250, 249, 246, .84);
+  background-image: linear-gradient(145deg, rgba(255,255,255,.76), rgba(246,245,241,.58));
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  border: 1px solid rgba(255,255,255,.92);
+  border-bottom: 0;
+  box-shadow: 0 -8px 28px rgba(20,18,16,.065), inset 0 1px 0 rgba(255,255,255,.94);
+}
+
+.noma-glass-control,
+.noma-spatial-action {
+  background: rgba(255,255,255,.72);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.42), transparent 64%);
+  border: 1px solid rgba(25,23,20,.075);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  box-shadow: 0 2px 8px rgba(20,18,16,.045), inset 0 1px 0 rgba(255,255,255,.82);
+}
+
+.noma-glass-control:hover {
+  transform: none;
+  background-color: rgba(255,255,255,.88);
+  box-shadow: 0 3px 10px rgba(20,18,16,.06), inset 0 1px 0 rgba(255,255,255,.92);
+}
+
+.noma-glass-field {
+  background: rgba(255,255,255,.88);
+  background-image: none;
+  border: 1px solid rgba(25,23,20,.10);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  backdrop-filter: blur(12px) saturate(125%);
+  box-shadow: inset 0 1px 2px rgba(20,18,16,.035);
+}
+
+.noma-glass-field:focus {
+  background: #fff;
+  border-color: rgba(92, 61, 143, .42);
+  box-shadow: 0 0 0 3px rgba(92, 61, 143, .10);
+}
+
+.noma-glass-menu,
+.noma-glass-tabs {
+  background: rgba(250,249,246,.92);
+  background-image: linear-gradient(145deg, rgba(255,255,255,.7), rgba(250,249,246,.42));
+  border: 1px solid rgba(25,23,20,.08);
+  box-shadow: 0 10px 28px rgba(20,18,16,.075), inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+.noma-glass-sidebar {
+  background: rgba(250,249,246,.88);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.65), rgba(248,247,243,.44));
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+  border-right: 1px solid rgba(25,23,20,.075);
+}
+
+.noma-glass-prism {
+  color: #fff;
+  background: #1b1a18;
+  border: 1px solid rgba(255,255,255,.18);
+  box-shadow: 0 3px 10px rgba(20,18,16,.10), inset 0 1px 0 rgba(255,255,255,.12);
+}
+
+.noma-logo-name {
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+.noma-logo-subtitle {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: #77736d !important;
+}
+
+.noma-spatial-card {
+  transform: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+  box-shadow: 0 2px 8px rgba(20,18,16,.045);
+}
+.noma-spatial-media::after {
+  display: none;
+}
+.noma-spatial-media img {
+  transition: none;
+  will-change: auto;
+}
+.noma-spatial-detail-image {
+  isolation: isolate;
+  contain: paint;
+}
+
+.noma-admin-shell {
+  background: #151514;
+  color: #f2f0eb;
+}
+.noma-admin-shell::before {
+  display: none;
+  background: none;
+}
+.noma-admin-topbar {
+  background: rgba(20,19,18,.92);
+  background-image: none;
+  box-shadow: 0 8px 22px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.noma-admin-sidebar,
+.noma-admin-mobile-nav {
+  background: rgba(255,255,255,.045);
+  background-image: linear-gradient(145deg, rgba(255,255,255,.035), rgba(255,255,255,.012));
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 10px 28px rgba(0,0,0,.12);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+.noma-admin-nav-item.is-active {
+  color: #fff;
+  background: rgba(255,255,255,.095);
+  border-color: rgba(255,255,255,.13);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+}
+.noma-admin-nav-item.is-active .noma-admin-nav-icon {
+  color: #fff;
+  background: rgba(255,255,255,.075);
+  border: 1px solid rgba(255,255,255,.10);
+}
+.noma-admin-mobile-tab.is-active {
+  color: #181715;
+  background: #f0eee9;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85);
+}
+.noma-admin-profile {
+  background: rgba(255,255,255,.045);
+  border: 1px solid rgba(255,255,255,.085);
+}
+.noma-admin-logout {
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+}
+.noma-admin-logout:hover {
+  background: rgba(255,255,255,.11);
+}
+.noma-admin-main .bg-white {
+  background: #1d1c1a !important;
+  border-color: rgba(255,255,255,.085) !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.07) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.noma-admin-chart {
+  background: #1d1c1a;
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 8px 22px rgba(0,0,0,.10);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.noma-admin-shell .text-cyan-300,
+.noma-admin-shell .text-cyan-300\/75 {
+  color: rgba(242,240,235,.68) !important;
+}
+.noma-admin-shell .uppercase {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.noma-admin-shell .font-black,
+.noma-app-shell .font-black {
+  font-weight: 600 !important;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .noma-spatial-card:hover {
+    transform: none;
+    box-shadow: 0 3px 10px rgba(20,18,16,.06);
+    border-color: rgba(25,23,20,.16);
+  }
+  .noma-spatial-card:hover .noma-spatial-media img {
+    transform: none;
+    filter: none;
+  }
+  .noma-spatial-card:hover .noma-spatial-media::after {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noma-spatial-card,
+  .noma-spatial-media::after,
+  .noma-spatial-media img {
     transition: none !important;
     transform: none !important;
   }
