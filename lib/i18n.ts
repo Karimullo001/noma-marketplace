@@ -372,6 +372,44 @@ export const MESSAGES = {
 
 export type TranslationKey = keyof typeof MESSAGES.uz;
 
+const CATEGORY_LABELS: Record<string, Record<Locale, string>> = {
+  erkaklar: { uz: "Erkaklar", ru: "Мужчины", en: "Men" },
+  ayollar: { uz: "Ayollar", ru: "Женщины", en: "Women" },
+  bolalar: { uz: "Bolalar", ru: "Дети", en: "Kids" },
+  sport: { uz: "Sport", ru: "Спорт", en: "Sport" },
+  aksessuarlar: { uz: "Aksessuarlar", ru: "Аксессуары", en: "Accessories" },
+  "erkaklar-futbolkalar": { uz: "Futbolkalar", ru: "Футболки", en: "T-shirts" },
+  "erkaklar-koylaklar": { uz: "Ko‘ylaklar", ru: "Рубашки", en: "Shirts" },
+  "erkaklar-shimlar": { uz: "Shimlar", ru: "Брюки", en: "Trousers" },
+  "erkaklar-jinsilar": { uz: "Jinsilar", ru: "Джинсы", en: "Jeans" },
+  "erkaklar-kurtkalar": { uz: "Kurtkalar", ru: "Куртки", en: "Jackets" },
+  "erkaklar-kostyumlar": { uz: "Kostyumlar", ru: "Костюмы", en: "Suits" },
+  "erkaklar-poyabzallar": { uz: "Poyabzallar", ru: "Обувь", en: "Shoes" },
+  "ayollar-liboslar": { uz: "Ko‘ylaklar va liboslar", ru: "Платья", en: "Dresses" },
+  "ayollar-toplar": { uz: "Toplar va bluzkalar", ru: "Топы и блузки", en: "Tops & blouses" },
+  "ayollar-shimlar": { uz: "Shimlar", ru: "Брюки", en: "Pants" },
+  "ayollar-jinsilar": { uz: "Jinsilar", ru: "Джинсы", en: "Jeans" },
+  "ayollar-yubkalar": { uz: "Yubkalar", ru: "Юбки", en: "Skirts" },
+  "ayollar-ustki-kiyimlar": { uz: "Ustki kiyimlar", ru: "Верхняя одежда", en: "Outerwear" },
+  "ayollar-poyabzallar": { uz: "Poyabzallar", ru: "Обувь", en: "Shoes" },
+  "ayollar-sumkalar": { uz: "Sumkalar", ru: "Сумки", en: "Bags" },
+  "bolalar-ogil": { uz: "O‘g‘il bolalar kiyimi", ru: "Одежда для мальчиков", en: "Boys’ clothing" },
+  "bolalar-qiz": { uz: "Qiz bolalar kiyimi", ru: "Одежда для девочек", en: "Girls’ clothing" },
+  "bolalar-chaqaloq": { uz: "Chaqaloqlar kiyimi", ru: "Одежда для малышей", en: "Baby clothing" },
+  "bolalar-poyabzal": { uz: "Bolalar poyabzali", ru: "Детская обувь", en: "Kids’ shoes" },
+  "sport-kiyimlari": { uz: "Sport kiyimlari", ru: "Спортивная одежда", en: "Sportswear" },
+  "sport-krossovkalar": { uz: "Krossovkalar", ru: "Кроссовки", en: "Sneakers" },
+  "sport-aksessuarlar": { uz: "Mashg‘ulot aksessuarlari", ru: "Аксессуары для тренировок", en: "Training accessories" },
+  "aksessuarlar-soatlar": { uz: "Soatlar", ru: "Часы", en: "Watches" },
+  "aksessuarlar-kamarlar": { uz: "Kamarlar", ru: "Ремни", en: "Belts" },
+  "aksessuarlar-kozoynaklar": { uz: "Ko‘zoynaklar", ru: "Очки", en: "Eyewear" },
+  "aksessuarlar-sumkalar": { uz: "Sumkalar", ru: "Сумки", en: "Bags" },
+};
+
+export function translateCategory(locale: Locale, slug: string, fallback: string): string {
+  return CATEGORY_LABELS[slug]?.[locale] ?? fallback;
+}
+
 export function parseLocale(value?: string | null): Locale {
   return value === "ru" || value === "en" || value === "uz" ? value : "uz";
 }
