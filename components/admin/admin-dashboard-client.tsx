@@ -180,7 +180,7 @@ export function AdminDashboardClient({
           <div className="flex items-center gap-3 min-w-0">
             <NomaLogo subtitle="Admin" dark />
             <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.07] border border-white/10 text-[11px] text-white/65 max-w-[250px] truncate">
-              <Shield className="w-3.5 h-3.5 text-cyan-300 shrink-0" /> {adminEmail}
+              <Shield className="w-3.5 h-3.5 text-white/65 shrink-0" /> {adminEmail}
             </span>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -201,7 +201,7 @@ export function AdminDashboardClient({
       <div className="max-w-[1600px] w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] gap-4 lg:gap-6 p-3 sm:p-5 lg:p-6">
         <aside className="noma-admin-sidebar hidden lg:flex flex-col rounded-3xl p-4 h-[calc(100vh-8.5rem)] sticky top-24">
           <div className="px-3 pt-2 pb-4">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300/75">Workspace</span>
+            <span className="text-xs font-medium text-white/60">Ish maydoni</span>
             <h2 className="text-sm font-bold text-white mt-1">Platforma boshqaruvi</h2>
             <p className="text-[11px] text-white/40 mt-1">Namangan • NOMA Market</p>
           </div>
@@ -232,12 +232,12 @@ export function AdminDashboardClient({
             })}
           </nav>
           <div className="noma-admin-profile mt-5 p-3 rounded-2xl flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-400 to-cyan-300 text-slate-950 text-xs font-black flex items-center justify-center">N</div>
+            <div className="w-9 h-9 rounded-full bg-white/[0.08] border border-white/10 text-white text-xs font-black flex items-center justify-center">N</div>
             <div className="min-w-0">
               <span className="block text-xs font-semibold text-white">NOMA Admin</span>
               <span className="block text-[10px] text-white/45 truncate">Himoyalangan sessiya</span>
             </div>
-            <span className="ml-auto w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.8)]" />
+            <span className="ml-auto w-2 h-2 rounded-full bg-emerald-400" />
           </div>
         </aside>
 
@@ -291,7 +291,7 @@ export function AdminDashboardClient({
             <section className="noma-admin-chart rounded-3xl p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-300/75">Savdo dinamikasi</span>
+                  <span className="text-xs font-medium text-white/60">Savdo dinamikasi</span>
                   <h2 className="text-base sm:text-lg font-bold text-white mt-1">So&apos;nggi 7 kunlik tushum</h2>
                   <p className="text-[11px] text-white/45 mt-1">Bekor qilingan va rad etilgan buyurtmalar hisobga olinmagan</p>
                 </div>
