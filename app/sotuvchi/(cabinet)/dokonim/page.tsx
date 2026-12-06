@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { MapPin, Phone, Star, Settings } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import type { Store } from "@/types/database";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +14,12 @@ export default async function SellerMyStorePage() {
 
   const { data: store } = await supabase
     .from("stores")
-    .select("*")
+    .select("id, name, logo_url, category, rating, review_count, description, city, address, phone")
     .eq("seller_id", user!.id)
     .single();
 
-  const s = store as Store;
+  if (!store) redirect("/sotuvchi/dokon-yaratish");
+  const s = store;
 
   return (
     <div className="space-y-6">

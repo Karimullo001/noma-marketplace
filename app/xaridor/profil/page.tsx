@@ -1,5 +1,7 @@
 import React from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { parseLocale, translate, type TranslationKey } from "@/lib/i18n";
 import { redirect } from "next/navigation";
 import {
   ChevronRight,
@@ -9,12 +11,15 @@ import {
   Sparkles,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { BuyerLanguageSetting } from "@/components/xaridor/buyer-language-setting";
 import { ProfileClient } from "@/components/xaridor/profile-client";
 import type { Address, Profile } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
 export default async function XaridorProfilPage() {
+  const locale = parseLocale(cookies().get("noma_locale")?.value);
+  const t = (key: TranslationKey) => translate(locale, key);
   const supabase = await createServerSupabaseClient();
   if (!supabase) redirect("/xaridor/kirish");
 
@@ -50,7 +55,7 @@ export default async function XaridorProfilPage() {
         >
           <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
             <Heart className="w-4 h-4 text-slate-500" />
-            Saralanganlar
+            {t("favorites")}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold">
             {favCount}
@@ -64,7 +69,7 @@ export default async function XaridorProfilPage() {
         >
           <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
             <Package className="w-4 h-4 text-slate-500" />
-            Buyurtmalarim
+            {t("myOrders")}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold">
             {ordCount}
@@ -78,7 +83,7 @@ export default async function XaridorProfilPage() {
         >
           <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
             <StoreIcon className="w-4 h-4 text-slate-500" />
-            Do&apos;konlar
+            {t("stores")}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-slate-400 font-semibold">
             {storeCount}
@@ -92,12 +97,14 @@ export default async function XaridorProfilPage() {
         >
           <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
             <Sparkles className="w-4 h-4 text-amber-500" />
-            AI Stilist
+            {t("aiStylist")}
           </span>
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </Link>
 
       </div>
+
+      <BuyerLanguageSetting />
 
       {/* Real Profile / Addresses / Support Forms */}
       {prof && <ProfileClient profile={prof} addresses={(addresses as Address[]) || []} />}

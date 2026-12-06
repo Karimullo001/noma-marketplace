@@ -7,7 +7,16 @@ import type { BuyerCartItem } from "@/components/xaridor/savat-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function SavatPage() {
+const CHECKOUT_NOTICES = {
+  unavailable: "Savatdagi mahsulotlardan biri yoki uning miqdori o‘zgargan. Savatni tekshirib, qayta urinib ko‘ring.",
+  profile: "Profil ma’lumotlarini yuklab bo‘lmadi. Profilni tekshirib, qayta urinib ko‘ring.",
+  retry: "Savatni tekshirib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.",
+} as const;
+
+export default async function SavatPage({ searchParams }: { searchParams: { checkout?: string } }) {
+  const state = searchParams.checkout;
+  const notice = state === "unavailable" || state === "profile" || state === "retry"
+    ? CHECKOUT_NOTICES[state] : null;
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
     return (
@@ -83,6 +92,12 @@ export default async function SavatPage() {
         <h1 className="text-lg font-black text-[#0F172A]">Savatim</h1>
         <div className="w-9" />
       </div>
+
+      {notice && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {notice} {state === "profile" && <Link href="/xaridor/profil" className="underline">Profil</Link>}
+        </p>
+      )}
 
       {!user ? (
         <div className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center space-y-4 shadow-sm">

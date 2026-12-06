@@ -2,6 +2,7 @@ import React from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { XaridorHeader } from "@/components/xaridor/xaridor-header";
 import { XaridorFooter } from "@/components/xaridor/xaridor-footer";
+import { NomaLaunchReveal } from "@/components/xaridor/noma-launch-reveal";
 import { MobileBottomNav } from "@/components/xaridor/mobile-bottom-nav";
 import { RealtimeRefresh } from "@/components/shared/realtime-listener";
 import type { Category, Profile } from "@/types/database";
@@ -64,6 +65,7 @@ export default async function XaridorLayout({
 
   return (
     <div className="noma-buyer-shell min-h-screen flex flex-col bg-[#F3F5F9] md:bg-background">
+      <NomaLaunchReveal />
       <RealtimeRefresh
         channelName="marketplace-live-updates"
         subscriptions={[

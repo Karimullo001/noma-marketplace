@@ -1,3 +1,4 @@
+import { STORE_SAFE_COLUMNS } from "@/lib/payments/store-safe-columns";
 import { NextResponse } from "next/server";
 import { requireRole, writeAuditLog } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -41,7 +42,7 @@ export async function PATCH(request: Request) {
     .from("stores")
     .update(update)
     .eq("id", parsed.data.store_id)
-    .select("*")
+    .select(STORE_SAFE_COLUMNS)
     .single();
 
   if (error || !store) {

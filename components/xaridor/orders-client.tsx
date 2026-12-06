@@ -238,9 +238,9 @@ export function OrdersClient({
                 Jami: {formatPrice(order.total_amount)}
               </div>
               <div className="text-[11px] text-muted-foreground">
-                To&apos;lov: {order.payment_method === "card_on_delivery" ? "Karta o'tkazmasi" : "Naqd pul"} ({order.payment_status === "paid" ? "To'langan" : "To'lanmagan"})
+                To&apos;lov: {order.payment_method === "card_on_delivery" ? "Karta o'tkazmasi" : "Naqd pul"} ({["paid", "paid_to_seller"].includes(order.payment_status) ? "To'langan" : "To'lanmagan"})
               </div>
-              {order.payment_method === "card_on_delivery" && order.payment_status !== "paid" && (
+              {order.payment_method === "card_on_delivery" && order.payment_status === "unpaid" && (
                 ["pending", "rejected", "cancelled"].includes(order.status) ? (
                   order.status === "pending" ? (
                     <p className="text-[11px] text-slate-500 mt-2">

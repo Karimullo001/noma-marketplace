@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { getAuthProviderStatus } from "@/lib/config";
 import { NomaLogo } from "@/components/shared/noma-logo";
+import { BuyerLanguageSetting } from "@/components/xaridor/buyer-language-setting";
 import { OAuthButtons } from "@/components/shared/auth-oauth-buttons";
 
 
@@ -63,6 +64,8 @@ export default function XaridorKirishPage({
           Buyurtma berish, saralanganlarni saqlash va AI Stilistdan foydalanish uchun Google hisobingiz orqali kiring.
         </p>
       </div>
+
+      <BuyerLanguageSetting />
 
       {errorInfo && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-3 shadow-sm">

@@ -1,3 +1,4 @@
+import { STORE_SAFE_COLUMNS } from "@/lib/payments/store-safe-columns";
 import React from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -33,7 +34,7 @@ export default async function AdminPage() {
   ] = await Promise.all([
     adminClient.from("seller_applications").select("*").order("created_at", { ascending: false }),
     adminClient.from("seller_invitation_codes").select("*").order("created_at", { ascending: false }),
-    adminClient.from("stores").select("*").order("created_at", { ascending: false }),
+    adminClient.from("stores").select(STORE_SAFE_COLUMNS).order("created_at", { ascending: false }),
     adminClient.from("products").select("*, store:stores(name)").order("created_at", { ascending: false }),
     adminClient.from("profiles").select("*").eq("role", "customer").order("created_at", { ascending: false }),
     adminClient.from("orders").select("*, store:stores(name)").order("created_at", { ascending: false }),

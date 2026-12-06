@@ -180,7 +180,7 @@ async function handleSellerStatus(chatId: string | number, telegramId?: number) 
 
   const { data: profile } = await admin
     .from("profiles")
-    .select("id, full_name, role, store:stores(*)")
+    .select("id, full_name, role, store:stores(name)")
     .eq("telegram_id", telegramId.toString())
     .single();
 

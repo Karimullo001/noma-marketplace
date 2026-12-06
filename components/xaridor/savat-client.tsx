@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, AlertCircle } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { cartLineHasStock } from "@/lib/commerce/cart-readiness";
 import type { CartItem } from "@/types/database";
 
 export type BuyerCartItem = Omit<CartItem, "product" | "variant"> & {
@@ -74,7 +75,7 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
     );
   }
 
-  const hasUnavailableItems = items.some((item) => !item.product || !item.variant);
+  const hasUnavailableItems = items.some((item) => !item.product || !cartLineHasStock(item.variant, item.quantity));
   let totalBase = 0;
   let totalFinal = 0;
 
@@ -99,8 +100,8 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
         <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
-            Savatingizda hozir xarid uchun mavjud bo&apos;lmagan mahsulot bor. Uni olib tashlang;
-            shundan keyin buyurtma berishingiz mumkin.
+            Savatingizdagi ayrim mahsulotlar mavjud emas yoki ombordagi miqdor kamaygan.
+            Miqdorni kamaytiring yoki mahsulotni olib tashlang.
           </span>
         </div>
       )}

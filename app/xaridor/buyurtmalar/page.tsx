@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { OrdersClient } from "@/components/xaridor/orders-client";
 import { RealtimeRefresh } from "@/components/shared/realtime-listener";
-import { decryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
+import { canReadOrderCard, readCustomerOrderCards } from "@/lib/payments/store-card-access";
 import type { Order } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -20,48 +20,27 @@ export default async function XaridorOrdersPage() {
   const [{ data: rawOrders }, { data: reviews }] = await Promise.all([
     supabase
       .from("orders")
-      .select("*, store:stores(id, name, slug, logo_url, phone, card_encrypted, card_key_version), items:order_items(*), delivery:deliveries(*)")
+      .select("*, store:stores(id, name, slug, logo_url, phone), items:order_items(*), delivery:deliveries(*)")
       .eq("customer_id", user.id)
       .order("created_at", { ascending: false }),
     supabase.from("reviews").select("order_id, product_id").eq("customer_id", user.id),
   ]);
 
-  const orders = (rawOrders || []).map((order) => {
-    const rawStore = order.store as (Record<string, unknown> & {
-      card_encrypted?: string | null;
-      card_key_version?: string | null;
-    }) | Array<Record<string, unknown> & {
-      card_encrypted?: string | null;
-      card_key_version?: string | null;
-    }> | null;
-    const store = Array.isArray(rawStore) ? rawStore[0] : rawStore;
-    let card = null;
-    const eligibleStatus = !["pending", "rejected", "cancelled"].includes(order.status);
-
-    if (
-      store &&
-      order.payment_method === "card_on_delivery" &&
-      order.payment_status !== "paid" &&
-      eligibleStatus
-    ) {
-      try {
-        card = decryptStorePaymentCard(store.card_encrypted, store.card_key_version);
-      } catch (error) {
-        console.error("[Customer Orders] Store card decryption failed:", error);
-      }
-    }
-
-    if (!store) return order as unknown as Order;
-    const safeStore = omitStorePaymentSecrets(store);
-
+  const ownOrders = (rawOrders || []) as unknown as Order[];
+  const eligibleOrderIds = ownOrders.filter((order) => canReadOrderCard(order, user.id)).map((order) => order.id);
+  const cards = await readCustomerOrderCards(user.id, eligibleOrderIds);
+  const orders = ownOrders.map((order) => {
+    const store = Array.isArray(order.store) ? order.store[0] : order.store;
+    if (!store) return { ...order, store: undefined };
+    const card = cards.get(order.id);
     return {
       ...order,
       store: {
-        ...safeStore,
+        ...store,
         payment_card_number: card?.cardNumber || null,
         payment_card_holder_name: card?.cardHolderName || null,
       },
-    } as unknown as Order;
+    };
   });
 
   const reviewedPairs = (reviews || []).map((r) => `${r.order_id}:${r.product_id}`);

@@ -4,7 +4,6 @@ import { AlertTriangle } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SellerSidebar } from "@/components/sotuvchi/seller-sidebar";
 import { RealtimeRefresh } from "@/components/shared/realtime-listener";
-import type { Store } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -33,27 +32,25 @@ export default async function SellerCabinetLayout({
 
   const { data: store } = await supabase
     .from("stores")
-    .select("*")
+    .select("id, name, city, status, slug")
     .eq("seller_id", user.id)
     .maybeSingle();
 
   if (!store) redirect("/sotuvchi/dokon-yaratish");
 
-  const typedStore = store as Store;
-
   return (
     <div className="min-h-screen bg-background flex flex-col lg:flex-row">
       <RealtimeRefresh
-        channelName={`seller-${typedStore.id}`}
+        channelName={`seller-${store.id}`}
         subscriptions={[
-          { table: "orders", filter: `store_id=eq.${typedStore.id}` },
-          { table: "stores", filter: `id=eq.${typedStore.id}` },
+          { table: "orders", filter: `store_id=eq.${store.id}` },
+          { table: "stores", filter: `id=eq.${store.id}` },
           { table: "notifications", filter: `user_id=eq.${user.id}` },
         ]}
       />
-      <SellerSidebar store={typedStore} />
+      <SellerSidebar store={store} />
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
-        {typedStore.status === "suspended" && (
+        {store.status === "suspended" && (
           <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
             <div>

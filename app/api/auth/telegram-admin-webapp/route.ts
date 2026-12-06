@@ -7,6 +7,13 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
+function identityConflict() {
+  return NextResponse.json(
+    { ok: false, error: "Bu Telegram hisobi boshqa profilga bog‘langan yoki bog‘lanish o‘zgargan. NOMA ma’muriyatiga murojaat qiling." },
+    { status: 409 }
+  );
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -47,13 +54,15 @@ export async function POST(req: NextRequest) {
       .from("profiles")
       .select(profileFields)
       .eq("telegram_id", telegramId)
-      .eq("role", "admin")
       .maybeSingle();
 
     if (linkedProfileError) {
-      console.error("[Telegram Admin WebApp Auth] Linked profile lookup failed:", linkedProfileError);
+      console.error("[Telegram Admin WebApp Auth] Linked profile lookup failed:", linkedProfileError?.code ?? "unknown");
       return NextResponse.json({ ok: false, error: "Administrator profili tekshirilmadi." }, { status: 503 });
     }
+
+    // An existing identity must never be silently moved or promoted.
+    if (linkedProfile && linkedProfile.role !== "admin") return identityConflict();
 
     let adminProfile = linkedProfile;
 
@@ -68,7 +77,7 @@ export async function POST(req: NextRequest) {
         .limit(2);
 
       if (unlinkedError) {
-        console.error("[Telegram Admin WebApp Auth] Unlinked profile lookup failed:", unlinkedError);
+        console.error("[Telegram Admin WebApp Auth] Unlinked profile lookup failed:", unlinkedError?.code ?? "unknown");
         return NextResponse.json({ ok: false, error: "Administrator profili tekshirilmadi." }, { status: 503 });
       }
 
@@ -92,7 +101,7 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       if (emailProfileError) {
-        console.error("[Telegram Admin WebApp Auth] Email profile lookup failed:", emailProfileError);
+        console.error("[Telegram Admin WebApp Auth] Email profile lookup failed:", emailProfileError?.code ?? "unknown");
         return NextResponse.json({ ok: false, error: "Administrator profili tekshirilmadi." }, { status: 503 });
       }
       if (
@@ -112,7 +121,7 @@ export async function POST(req: NextRequest) {
         perPage: 1000,
       });
       if (listError) {
-        console.error("[Telegram Admin WebApp Auth] Auth user lookup failed:", listError);
+        console.error("[Telegram Admin WebApp Auth] Auth user lookup failed:", listError?.code ?? "unknown");
         return NextResponse.json({ ok: false, error: "Administrator hisobi topilmadi." }, { status: 503 });
       }
 
@@ -126,7 +135,7 @@ export async function POST(req: NextRequest) {
           },
         });
         if (createError || !created.user) {
-          console.error("[Telegram Admin WebApp Auth] Admin account provisioning failed:", createError);
+          console.error("[Telegram Admin WebApp Auth] Admin account provisioning failed:", createError?.code ?? "unknown");
           return NextResponse.json({ ok: false, error: "Administrator hisobi yaratilmadi." }, { status: 503 });
         }
         authUser = created.user;
@@ -152,8 +161,9 @@ export async function POST(req: NextRequest) {
         .select(profileFields)
         .single();
 
+      if (provisionError?.code === "23505") return identityConflict();
       if (provisionError || !provisionedProfile) {
-        console.error("[Telegram Admin WebApp Auth] Admin profile provisioning failed:", provisionError);
+        console.error("[Telegram Admin WebApp Auth] Admin profile provisioning failed:", provisionError?.code ?? "unknown");
         return NextResponse.json({ ok: false, error: "Administrator profili yaratilmadi." }, { status: 503 });
       }
       adminProfile = provisionedProfile;
@@ -175,7 +185,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Administrator hisobi vaqtincha bloklangan." }, { status: 403 });
     }
 
-    const { error: identityUpdateError } = await admin
+    const identityUpdate = admin
       .from("profiles")
       .update({
         telegram_id: telegramId,
@@ -183,12 +193,23 @@ export async function POST(req: NextRequest) {
         telegram_username: tgUser.username || null,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", adminProfile.id);
+      .eq("id", adminProfile.id)
+      .eq("role", "admin")
+      .eq("is_suspended", false);
 
+    const { data: updatedIdentity, error: identityUpdateError } = await (
+      adminProfile.telegram_id === null
+        ? identityUpdate.is("telegram_id", null)
+        : identityUpdate.eq("telegram_id", telegramId)
+    ).select("id").maybeSingle();
+
+    if (identityUpdateError?.code === "23505") return identityConflict();
     if (identityUpdateError) {
-      console.error("[Telegram Admin WebApp Auth] Telegram identity update failed:", identityUpdateError);
+      console.error("[Telegram Admin WebApp Auth] Telegram identity update failed:", identityUpdateError?.code ?? "unknown");
       return NextResponse.json({ ok: false, error: "Telegram admin profili bog'lanmadi." }, { status: 503 });
     }
+
+    if (!updatedIdentity) return identityConflict();
 
     const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
       type: "magiclink",
@@ -196,7 +217,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (linkErr || !linkData?.properties?.hashed_token) {
-      console.error("[Telegram Admin WebApp Auth] Session link generation failed:", linkErr);
+      console.error("[Telegram Admin WebApp Auth] Session link generation failed:", linkErr?.code ?? "unknown");
       return NextResponse.json({ ok: false, error: "Admin sessiyasi yaratilmadi." }, { status: 500 });
     }
 

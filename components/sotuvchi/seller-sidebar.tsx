@@ -36,7 +36,7 @@ const NAV_ITEMS = [
   { label: "settings", href: "/sotuvchi/sozlamalar", icon: Settings },
 ] as const;
 
-export function SellerSidebar({ store }: { store: Store }) {
+export function SellerSidebar({ store }: { store: Pick<Store, "name" | "city" | "status" | "slug"> }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 const GLASS_TARGETS = [
   ".noma-glass-header",
   ".noma-glass-dark",
-  ".noma-glass-bottom-nav",
+  ".noma-glass-bottom-nav:not(.noma-buyer-liquid-glass)",
   ".noma-glass-menu",
   ".noma-glass-tabs",
   ".noma-glass-sidebar",

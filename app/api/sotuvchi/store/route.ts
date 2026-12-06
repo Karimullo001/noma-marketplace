@@ -4,20 +4,16 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { storeCreateSchema } from "@/lib/validation/schemas";
 import { slugify } from "@/lib/utils";
-import { decryptStorePaymentCard, encryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
+import { encryptStorePaymentCard } from "@/lib/payments/store-card";
+import { readSellerStoreCard } from "@/lib/payments/store-card-access";
+import { STORE_SAFE_COLUMNS } from "@/lib/payments/store-safe-columns";
+import type { Store } from "@/types/database";
 
-type StoreRow = Record<string, unknown> & {
-  id: string;
-  card_encrypted?: string | null;
-  card_key_version?: string | null;
-};
-
-function serializeSellerStore(row: StoreRow | null | undefined) {
+async function serializeSellerStore(row: Store | null | undefined, userId: string) {
   if (!row) return null;
-  const card = decryptStorePaymentCard(row.card_encrypted, row.card_key_version);
-  const store = omitStorePaymentSecrets(row);
+  const card = await readSellerStoreCard(userId, row.id);
   return {
-    ...store,
+    ...row,
     payment_card_number: card?.cardNumber || "",
     payment_card_holder_name: card?.cardHolderName || "",
   };
@@ -26,7 +22,7 @@ function serializeSellerStore(row: StoreRow | null | undefined) {
 export async function GET() {
   const guard = await requireRole(["seller"]);
   if (!guard.ok) return guard.response;
-  return NextResponse.json({ store: serializeSellerStore(guard.ctx.store as StoreRow | null) });
+  return NextResponse.json({ store: await serializeSellerStore(guard.ctx.store, guard.ctx.userId) });
 }
 
 export async function POST(request: Request) {
@@ -104,14 +100,14 @@ export async function POST(request: Request) {
       .update(baseValues)
       .eq("id", guard.ctx.store.id)
       .eq("seller_id", guard.ctx.userId)
-      .select("*")
+      .select(STORE_SAFE_COLUMNS)
       .single();
 
     if (error || !data) {
       console.error("[Store API] Store update failed:", error?.code || "no-data");
       return NextResponse.json({ error: "Do'kon ma'lumotlarini saqlab bo'lmadi." }, { status: 400 });
     }
-    return NextResponse.json({ store: serializeSellerStore(data as StoreRow) });
+    return NextResponse.json({ store: await serializeSellerStore(data as Store, guard.ctx.userId) });
   }
 
   const uniqueSlug = `${slugify(parsed.data.name)}-${Date.now().toString(36).slice(-4)}`;
@@ -124,7 +120,7 @@ export async function POST(request: Request) {
       status: "active",
       verification_status: "pending",
     })
-    .select("*")
+    .select(STORE_SAFE_COLUMNS)
     .single();
 
   if (error || !data) {
@@ -138,5 +134,5 @@ export async function POST(request: Request) {
     });
   });
 
-  return NextResponse.json({ store: serializeSellerStore(data as StoreRow) }, { status: 201 });
+  return NextResponse.json({ store: await serializeSellerStore(data as Store, guard.ctx.userId) }, { status: 201 });
 }

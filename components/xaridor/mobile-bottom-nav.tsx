@@ -4,7 +4,6 @@ import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, ShoppingCart, Sparkles, LayoutGrid, User } from "lucide-react";
-import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
 import { telegramSelectionChanged } from "@/lib/telegram/haptics";
 
@@ -46,8 +45,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   }
 
   return (
-    <nav className="noma-glass-bottom-nav md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 pb-2 flex flex-col gap-1">
-      <div className="flex justify-end px-2"><LocaleSwitcher /></div>
+    <nav className="noma-glass-bottom-nav noma-buyer-liquid-glass md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 pb-2 flex flex-col gap-1">
       <div className="grid w-full grid-cols-5 items-stretch">
         {tabs.map(({ href, label, Icon, active, ai }) => {
           const pending = isNavigating && pendingHref === href;
@@ -58,7 +56,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
               onClick={(event) => navigate(event, href)}
               aria-current={active ? "page" : undefined}
               aria-busy={pending || undefined}
-              className={`relative flex min-h-12 min-w-0 touch-manipulation select-none flex-col items-center justify-end gap-0.5 rounded-xl px-0.5 py-1 text-center transition-colors active:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600 ${pending ? "bg-violet-100 text-violet-800" : active ? "text-[#0F172A]" : "text-slate-500 hover:text-[#0F172A]"}`}
+              className={`relative flex min-h-12 min-w-0 touch-manipulation select-none flex-col items-center justify-end gap-0.5 rounded-xl px-0.5 py-1 text-center transition-colors active:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600 ${pending ? "bg-violet-100 text-violet-800" : active ? "text-[#0F172A]" : "text-slate-600 hover:text-[#0F172A]"}`}
             >
               <span className={ai
                 ? `relative -mt-6 flex h-[52px] w-[52px] max-w-full items-center justify-center rounded-2xl shadow-lg ${active ? "bg-[#1E293B] text-amber-300" : "bg-[#0F172A] text-white"}`

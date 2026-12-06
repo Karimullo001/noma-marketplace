@@ -2,7 +2,9 @@ import React from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { StoreFormClient } from "@/components/sotuvchi/store-form-client";
 import { SellerTelegramLink } from "@/components/sotuvchi/seller-telegram-link";
-import { decryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
+import { readSellerStoreCard } from "@/lib/payments/store-card-access";
+import { STORE_SAFE_COLUMNS } from "@/lib/payments/store-safe-columns";
+import { redirect } from "next/navigation";
 import type { Store } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -13,18 +15,15 @@ export default async function SellerSettingsPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user) redirect("/sotuvchi/kirish");
+
   const { data: storeRow } = await supabase
     .from("stores")
-    .select("*")
-    .eq("seller_id", user!.id)
+    .select(STORE_SAFE_COLUMNS)
+    .eq("seller_id", user.id)
     .single();
 
-  const card = storeRow
-    ? decryptStorePaymentCard(storeRow.card_encrypted, storeRow.card_key_version)
-    : null;
-  const safeStore = storeRow
-    ? omitStorePaymentSecrets(storeRow as unknown as Record<string, unknown>)
-    : null;
+  const card = storeRow ? await readSellerStoreCard(user.id, storeRow.id) : null;
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -38,8 +37,8 @@ export default async function SellerSettingsPage() {
       <SellerTelegramLink />
 
       <StoreFormClient
-        userId={user!.id}
-        existingStore={safeStore as Store | null}
+        userId={user.id}
+        existingStore={storeRow as Store | null}
         paymentCardNumber={card?.cardNumber || ""}
         paymentCardHolderName={card?.cardHolderName || ""}
         redirectToAfterSave="/sotuvchi/sozlamalar"
