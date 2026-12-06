@@ -182,6 +182,21 @@ export default async function KatalogPage({
   );
 
   const showFilterForm = searchParams.filters === "1";
+  const filterCloseParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (key !== "filters" && typeof value === "string" && value.length > 0) {
+      filterCloseParams.set(key, value);
+    }
+  }
+  const filterCloseQuery = filterCloseParams.toString();
+  const filterCloseHref = filterCloseQuery
+    ? `/xaridor/katalog?${filterCloseQuery}`
+    : "/xaridor/katalog";
+  const filterToggleParams = new URLSearchParams(filterCloseParams);
+  if (!showFilterForm) filterToggleParams.set("filters", "1");
+  const filterToggleHref = filterToggleParams.toString()
+    ? `/xaridor/katalog?${filterToggleParams.toString()}`
+    : "/xaridor/katalog";
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-10 space-y-5">
@@ -196,7 +211,7 @@ export default async function KatalogPage({
           )}
         </div>
         <Link
-          href={showFilterForm ? "/xaridor/katalog" : "/xaridor/katalog?filters=1"}
+          href={filterToggleHref}
           aria-label={t("filterLabel")}
           className={`noma-tactile-choice w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition ${
             showFilterForm
@@ -222,7 +237,7 @@ export default async function KatalogPage({
 
       {/* Expandable Filter Form (always visible on lg desktop, toggleable on mobile) */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-        <MobileFilterSheet open={showFilterForm} closeHref="/xaridor/katalog">
+        <MobileFilterSheet open={showFilterForm} closeHref={filterCloseHref}>
           <form
             method="GET"
             action="/xaridor/katalog"
