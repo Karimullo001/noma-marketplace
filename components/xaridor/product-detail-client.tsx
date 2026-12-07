@@ -190,9 +190,9 @@ export function ProductDetailClient({
     <div className="noma-spatial-detail space-y-12">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Gallery */}
-        <div className="lg:col-span-7 flex flex-col-reverse sm:flex-row gap-4">
+        <div className="lg:col-span-7 flex flex-col-reverse sm:flex-row items-center sm:items-start lg:justify-end gap-4">
           {product.images.length > 1 && (
-            <div className="flex sm:flex-col gap-3 overflow-x-auto">
+            <div className="flex w-full sm:w-auto sm:shrink-0 sm:flex-col gap-3 overflow-x-auto">
               {product.images.map((img, idx) => (
                 <button
                   key={idx}
@@ -211,7 +211,7 @@ export function ProductDetailClient({
           )}
 
           <div
-            className="noma-spatial-detail-image noma-gallery-image relative flex-1 aspect-[3/4] rounded-3xl overflow-hidden bg-muted border border-border"
+            className="noma-spatial-detail-image noma-gallery-image relative aspect-square w-full min-w-0 max-w-lg rounded-3xl overflow-hidden bg-muted border border-border"
             style={{ viewTransitionName: `noma-product-${product.id}` } as React.CSSProperties}
             onTouchStart={handleGalleryTouchStart}
             onTouchEnd={handleGalleryTouchEnd}
@@ -220,9 +220,9 @@ export function ProductDetailClient({
           >
             {selectedImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={selectedImage} alt={product.name} draggable={false} className="w-full h-full object-cover" />
+              <img src={selectedImage} alt={product.name} draggable={false} className="absolute inset-0 w-full h-full object-contain" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+              <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
                 <ShoppingBag className="w-12 h-12 opacity-40" />
               </div>
             )}

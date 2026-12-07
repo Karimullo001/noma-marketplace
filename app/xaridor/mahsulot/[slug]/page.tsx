@@ -1,5 +1,4 @@
 import React from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { ProductDetailClient } from "@/components/xaridor/product-detail-client";
@@ -51,19 +50,11 @@ export default async function MahsulotPage({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <RealtimeRefresh
         channelName={`product-${product.id}`}
         subscriptions={[{ table: "product_variants", filter: `product_id=eq.${product.id}` }]}
       />
-      <div className="text-xs text-muted-foreground flex items-center gap-2">
-        <Link href="/xaridor" className="hover:text-accent">Bosh sahifa</Link>
-        <span>/</span>
-        <Link href="/xaridor/katalog" className="hover:text-accent">Katalog</Link>
-        <span>/</span>
-        <span className="text-primary font-medium truncate">{product.name}</span>
-      </div>
-
       <ProductDetailClient
         product={product as Product}
         reviews={(reviews as Review[]) || []}
