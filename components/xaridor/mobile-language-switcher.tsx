@@ -48,7 +48,7 @@ export function MobileLanguageSwitcher() {
         aria-controls={dialogId}
         aria-expanded={isOpen}
         onClick={openPicker}
-        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E0D4C5] bg-[#FFFBF6] px-2.5 text-[11px] font-bold tracking-wide text-[#203F68] shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#254F80]"
+        className="noma-editorial-language-trigger inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E0D4C5] bg-[#FFFBF6] px-2.5 text-[11px] font-bold tracking-wide text-[#203F68] shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#254F80]"
       >
         <Globe aria-hidden="true" className="h-3.5 w-3.5" />
         {active.code}
@@ -63,7 +63,7 @@ export function MobileLanguageSwitcher() {
         onClick={(event) => {
           if (event.target === event.currentTarget) dialogRef.current?.close();
         }}
-        className="fixed inset-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 m-0 w-[calc(100%-1.5rem)] max-w-64 overflow-y-auto overscroll-contain rounded-[1.25rem] border border-[#E0D4C5] bg-[#FFFBF6] p-0 text-[#203F68] shadow-xl backdrop:bg-black/25"
+        className="noma-editorial-language-dialog fixed inset-auto bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 m-0 w-[calc(100%_-_1.25rem)] max-w-64 overflow-y-auto overscroll-contain rounded-[1.25rem] border border-[#E0D4C5] bg-[#FFFBF6] p-0 text-[#203F68] shadow-xl backdrop:bg-black/25"
       >
         <div className="p-2.5">
           <div className="flex items-center justify-between gap-2 pb-1 pl-2.5">

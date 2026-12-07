@@ -82,7 +82,7 @@ export default async function XaridorLayout({
           favoritesCount={favoritesCount}
         />
       </div>
-      <main className="flex-1 pb-24 md:pb-0">{children}</main>
+      <main className="noma-editorial-content flex-1 pb-24 md:pb-0">{children}</main>
       <PhonePromptModal />
       <MobileBottomNav cartCount={cartCount} />
       <div className="hidden md:block">

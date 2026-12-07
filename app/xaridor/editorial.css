@@ -36,11 +36,51 @@
   box-shadow: 0 0 0 2px var(--noma-editorial-soft-blue);
 }
 .noma-buyer-editorial .noma-logo-dot { fill: #e29b72; }
-.noma-buyer-editorial .noma-editorial-dock {
+/* Frosted chrome is confined to the buyer's mobile dock and language picker. */
+.noma-buyer-editorial :is(.noma-editorial-dock, .noma-editorial-language-dialog) {
   background: #fff9f1;
-  border-color: var(--noma-editorial-line);
-  border-radius: 1rem 1rem 0 0;
-  box-shadow: 0 -6px 24px rgb(42 37 32 / 10%);
+  border: 1px solid #d8cdbf;
+  box-shadow: 0 8px 30px rgb(28 59 98 / 16%), inset 0 1px 0 rgb(255 255 255 / 86%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.noma-buyer-editorial .noma-editorial-dock {
+  inset-inline: .625rem;
+  bottom: max(.5rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: .5rem;
+  border-radius: 1.35rem;
+}
+.noma-buyer-editorial .noma-editorial-dock::before { content: none; }
+.noma-buyer-editorial .noma-editorial-language-dialog {
+  right: .625rem;
+  bottom: calc(6.75rem + max(.5rem, env(safe-area-inset-bottom, 0px)));
+  max-height: calc(100dvh - 8rem - env(safe-area-inset-bottom, 0px));
+}
+.noma-buyer-editorial .noma-editorial-language-dialog::backdrop { background: rgb(15 31 54 / 18%); }
+.noma-buyer-editorial .noma-editorial-language-trigger {
+  background: rgb(255 252 247 / 90%);
+  border-color: #cecbd0;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .noma-buyer-editorial :is(.noma-editorial-dock, .noma-editorial-language-dialog) {
+    background: linear-gradient(130deg, rgb(255 250 243 / 82%), rgb(233 241 250 / 74%));
+    border-color: rgb(255 255 255 / 90%);
+    -webkit-backdrop-filter: blur(18px) saturate(115%);
+    backdrop-filter: blur(18px) saturate(115%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .noma-buyer-editorial :is(.noma-editorial-dock, .noma-editorial-language-dialog) {
+    background: #fff9f1;
+    border-color: #d8cdbf;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (max-width: 767px) {
+  .noma-buyer-editorial .noma-editorial-content {
+    padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 .noma-buyer-editorial .noma-editorial-dock > div:last-child {
   display: grid;
@@ -52,7 +92,10 @@
   justify-content: flex-end;
   padding-inline: .3rem;
 }
-.noma-buyer-editorial .noma-editorial-dock a[aria-current="page"] { color: var(--noma-editorial-blue-dark); }
+.noma-buyer-editorial .noma-editorial-dock a,
+.noma-buyer-editorial .noma-editorial-dock a > span { color: #394f68; }
+.noma-buyer-editorial .noma-editorial-dock a[aria-current="page"],
+.noma-buyer-editorial .noma-editorial-dock a[aria-current="page"] > span { color: #143655; }
 .noma-buyer-editorial .noma-editorial-dock a > span {
   max-width: 100%;
   overflow: hidden;
