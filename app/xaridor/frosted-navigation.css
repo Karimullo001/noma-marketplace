@@ -1,0 +1,67 @@
+/* This buyer-only experiment leaves the original storefront and purchase styles intact. */
+.noma-glass-bottom-nav.noma-frosted-dock,
+dialog.noma-frosted-language-dialog {
+  background: #f8f9f5;
+  border: 1px solid #cdd4ce;
+  box-shadow: 0 10px 30px rgb(29 43 36 / 16%), inset 0 1px 0 rgb(255 255 255 / 85%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.noma-glass-bottom-nav.noma-frosted-dock {
+  inset-inline: .625rem;
+  bottom: max(.5rem, env(safe-area-inset-bottom, 0px));
+  padding: .5rem .45rem;
+  border-radius: 1.35rem;
+}
+.noma-glass-bottom-nav.noma-frosted-dock::before { content: none; }
+.noma-frosted-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+}
+.noma-frosted-tabs > a {
+  min-width: 0;
+  min-height: 2.75rem;
+  justify-content: flex-end;
+  padding-inline: .15rem;
+  border-radius: .8rem;
+}
+.noma-frosted-tabs > a[aria-current="page"] { color: #172b22; }
+.noma-frosted-tabs > a:not(.group)[aria-current="page"] { background: rgb(225 236 227 / 82%); }
+.noma-frosted-tabs > a:focus-visible {
+  outline: 2px solid #31594d;
+  outline-offset: -2px;
+}
+.noma-frosted-tabs > a > span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+dialog.noma-frosted-language-dialog {
+  right: .625rem;
+  bottom: calc(6.75rem + max(.5rem, env(safe-area-inset-bottom, 0px)));
+  max-height: calc(100dvh - 8rem - env(safe-area-inset-bottom, 0px));
+}
+dialog.noma-frosted-language-dialog::backdrop { background: rgb(24 37 31 / 18%); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .noma-glass-bottom-nav.noma-frosted-dock,
+  dialog.noma-frosted-language-dialog {
+    background: linear-gradient(135deg, rgb(255 255 252 / 83%), rgb(228 237 230 / 74%));
+    border-color: rgb(255 255 255 / 90%);
+    -webkit-backdrop-filter: blur(18px) saturate(115%);
+    backdrop-filter: blur(18px) saturate(115%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .noma-glass-bottom-nav.noma-frosted-dock,
+  dialog.noma-frosted-language-dialog {
+    background: #f8f9f5;
+    border-color: #cdd4ce;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (max-width: 767px) {
+  main.noma-frosted-content { padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px)); }
+}

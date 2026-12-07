@@ -23,15 +23,15 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   );
 
   return (
-    <nav className="noma-glass-bottom-nav noma-editorial-dock md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 pb-2 flex flex-col gap-1">
+    <nav className="noma-glass-bottom-nav noma-frosted-dock md:hidden bottom-0 inset-x-0 z-40 rounded-t-3xl px-3 pt-2 pb-2 flex flex-col gap-1">
       <div className="flex justify-end px-2"><MobileLanguageSwitcher /></div>
-      <div className="w-full flex items-end justify-around">
+      <div className="noma-frosted-tabs w-full">
       <Link
         href="/xaridor"
         aria-current={isHome ? "page" : undefined}
         onClick={telegramSelectionChanged}
         className={`noma-tactile-nav-item flex flex-col items-center gap-0.5 px-3 py-1 transition ${
-          isHome ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
+          isHome ? "text-[#0F172A]" : "text-[#4a524e] hover:text-[#0F172A]"
         }`}
       >
         <Home className="w-5 h-5" strokeWidth={isHome ? 2.4 : 1.8} />
@@ -43,7 +43,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         aria-current={isCart ? "page" : undefined}
         onClick={telegramSelectionChanged}
         className={`noma-tactile-nav-item relative flex flex-col items-center gap-0.5 px-3 py-1 transition ${
-          isCart ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
+          isCart ? "text-[#0F172A]" : "text-[#4a524e] hover:text-[#0F172A]"
         }`}
       >
         <div className="relative">
@@ -67,7 +67,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         className="noma-tactile-nav-item flex flex-col items-center -mt-6 group"
       >
         <div
-          className={`w-13 h-13 w-[52px] h-[52px] rounded-2xl flex items-center justify-center shadow-lg transition-transform active:scale-95 ${
+          className={`w-[52px] h-[52px] rounded-2xl flex items-center justify-center shadow-lg motion-safe:transition-transform motion-safe:active:scale-95 ${
             isAi
               ? "bg-[#1E293B] ring-4 ring-slate-200 text-amber-300"
               : "bg-[#0F172A] text-white shadow-slate-900/25"
@@ -75,7 +75,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         >
           <Sparkles className="w-6 h-6" strokeWidth={2} />
         </div>
-        <span className={`text-[10px] font-bold mt-1 ${isAi ? "text-[#0F172A]" : "text-slate-500"}`}>
+        <span className={`text-[10px] font-bold mt-1 ${isAi ? "text-[#0F172A]" : "text-[#4a524e]"}`}>
           AI Stilist
         </span>
       </Link>
@@ -85,7 +85,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         aria-current={isCatalog ? "page" : undefined}
         onClick={telegramSelectionChanged}
         className={`noma-tactile-nav-item flex flex-col items-center gap-0.5 px-3 py-1 transition ${
-          isCatalog ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
+          isCatalog ? "text-[#0F172A]" : "text-[#4a524e] hover:text-[#0F172A]"
         }`}
       >
         <LayoutGrid className="w-5 h-5" strokeWidth={isCatalog ? 2.4 : 1.8} />
@@ -97,7 +97,7 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
         aria-current={isProfile ? "page" : undefined}
         onClick={telegramSelectionChanged}
         className={`noma-tactile-nav-item flex flex-col items-center gap-0.5 px-3 py-1 transition ${
-          isProfile ? "text-[#0F172A]" : "text-slate-400 hover:text-[#0F172A]"
+          isProfile ? "text-[#0F172A]" : "text-[#4a524e] hover:text-[#0F172A]"
         }`}
       >
         <User className="w-5 h-5" strokeWidth={isProfile ? 2.4 : 1.8} />

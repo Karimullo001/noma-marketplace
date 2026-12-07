@@ -68,7 +68,7 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
   };
 
   return (
-    <div className="group relative noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full">
+    <div className="group noma-spatial-card bg-white rounded-2xl border border-slate-200/70 overflow-hidden shadow-sm transition-[border-color,box-shadow] duration-150 flex flex-col h-full">
       <Link
         href={productHref}
         onClick={(event) => {
@@ -94,7 +94,7 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
 
         <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
           {hasDiscount && (
-            <span className="noma-editorial-discount bg-[#0F172A] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-sm">
+            <span className="bg-[#0F172A] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-sm">
               -{discountPct}%
             </span>
           )}
@@ -105,23 +105,23 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
           )}
         </div>
 
+        <button
+          type="button"
+          onClick={handleToggleFavorite}
+          aria-label="Saralanganlarga qo'shish"
+          aria-pressed={favorited}
+          className="noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"
+        >
+          <Heart className={`w-4 h-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
+        </button>
 
-        <span className="noma-editorial-quick-buy absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0F172A] text-white text-[11px] font-semibold shadow-sm">
+        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0F172A] text-white text-[11px] font-semibold shadow-sm">
           <ShoppingBag className="w-3 h-3" />
           Sotib olish
         </span>
       </Link>
-      <button
-        type="button"
-        onClick={handleToggleFavorite}
-        aria-label="Saralanganlarga qo'shish"
-        aria-pressed={favorited}
-        className="noma-spatial-action noma-favorite-button absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-[#0F172A] hover:bg-white transition-colors"
-      >
-        <Heart className={`w-4 h-4 ${favorited ? "fill-rose-500 text-rose-500" : ""}`} />
-      </button>
 
-      <div className="noma-editorial-product-meta p-3 flex-1 flex flex-col justify-between gap-1.5">
+      <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
         <Link
           href={productHref}
           onClick={openProduct}

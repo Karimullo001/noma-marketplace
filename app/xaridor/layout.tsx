@@ -1,5 +1,5 @@
 import React from "react";
-import "./editorial.css";
+import "./frosted-navigation.css";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { XaridorHeader } from "@/components/xaridor/xaridor-header";
 import { XaridorFooter } from "@/components/xaridor/xaridor-footer";
@@ -65,7 +65,7 @@ export default async function XaridorLayout({
   }
 
   return (
-    <div className="noma-buyer-editorial min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#F3F5F9] md:bg-background">
       <RealtimeRefresh
         channelName="marketplace-live-updates"
         subscriptions={[
@@ -82,7 +82,7 @@ export default async function XaridorLayout({
           favoritesCount={favoritesCount}
         />
       </div>
-      <main className="noma-editorial-content flex-1 pb-24 md:pb-0">{children}</main>
+      <main className="noma-frosted-content flex-1 pb-24 md:pb-0">{children}</main>
       <PhonePromptModal />
       <MobileBottomNav cartCount={cartCount} />
       <div className="hidden md:block">
