@@ -211,7 +211,7 @@ export function ProductDetailClient({
           )}
 
           <div
-            className="noma-spatial-detail-image noma-gallery-image relative aspect-square w-full min-w-0 max-w-lg sm:max-w-[40rem] rounded-3xl overflow-hidden bg-muted border border-border"
+            className="noma-spatial-detail-image noma-gallery-image relative aspect-[4/5] w-full min-w-0 max-w-lg sm:max-w-[40rem] rounded-3xl overflow-hidden bg-muted border border-border"
             style={{ viewTransitionName: `noma-product-${product.id}` } as React.CSSProperties}
             onTouchStart={handleGalleryTouchStart}
             onTouchEnd={handleGalleryTouchEnd}
