@@ -92,7 +92,7 @@ export default async function XaridorHomePage() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
+    <div className="noma-matte-home max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
       {/* Mobile greeting bar morphs into a restrained glass header on scroll. */}
       <MobileHomeTopbar
         greetingPrefix={t("helloPrefix")}

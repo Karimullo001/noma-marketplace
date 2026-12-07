@@ -97,7 +97,10 @@ export function LiquidGlassEnhancer() {
       }
     });
 
-    const register = (element: HTMLElement) => resizeObserver.observe(element);
+    const register = (element: HTMLElement) => {
+      // The matte buyer theme deliberately uses a simple, non-distorting CSS blur.
+      if (!element.closest(".noma-matte-buyer")) resizeObserver.observe(element);
+    };
     const scan = (root: ParentNode) => {
       if (root instanceof HTMLElement && root.matches(GLASS_TARGETS)) register(root);
       root.querySelectorAll<HTMLElement>(GLASS_TARGETS).forEach(register);

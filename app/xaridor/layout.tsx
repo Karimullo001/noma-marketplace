@@ -1,5 +1,6 @@
 import React from "react";
 import "./frosted-navigation.css";
+import "./matte.css";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { XaridorHeader } from "@/components/xaridor/xaridor-header";
 import { XaridorFooter } from "@/components/xaridor/xaridor-footer";
@@ -65,7 +66,7 @@ export default async function XaridorLayout({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F3F5F9] md:bg-background">
+    <div className="noma-matte-buyer min-h-screen flex flex-col">
       <RealtimeRefresh
         channelName="marketplace-live-updates"
         subscriptions={[

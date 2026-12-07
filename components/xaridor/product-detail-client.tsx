@@ -257,7 +257,7 @@ export function ProductDetailClient({
         </div>
 
         {/* Info & Variant Picker */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="noma-matte-product-panel lg:col-span-5 space-y-6">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="font-bold uppercase tracking-wider text-accent">
