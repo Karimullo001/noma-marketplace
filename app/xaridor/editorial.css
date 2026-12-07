@@ -201,7 +201,7 @@
   font-weight: 700;
   letter-spacing: .10em;
 }
-.noma-editorial-body { display: grid; gap: 1.15rem; padding: 1.2rem 1.125rem 2.25rem; }
+.noma-editorial-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; padding: 1.2rem 1.125rem 2.25rem; }
 .noma-editorial-search {
   display: flex;
   align-items: center;
