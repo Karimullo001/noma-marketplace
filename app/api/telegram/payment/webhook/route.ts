@@ -25,12 +25,23 @@ export async function POST(req: NextRequest) {
     }
 
     const update: TelegramUpdate = await req.json();
+    if (!Number.isSafeInteger(update.update_id) || update.update_id < 0) {
+      return NextResponse.json({ error: "Invalid update ID" }, { status: 400 });
+    }
     updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("payment", update.update_id);
       if (!claimed) {
         return NextResponse.json({ ok: true, duplicate: true });
       }
+    }
+
+    // Marketplace bots handle personal account and order data only in private chats.
+    const incoming = update.callback_query?.message ?? update.message;
+    const sender = update.callback_query?.from ?? update.message?.from;
+    if (!incoming || incoming.chat.type !== "private" || !sender || String(incoming.chat.id) !== String(sender.id)) {
+      if (update.callback_query) await answerTelegramCallbackQuery("payment", update.callback_query.id);
+      return completeProcessedResponse("payment", updateId, NextResponse.json({ ok: true, ignored: true }));
     }
 
     if (update.callback_query) {

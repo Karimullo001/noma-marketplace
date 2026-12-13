@@ -44,6 +44,9 @@ export async function POST(req: NextRequest) {
     }
 
     const update: TelegramUpdate = await req.json();
+    if (!Number.isSafeInteger(update.update_id) || update.update_id < 0) {
+      return NextResponse.json({ error: "Invalid update ID" }, { status: 400 });
+    }
     updateId = update.update_id;
 
     if (typeof update.update_id === "number") {
@@ -51,6 +54,14 @@ export async function POST(req: NextRequest) {
       if (!claimed) {
         return NextResponse.json({ ok: true, duplicate: true });
       }
+    }
+
+    // Marketplace bots handle personal account and order data only in private chats.
+    const incoming = update.callback_query?.message ?? update.message;
+    const sender = update.callback_query?.from ?? update.message?.from;
+    if (!incoming || incoming.chat.type !== "private" || !sender || String(incoming.chat.id) !== String(sender.id)) {
+      if (update.callback_query) await answerTelegramCallbackQuery("customer", update.callback_query.id);
+      return completeProcessedResponse("customer", updateId, NextResponse.json({ ok: true, ignored: true }));
     }
 
     // 1. Handle Callback Queries immediately (< 1s)
@@ -159,19 +170,20 @@ async function handleCustomerBotLogin(
   const tgId = from.id.toString();
   const fullName = [from.first_name, from.last_name].filter(Boolean).join(" ") || "Xaridor";
 
-  const { data: existing } = await admin
+  const { data: existing, error: lookupError } = await admin
     .from("profiles")
     .select("id, is_suspended")
     .eq("telegram_id", tgId)
     .maybeSingle();
 
+  if (lookupError) throw new Error("Customer profile lookup failed");
   if (existing?.is_suspended) {
     await sendTelegramMessage("customer", chatId, { text: UZ_MESSAGES.auth.suspended });
     return;
   }
 
   if (existing) {
-    await admin
+    const { error: updateError } = await admin
       .from("profiles")
       .update({
         telegram_chat_id: chatId.toString(),
@@ -179,6 +191,7 @@ async function handleCustomerBotLogin(
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id);
+    if (updateError) throw new Error("Customer profile update failed");
   } else {
     const dummyEmail = `tg_${tgId}@telegram.noma.uz`;
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
@@ -186,8 +199,9 @@ async function handleCustomerBotLogin(
       email_confirm: true,
       user_metadata: { full_name: fullName, telegram_id: tgId },
     });
-    if (!createErr && created.user) {
-      await admin.from("profiles").upsert({
+    if (createErr || !created.user) throw new Error("Customer account creation failed");
+    {
+      const { error: profileError } = await admin.from("profiles").upsert({
         id: created.user.id,
         email: dummyEmail,
         full_name: fullName,
@@ -197,6 +211,7 @@ async function handleCustomerBotLogin(
         telegram_username: from.username || null,
         is_suspended: false,
       });
+      if (profileError) throw new Error("Customer profile creation failed");
     }
   }
 
@@ -223,10 +238,11 @@ async function handleCustomerBotLogout(
     .maybeSingle();
 
   if (profile) {
-    await admin
+    const { error: updateError } = await admin
       .from("profiles")
       .update({ telegram_chat_id: null, updated_at: new Date().toISOString() })
       .eq("id", profile.id);
+    if (updateError) throw new Error("Customer logout update failed");
     await admin.auth.admin.signOut(profile.id).catch(() => {});
   }
 
@@ -266,13 +282,14 @@ async function sendCustomerOrders(chatId: string | number, telegramId?: number) 
     return;
   }
 
-  const { data: orders } = await admin
+  const { data: orders, error: ordersError } = await admin
     .from("orders")
     .select("id, order_number, total_amount, status, created_at, store:stores(name)")
     .eq("customer_id", profile.id)
     .order("created_at", { ascending: false })
     .limit(5);
 
+  if (ordersError) throw new Error("Customer orders lookup failed");
   if (!orders || orders.length === 0) {
     await sendTelegramMessage("customer", chatId, {
       text: `Hurmatli <b>${profile.full_name || "mijoz"}</b>, sizda hali buyurtmalar mavjud emas.`,

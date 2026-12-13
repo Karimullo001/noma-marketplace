@@ -20,6 +20,9 @@ export async function POST(req: NextRequest) {
     }
 
     const update: TelegramUpdate = await req.json();
+    if (!Number.isSafeInteger(update.update_id) || update.update_id < 0) {
+      return NextResponse.json({ error: "Invalid update ID" }, { status: 400 });
+    }
     updateId = update.update_id;
     if (typeof update.update_id === "number") {
       const claimed = await claimProcessedUpdate("admin", update.update_id);
@@ -28,11 +31,19 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Marketplace bots handle personal account and order data only in private chats.
+    const incoming = update.callback_query?.message ?? update.message;
+    const sender = update.callback_query?.from ?? update.message?.from;
+    if (!incoming || incoming.chat.type !== "private" || !sender || String(incoming.chat.id) !== String(sender.id)) {
+      if (update.callback_query) await answerTelegramCallbackQuery("admin", update.callback_query.id);
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true, ignored: true }));
+    }
+
     // 1. Strict Admin Chat ID Guard
     // Any incoming message or callback NOT from authorized Admin IDs gets NO response.
     const senderChatId = update.message?.chat.id || update.callback_query?.message?.chat.id;
 
-    if (!senderChatId || !isAdminChatId(senderChatId)) {
+    if (!senderChatId || !isAdminChatId(sender.id) || !isAdminChatId(senderChatId)) {
       // Silently ignore unauthorized chats
       return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true, ignored: true }));
     }
@@ -137,6 +148,9 @@ async function sendAdminStatistics(chatId: string | number) {
     admin.from("seller_applications").select("id", { count: "exact" }).eq("status", "pending"),
   ]);
 
+  if ([storesRes, prodsRes, ordersRes, appsRes].some((result) => result.error)) {
+    throw new Error("Admin statistics query failed");
+  }
   const allStores = storesRes.data || [];
   const activeStores = allStores.filter((s) => s.status === "active").length;
   const suspendedStores = allStores.filter((s) => s.status === "suspended").length;
