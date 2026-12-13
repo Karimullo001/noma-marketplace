@@ -213,7 +213,8 @@ export default async function KatalogPage({
         <Link
           href={filterToggleHref}
           aria-label={t("filterLabel")}
-          className={`noma-tactile-choice w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition ${
+          aria-expanded={showFilterForm}
+          className={`noma-tactile-choice w-11 h-11 rounded-full border shadow-sm flex items-center justify-center transition ${
             showFilterForm
               ? "bg-[#0F172A] text-white border-[#0F172A]"
               : "bg-white text-[#0F172A] border-slate-200/70"
@@ -230,6 +231,7 @@ export default async function KatalogPage({
           type="text"
           name="q"
           defaultValue={searchParams.q || ""}
+          aria-label={t("searchPlaceholder")}
           placeholder={t("searchPlaceholder")}
           className="w-full h-12 pl-11 pr-4 rounded-2xl bg-white border border-slate-200/70 shadow-sm text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/15"
         />
@@ -243,6 +245,7 @@ export default async function KatalogPage({
             action="/xaridor/katalog"
             className={`${showFilterForm ? "block" : "hidden lg:block"} bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4 lg:sticky lg:top-24`}
           >
+          {searchParams.q && <input type="hidden" name="q" value={searchParams.q} />}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <span className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4" />
@@ -254,8 +257,9 @@ export default async function KatalogPage({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("sortBy")}</label>
+            <label htmlFor="catalog-sort" className="text-xs font-semibold text-[#0F172A] block mb-1">{t("sortBy")}</label>
             <select
+              id="catalog-sort"
               name="sort"
               defaultValue={searchParams.sort || "recommended"}
               className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
@@ -375,7 +379,7 @@ export default async function KatalogPage({
 
           <button
             type="submit"
-            className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition"
+            className="w-full min-h-11 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition"
           >
             {t("applyFilters")}
           </button>
@@ -384,9 +388,9 @@ export default async function KatalogPage({
 
         <div className="lg:col-span-3 space-y-6">
           {/* Image 7 Category Cards Grid (shown when no specific filter is active) */}
-          {!hasActiveFilter && categoryStats.length > 0 && (
+          {!hasActiveFilter && categoryStats.some(({ count }) => count > 0) && (
             <div className="grid grid-cols-2 gap-3.5">
-              {categoryStats.map(({ cat, count, sampleImg }) => (
+              {categoryStats.filter(({ count }) => count > 0).map(({ cat, count, sampleImg }) => (
                 <Link
                   key={cat.id}
                   href={`/xaridor/katalog?category=${encodeURIComponent(cat.slug)}`}

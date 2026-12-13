@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, AlertCircle } from "lucide-react";
@@ -16,10 +16,13 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
   const router = useRouter();
   const [items, setItems] = useState<BuyerCartItem[]>(initialItems);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const pendingItems = useRef(new Set<string>());
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
 
   const updateQty = async (itemId: string, quantity: number) => {
-    setBusyId(itemId);
+    if (pendingItems.current.has(itemId)) return;
+    pendingItems.current.add(itemId);
+    setBusyIds(new Set(pendingItems.current));
     setError(null);
 
     try {
@@ -46,7 +49,8 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
     } catch {
       setError("Internet bilan bog'liq xatolik. Qayta urinib ko'ring.");
     } finally {
-      setBusyId(null);
+      pendingItems.current.delete(itemId);
+      setBusyIds(new Set(pendingItems.current));
     }
   };
 
@@ -151,10 +155,10 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
                   )}
                   <button
                     type="button"
-                    disabled={busyId === item.id}
+                    disabled={busyIds.has(item.id)}
                     onClick={() => updateQty(item.id, 0)}
                     aria-label="Savatdan olib tashlash"
-                    className="text-slate-400 hover:text-rose-600 p-1 shrink-0 disabled:opacity-50"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:text-rose-600 disabled:opacity-50"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -170,19 +174,20 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
                   </p>
                 )}
 
-                <div className="flex items-center justify-between pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1">
                   {product && variant ? (
                     <>
                       <span className="text-sm font-black text-[#0F172A]">
                         {formatPrice(unitPrice * item.quantity)}
                       </span>
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
-                          disabled={busyId === item.id}
+                          disabled={busyIds.has(item.id)}
                           onClick={() => updateQty(item.id, item.quantity - 1)}
                           aria-label="Kamaytirish"
-                          className="w-7 h-7 rounded-full bg-slate-100 text-[#0F172A] flex items-center justify-center hover:bg-slate-200 transition disabled:opacity-40"
+                          aria-busy={busyIds.has(item.id) || undefined}
+                          className="w-11 h-11 shrink-0 rounded-full bg-slate-100 text-[#0F172A] flex items-center justify-center hover:bg-slate-200 transition disabled:opacity-40"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -191,10 +196,11 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
                         </span>
                         <button
                           type="button"
-                          disabled={busyId === item.id || item.quantity >= variant.stock_quantity}
+                          disabled={busyIds.has(item.id) || item.quantity >= variant.stock_quantity}
                           onClick={() => updateQty(item.id, item.quantity + 1)}
                           aria-label="Ko&apos;paytirish"
-                          className="w-7 h-7 rounded-full bg-[#0F172A] text-white flex items-center justify-center hover:bg-[#1E293B] disabled:opacity-40 transition"
+                          aria-busy={busyIds.has(item.id) || undefined}
+                          className="w-11 h-11 shrink-0 rounded-full bg-[#0F172A] text-white flex items-center justify-center hover:bg-[#1E293B] disabled:opacity-40 transition"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -229,7 +235,7 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
 
           <Link
             href="/xaridor/buyurtma"
-            className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition active:scale-[0.99]"
+            className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition focus-visible:ring-2 focus-visible:ring-violet-600"
           >
             <span>Buyurtma berish</span>
             <ArrowRight className="w-4 h-4" />

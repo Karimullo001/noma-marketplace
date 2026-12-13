@@ -1064,6 +1064,7 @@ body {
 .noma-mobile-filter-sheet-panel {
   position: fixed;
   z-index: 71;
+  pointer-events: auto;
   left: 50%;
   bottom: 0;
   width: min(100%, 720px);
@@ -1157,4 +1158,15 @@ body {
   .noma-mobile-filter-sheet-panel {
     transition: none !important;
   }
+}
+
+/* Keep the clickable box stable; feedback must not move it out from under the pointer. */
+.noma-buyer-shell :is(a, button, input, select, textarea, label) {
+  touch-action: manipulation;
+}
+.noma-buyer-shell :is(.noma-tactile-button, .noma-tactile-choice, .noma-tactile-nav-item, .noma-favorite-button):active {
+  transform: none;
+}
+.noma-buyer-shell :is(.noma-tactile-choice, .noma-tactile-nav-item, .noma-favorite-button):active {
+  box-shadow: inset 0 0 0 2px rgba(109, 40, 217, .26);
 }

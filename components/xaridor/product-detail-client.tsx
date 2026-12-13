@@ -43,6 +43,7 @@ export function ProductDetailClient({
   const [quantity, setQuantity] = useState(1);
   const [favorited, setFavorited] = useState(initialFavorited);
   const [submitting, setSubmitting] = useState(false);
+  const cartRequestRef = useRef(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [cartAdded, setCartAdded] = useState(false);
   const galleryTouchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -113,12 +114,14 @@ export function ProductDetailClient({
     : 0;
 
   const addItemToCart = async (redirectCheckout: boolean) => {
+    if (cartRequestRef.current) return;
     if (!selectedVariant || selectedVariant.stock_quantity <= 0) {
       telegramNotification("warning");
       setFeedback({ ok: false, text: "Iltimos, omborda mavjud bo'lgan o'lcham va rangni tanlang." });
       return;
     }
 
+    cartRequestRef.current = true;
     telegramImpact("medium");
     setCartAdded(false);
     setSubmitting(true);
@@ -158,6 +161,7 @@ export function ProductDetailClient({
       telegramNotification("error");
       setFeedback({ ok: false, text: "Server bilan aloqa uzildi. Savat yangilanmadi." });
     } finally {
+      cartRequestRef.current = false;
       setSubmitting(false);
     }
   };
@@ -364,7 +368,7 @@ export function ProductDetailClient({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="noma-tactile-choice w-9 h-9 font-bold text-primary"
+                className="noma-tactile-choice w-11 h-11 font-bold text-primary"
               >
                 -
               </button>
@@ -374,7 +378,7 @@ export function ProductDetailClient({
                 onClick={() =>
                   setQuantity((q) => Math.min(selectedVariant?.stock_quantity || 1, q + 1))
                 }
-                className="noma-tactile-choice w-9 h-9 font-bold text-primary"
+                className="noma-tactile-choice w-11 h-11 font-bold text-primary"
               >
                 +
               </button>
@@ -398,20 +402,22 @@ export function ProductDetailClient({
             <button
               type="button"
               disabled={submitting || !selectedVariant || selectedVariant.stock_quantity <= 0}
+              aria-busy={submitting || undefined}
               onClick={() => addItemToCart(false)}
               className="noma-tactile-button py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-800 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
             >
               <span key={cartAdded ? "added" : "idle"} className="noma-button-state-label inline-flex items-center justify-center gap-1.5" aria-live="polite">
-                {cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : "Savatga qo&apos;shish"}
+                {submitting ? t("submitting") : cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : t("addToCart")}
               </span>
             </button>
             <button
               type="button"
               disabled={submitting || !selectedVariant || selectedVariant.stock_quantity <= 0}
+              aria-busy={submitting || undefined}
               onClick={() => addItemToCart(true)}
               className="noma-tactile-button py-3.5 px-4 rounded-xl bg-accent hover:bg-accent-700 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
             >
-              Hozir sotib olish
+              {submitting ? t("submitting") : "Hozir sotib olish"}
             </button>
           </div>
 
