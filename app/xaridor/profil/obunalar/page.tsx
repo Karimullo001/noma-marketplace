@@ -1,3 +1,4 @@
+import { getAiPaymentDetails } from "@/lib/payments/ai-receipts";
 import { inTelegramApp } from "@/lib/telegram/payment-context";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -17,7 +18,7 @@ export default async function BuyerSubscriptionsPage() {
       <Link href="/xaridor/profil" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />{translate(locale, "profile")}
       </Link>
-      <BuyerSubscriptions signedIn={Boolean(user)} telegramApp={inTelegramApp()} />
+      <BuyerSubscriptions webPaymentAvailable={Boolean(getAiPaymentDetails())} signedIn={Boolean(user)} telegramApp={inTelegramApp()} />
     </div>
   );
 }

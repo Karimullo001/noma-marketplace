@@ -46,7 +46,7 @@ function displayStatus(payment: Payment, statuses: readonly string[]) {
   return status;
 }
 
-export function BuyerSubscriptions({ signedIn, telegramApp = false }: { signedIn: boolean; telegramApp?: boolean }) {
+export function BuyerSubscriptions({ signedIn, telegramApp = false, webPaymentAvailable }: { signedIn: boolean; webPaymentAvailable: boolean; telegramApp?: boolean }) {
   const { locale } = useLocale();
   const t = copy[locale];
   const [usage, setUsage] = useState<Usage>();
@@ -107,7 +107,7 @@ export function BuyerSubscriptions({ signedIn, telegramApp = false }: { signedIn
     await refresh();
   }
 
-  const purchase = (offer: string) => telegramApp ? null : signedIn ? (
+  const purchase = (offer: string) => telegramApp || !webPaymentAvailable ? null : signedIn ? (
     <button type="button" disabled={busy} onClick={() => void run(() => select(offer))}
       className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{t.select}</button>
   ) : (
@@ -124,6 +124,11 @@ export function BuyerSubscriptions({ signedIn, telegramApp = false }: { signedIn
           <RefreshCw className="h-3.5 w-3.5" />{t.refresh}
         </button>}
       </div>
+      {!telegramApp && !webPaymentAvailable && <p className="text-sm">{{
+        uz: "Pullik AI obunalari hozircha mavjud emas.",
+        ru: "Платные подписки на ИИ временно недоступны.",
+        en: "Paid AI subscriptions are temporarily unavailable.",
+      }[locale]}</p>}
       {telegramApp && <p className="text-sm">{{
         uz: "Telegram Stars orqali xarid hozircha ulanmagan.",
         ru: "Покупка за Telegram Stars пока недоступна.",
