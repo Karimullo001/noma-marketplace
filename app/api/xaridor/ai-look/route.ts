@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { requireUser } from "@/lib/auth/guards";
+import { aiPlanAllowsPhotos } from "@/lib/ai/offers";
+import { AI_MODELS, getCandidateLimitForPlan, type AiPlanTier } from "@/lib/ai/models";
+import { isOpenAIConfigured, V2_CONFIG } from "@/lib/config";
+import { validStylistImage } from "@/lib/ai/input-image";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { isOpenAIConfigured } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
-
-const PAYMENT_CARD = "5614 6803 0152 3011";
-const LOOK_PRICE_UZS = 5000;
-const FREE_TRIALS_LIMIT = 5;
 
 const OCCASION_CATEGORY_MAP: Record<string, string[]> = {
   "klassik": ["kostyum", "ko'ylak", "shim", "tuflya", "galstuk", "poyabzal", "klassik", "rasmiy", "to'y", "libos", "ofis"],
@@ -30,101 +29,76 @@ function getRelevantCategories(prompt: string): string[] {
 }
 
 export async function POST(req: NextRequest) {
+  let usageId: string | undefined;
+  let generated = false;
+  const admin = createAdminSupabaseClient();
+
   try {
-    let body: {
-      prompt: string;
-      gender?: string;
-
-    };
-
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json({ ok: false, error: "So'rov ma'lumotlari noto'g'ri" }, { status: 400 });
+    const guard = await requireUser();
+    if (!guard.ok) return guard.response;
+    const userId = guard.ctx.userId;
+    const body = await req.json().catch(() => null);
+    const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+    const gender = typeof body?.gender === "string" ? body.gender.slice(0, 40) : "";
+    const image = body?.image;
+    if ((prompt.length < 3 && !image) || prompt.length > 1500 || (image != null && !validStylistImage(image))) {
+      return NextResponse.json({ error: "So‘rov yoki rasm formatini tekshiring." }, { status: 400 });
+    }
+    if (!isOpenAIConfigured() || !admin) {
+      return NextResponse.json({ error: "AI xizmati vaqtincha sozlanmagan." }, { status: 503 });
     }
 
-    const { prompt, gender } = body;
-    if (!prompt || typeof prompt !== "string" || prompt.trim().length < 3) {
-      return NextResponse.json(
-        { ok: false, error: "Iltimos, kiyinish uslubi yoki tadbir haqida batafsilroq yozing." },
-        { status: 400 }
-      );
+    const { data: reservation, error: reservationError } = await admin.rpc("reserve_ai_stylist_look", {
+      p_user_id: userId,
+      p_has_image: Boolean(image),
+      p_basic_model: AI_MODELS.basic,
+      p_pro_model: AI_MODELS.pro,
+    });
+    if (reservationError || !reservation) {
+      return NextResponse.json({ error: "AI limitini tekshirib bo‘lmadi." }, { status: 503 });
     }
-
-    if (!isOpenAIConfigured()) {
-      return NextResponse.json(
-        { ok: false, error: "AI xizmati vaqtincha sozlanmagan. Iltimos, keyinroq urinib ko'ring." },
-        { status: 503 }
-      );
-    }
-
-    const supabase = await createServerSupabaseClient();
-    const admin = createAdminSupabaseClient();
-
-    let userId: string | null = null;
-    if (supabase) {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) userId = user.id;
-    }
-
-    if (!userId) {
-      return NextResponse.json(
-        {
-          ok: false,
-          requireAuth: true,
-          error: "AI Stilistdan foydalanish uchun avval Google (Gmail) orqali hisobingizga kiring.",
-        },
-        { status: 401 }
-      );
-    }
-
-    const trackerId = `user:${userId}`;
-
-    // Count previous AI look generations
-    let usedCount = 0;
-    if (admin) {
-      const { count } = await admin
-        .from("audit_logs")
-        .select("id", { count: "exact", head: true })
-        .eq("action", "ai_look_generated")
-        .eq("details->>tracker_id", trackerId);
-
-      usedCount = count || 0;
-    }
-
-    // Check free trial limit
-    if (usedCount >= FREE_TRIALS_LIMIT) {
+    if (!reservation.success) {
+      const errors: Record<string, string> = {
+        image_requires_pro: "Rasm orqali qidirish Pro va Specialist tariflarida mavjud.",
+        daily_cap_reached: "Kunlik limit tugadi. Keyingi kuni qayta urinib ko‘ring.",
+        limit_exhausted: "Look limiti tugadi. Obuna yoki qo‘shimcha paketni tanlang.",
+      };
       return NextResponse.json({
-        ok: false,
-        requiresPayment: true,
-        usedCount,
-        freeLimit: FREE_TRIALS_LIMIT,
-        price: LOOK_PRICE_UZS,
-        paymentCard: PAYMENT_CARD,
-        error: `Siz 5 ta bepul imkoniyatdan foydalandingiz. Cheksiz AI Stilist oylik obunasi: oyiga 5,000 so'm. To'lov kartasi: ${PAYMENT_CARD}`,
-      });
+        error: errors[reservation.reason] || "Look yaratilmadi.",
+        requiresPayment: reservation.reason !== "daily_cap_reached",
+      }, { status: reservation.reason === "image_requires_pro" ? 403 : 429 });
     }
+    usageId = reservation.usage_id;
+    const plan = reservation.plan as AiPlanTier;
 
     // Fetch active products from catalog
     let products: Array<{
       id: string;
+      slug: string;
       title: string;
       price: number;
       category: string;
       images: string[];
       description?: string;
+      variants?: { color: string; size: string }[];
       store?: { name: string } | null;
     }> = [];
 
     if (admin) {
-      const { data: dbProducts } = await admin
+      const { data: dbProducts, error: catalogError } = await admin
         .from("products")
-        .select("id, name, base_price, discount_price, images, description, category:categories(name), store:stores(name)")
+        .select("id, slug, name, base_price, discount_price, images, description, category:categories(name), store:stores!inner(name), variants:product_variants!inner(size,color)")
         .eq("is_active", true)
         .eq("is_archived", false)
-        .limit(25);
+        .eq("moderation_status", "approved")
+        .eq("hidden_due_to_reports", false)
+        .eq("store.status", "active")
+        .eq("store.verification_status", "approved")
+        .eq("variants.active", true)
+        .gt("variants.stock_quantity", 0)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (catalogError) return NextResponse.json({ error: "Katalogni yuklab bo‘lmadi." }, { status: 503 });
 
       if (dbProducts && dbProducts.length > 0) {
         products = dbProducts.map((p) => {
@@ -132,11 +106,13 @@ export async function POST(req: NextRequest) {
           const storeObj = Array.isArray(p.store) ? p.store[0] : p.store;
           return {
             id: p.id,
+            slug: p.slug,
             title: p.name,
             price: Number(p.discount_price ?? p.base_price) || 0,
             category: (catObj as { name?: string } | null)?.name || "Kiyim",
             images: Array.isArray(p.images) ? p.images : [],
             description: p.description,
+            variants: p.variants,
             store: storeObj as { name: string } | null,
           };
         });
@@ -159,8 +135,8 @@ Always respond in fluent, elegant Uzbek (Latin script).
 You must return a valid JSON object only with this structure:
 {
   "look_title": "O'zbekcha jarangdor obraz nomi (masalan: 'Klassik Bahor To'plami' yoki 'Yengil Shahar Look')",
-  "description": "Nima uchun bu kiyimlar tanlanganligi, ranglar mutanosibligi va uslub haqida batafsil tushuntirish (2-3 jumla).",
-  "styling_tips": ["Maslahat 1 (poyabzal, soch, aksessuar haqida)", "Maslahat 2 (ob-havo yoki tadbirga mosligi)"],
+  "description": "Nima uchun mos kelishini bitta qisqa jumlada ayting.",
+  "styling_tips": ["Bitta qisqa maslahat"],
   "selected_product_ids": ["uuid_1", "uuid_2"]
 }
 Only pick IDs that exist in the provided catalog. If catalog is small but items match the occasion, pick 2-4 most relevant items. If NO items match the occasion, return empty array.`;
@@ -174,11 +150,13 @@ Only pick IDs that exist in the provided catalog. If catalog is small but items 
         const pTitle = (p.title || "").toLowerCase();
         return relevantCats.some((rc) => pCat.includes(rc) || pTitle.includes(rc));
       });
-      if (catFiltered.length > 0) {
-        filteredProducts = catFiltered;
-      }
+      filteredProducts = catFiltered;
     }
 
+    filteredProducts = filteredProducts.slice(0, getCandidateLimitForPlan(plan));
+    if (!filteredProducts.length) {
+      return NextResponse.json({ error: "Katalogda mos va omborda mavjud kiyim topilmadi." }, { status: 404 });
+    }
     const userMessage = `Foydalanuvchi talabi: "${prompt}".
 Jinsi / Qo'shimcha: "${gender || "Har qanday"}".
 Muhim: Faqat talabga mos kategoriyali tovarlarni tanlang! Agar "klassik" yoki "to'y" so'ralsa — krossofka, futbolka tanlash MUMKIN EMAS.
@@ -191,20 +169,29 @@ ${JSON.stringify(
     category: p.category,
     price: p.price,
     store: p.store?.name,
+    description: p.description?.slice(0, 180),
+    variants: p.variants?.slice(0, 8),
   }))
 )}`;
 
+    const userContent = image && aiPlanAllowsPhotos(plan)
+      ? [{ type: "text", text: userMessage + "\nRasmdagi kiyimlarning rangi, shakli va uslubiga o‘xshash katalog mahsulotlarini tanla." },
+          { type: "image_url", image_url: { url: image, detail: "low" } }]
+      : userMessage;
+
     const openAiRes = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
+      signal: AbortSignal.timeout(25_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: reservation.model,
+        max_tokens: V2_CONFIG.aiMaxOutputTokens,
         messages: [
           { role: "system", content: systemPrompt },
-          { role: "user", content: userMessage },
+          { role: "user", content: userContent },
         ],
         response_format: { type: "json_object" },
         temperature: 0.7,
@@ -212,8 +199,7 @@ ${JSON.stringify(
     });
 
     if (!openAiRes.ok) {
-      const errText = await openAiRes.text();
-      console.error("[AI Look] OpenAI error:", openAiRes.status, errText);
+      console.error("[AI Look] OpenAI error:", openAiRes.status);
       return NextResponse.json(
         { ok: false, error: "AI modelidan javob olishda xatolik yuz berdi." },
         { status: 502 }
@@ -243,37 +229,14 @@ ${JSON.stringify(
     const selectedIds = Array.isArray(parsedAi.selected_product_ids)
       ? parsedAi.selected_product_ids
       : [];
-    let matchedProducts = products.filter((p) => selectedIds.includes(p.id));
-
-    // Fallback if AI selected non-existent IDs: pick up to 3 from FILTERED catalog (not random ones)
-    if (matchedProducts.length === 0 && filteredProducts.length > 0) {
-      matchedProducts = filteredProducts.slice(0, 3);
+    const matchedProducts = filteredProducts.filter((p) => selectedIds.includes(p.id));
+    const totalEstimatedPrice = matchedProducts.reduce((sum, p) => sum + p.price, 0);
+    if (!matchedProducts.length) {
+      return NextResponse.json({ error: "Talabingizga mos kiyim topilmadi. Boshqa uslubni sinab ko‘ring." }, { status: 404 });
     }
 
-    const totalEstimatedPrice = matchedProducts.reduce((sum, p) => sum + (p.price || 0), 0);
-
-    // Record usage in audit_logs
-    if (admin) {
-      try {
-        await admin.from("audit_logs").insert({
-          actor_id: userId,
-          action: "ai_look_generated",
-          entity_type: "ai_look",
-          details: {
-            actor_role: userId ? "customer" : "guest",
-            tracker_id: trackerId,
-            prompt,
-            gender,
-            look_title: parsedAi.look_title,
-            selected_ids: matchedProducts.map((p) => p.id),
-          },
-        });
-      } catch (logErr) {
-        console.error("[AI Look] Failed to log usage:", logErr);
-      }
-    }
-
-    const remainingTrials = Math.max(0, FREE_TRIALS_LIMIT - (usedCount + 1));
+    generated = true;
+    const { data: usage } = await admin.rpc("get_ai_stylist_usage", { p_user_id: userId });
 
     return NextResponse.json({
       ok: true,
@@ -284,17 +247,18 @@ ${JSON.stringify(
         totalPrice: totalEstimatedPrice,
         products: matchedProducts,
       },
-      usedCount: usedCount + 1,
-      freeLimit: FREE_TRIALS_LIMIT,
-      remainingTrials,
-      paymentCard: PAYMENT_CARD,
-      paidPrice: LOOK_PRICE_UZS,
+      ...usage,
     });
   } catch (err: unknown) {
     console.error("[AI Look] Unexpected error:", err);
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : "Kutilmagan server xatoligi" },
+      { ok: false, error: "Look yaratishda server xatoligi yuz berdi." },
       { status: 500 }
     );
+  } finally {
+    if (admin && usageId && !generated) {
+      const { error } = await admin.rpc("refund_look", { p_usage_id: usageId });
+      if (error) console.error("[AI Look] Usage refund failed:", error.code);
+    }
   }
 }

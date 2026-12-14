@@ -33,7 +33,7 @@ export function getAuthProviderStatus() {
 }
 
 export function isTelegramConfigured(): boolean {
-  return Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_ADMIN_CHAT_ID);
+  return Boolean((process.env.TELEGRAM_ADMIN_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN) && getAdminChatIds().length);
 }
 
 export function isOpenAIConfigured(): boolean {
@@ -41,8 +41,8 @@ export function isOpenAIConfigured(): boolean {
 }
 
 export function getAdminChatIds(): string[] {
-  const raw = process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "7121005635,8826379163";
-  return raw.split(",").map((id) => id.trim()).filter(Boolean);
+  const raw = process.env.ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || "";
+  return Array.from(new Set(raw.split(",").map((id) => id.trim()).filter((id) => /^[1-9]\d*$/.test(id))));
 }
 
 export function isAdminChatId(chatId?: string | number | null): boolean {

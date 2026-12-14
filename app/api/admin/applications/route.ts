@@ -31,89 +31,65 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "So'rov parametrlari noto'g'ri" }, { status: 400 });
   }
 
-  const { data: app } = await adminClient
-    .from("seller_applications")
-    .select("*")
-    .eq("id", parsed.data.application_id)
-    .maybeSingle();
-
-  if (!app) return NextResponse.json({ error: "Ariza topilmadi" }, { status: 404 });
-
-  if (parsed.data.action === "revoke_code") {
-    await adminClient
-      .from("seller_invitation_codes")
-      .update({ is_revoked: true })
-      .eq("application_id", app.id)
-      .eq("is_used", false);
-
-    await adminClient
-      .from("seller_applications")
-      .update({ status: "revoked" })
-      .eq("id", app.id);
-
-    await writeAuditLog({
-      actorId: guard.ctx.userId,
-      actorEmail: guard.ctx.email,
-      action: "REVOKE_INVITATION_CODE",
-      entityType: "seller_application",
-      entityId: app.id,
-      details: { applicant_email: app.email },
-    });
-
-    return NextResponse.json({ success: true, message: "Kod bekor qilindi" });
-  }
-
-  // Regenerate & resend via Telegram bot
-  if (!isTelegramConfigured()) {
+  const regenerate = parsed.data.action === "regenerate_code";
+  if (regenerate && !isTelegramConfigured()) {
     return NextResponse.json({ error: "Telegram bot sozlanmagan" }, { status: 503 });
   }
 
-  // Revoke previous unused codes for this application
-  await adminClient
-    .from("seller_invitation_codes")
-    .update({ is_revoked: true })
-    .eq("application_id", app.id)
-    .eq("is_used", false);
-
-  const plaintextCode = generateOneTimeSellerCode();
-  const codeHash = hashInvitationCode(plaintextCode);
-  const codePrefix = getCodePrefix(plaintextCode);
+  const plaintextCode = regenerate ? generateOneTimeSellerCode() : null;
+  const codePrefix = plaintextCode ? getCodePrefix(plaintextCode) : null;
   const expiresAt = new Date(Date.now() + getSellerCodeExpiryHours() * 3600_000).toISOString();
 
-  await adminClient.from("seller_invitation_codes").insert({
-    application_id: app.id,
-    applicant_id: app.user_id,
-    code_hash: codeHash,
-    code_prefix: codePrefix,
-    expires_at: expiresAt,
-    created_by_admin_id: guard.ctx.userId,
+  const { data: decision, error } = await adminClient.rpc("set_seller_invitation", {
+    p_application_id: parsed.data.application_id,
+    p_actor_id: guard.ctx.userId,
+    p_code_hash: plaintextCode ? hashInvitationCode(plaintextCode) : null,
+    p_code_prefix: codePrefix,
+    p_expires_at: regenerate ? expiresAt : null,
   });
 
-  await adminClient
-    .from("seller_applications")
-    .update({ status: "pending" })
-    .eq("id", app.id);
+  if (error || !decision) {
+    console.error("[Admin Applications] Invitation action failed:", error);
+    return NextResponse.json({ error: "Taklif kodini yangilab bo'lmadi" }, { status: 503 });
+  }
+  if (decision.status === "not_found") {
+    return NextResponse.json({ error: "Ariza topilmadi" }, { status: 404 });
+  }
+  if (decision.status === "already_approved") {
+    return NextResponse.json({ error: "Ariza allaqachon tasdiqlangan" }, { status: 409 });
+  }
+  if (decision.status === "duplicate") {
+    return NextResponse.json({ success: true, message: "Bu amal avval bajarilgan" });
+  }
 
-  const tgRes = await sendSellerCodeToAdminTelegram({
-    applicantName: app.full_name,
-    applicantEmail: app.email,
-    code: plaintextCode,
-    expiresAtIso: expiresAt,
-    isRegenerated: true,
-  });
+  if (plaintextCode) {
+    const delivery = await sendSellerCodeToAdminTelegram({
+      applicantName: decision.full_name,
+      applicantEmail: decision.email,
+      code: plaintextCode,
+      expiresAtIso: expiresAt,
+      isRegenerated: true,
+    });
 
-  if (!tgRes.sent) {
-    return NextResponse.json({ error: tgRes.error || "Telegram xabar yuborilmadi" }, { status: 502 });
+    if (!delivery.sent) {
+      const { error: revokeError } = await adminClient.from("seller_invitation_codes")
+        .update({ is_revoked: true }).eq("id", decision.code_id).eq("is_used", false);
+      if (revokeError) console.error("[Admin Applications] Undelivered code revocation failed:", revokeError);
+      return NextResponse.json({ error: delivery.error || "Telegram xabar yuborilmadi" }, { status: 502 });
+    }
   }
 
   await writeAuditLog({
     actorId: guard.ctx.userId,
     actorEmail: guard.ctx.email,
-    action: "REGENERATE_INVITATION_CODE",
+    action: regenerate ? "REGENERATE_INVITATION_CODE" : "REVOKE_INVITATION_CODE",
     entityType: "seller_application",
-    entityId: app.id,
-    details: { applicant_email: app.email, code_prefix: codePrefix },
+    entityId: parsed.data.application_id,
+    details: { applicant_email: decision.email, ...(codePrefix ? { code_prefix: codePrefix } : {}) },
   });
 
-  return NextResponse.json({ success: true, message: "Yangi kod Telegram botga yuborildi" });
+  return NextResponse.json({
+    success: true,
+    message: regenerate ? "Yangi kod Telegram botga yuborildi" : "Kod bekor qilindi",
+  });
 }

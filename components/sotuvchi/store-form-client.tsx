@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { RecipientLinkFields } from "@/components/shared/transfer-links";
 import { Upload, Check, AlertCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { APP_CONFIG } from "@/lib/config";
@@ -11,12 +12,14 @@ import { useLocale } from "@/components/shared/locale-provider";
 export function StoreFormClient({
   userId,
   existingStore,
+  initialClickUrl = "", initialPaymeUrl = "",
   paymentCardNumber = "",
   paymentCardHolderName = "",
   redirectToAfterSave = "/sotuvchi",
 }: {
   userId: string;
   existingStore: Store | null;
+  initialClickUrl?: string; initialPaymeUrl?: string;
   paymentCardNumber?: string;
   paymentCardHolderName?: string;
   redirectToAfterSave?: string;
@@ -34,6 +37,8 @@ export function StoreFormClient({
   const [instagram, setInstagram] = useState(existingStore?.social_links?.instagram || "");
   const [cardNumber, setCardNumber] = useState(paymentCardNumber);
   const [cardHolderName, setCardHolderName] = useState(paymentCardHolderName);
+  const [clickUrl, setClickUrl] = useState(initialClickUrl);
+  const [paymeUrl, setPaymeUrl] = useState(initialPaymeUrl);
   const [clearPaymentCard, setClearPaymentCard] = useState(false);
 
   const [uploading, setUploading] = useState(false);
@@ -96,10 +101,11 @@ export function StoreFormClient({
           category,
           phone,
           logo_url: logoUrl || null,
-          telegram: telegram || undefined,
-          instagram: instagram || undefined,
+          telegram,
+          instagram,
           payment_card_number: cardNumber.replace(/\D/g, "") || undefined,
           payment_card_holder_name: cardHolderName.trim() || undefined,
+          click_url: clickUrl, payme_url: paymeUrl,
           clear_payment_card: clearPaymentCard,
         }),
       });
@@ -245,8 +251,10 @@ export function StoreFormClient({
               inputMode="numeric"
               autoComplete="off"
               maxLength={19}
+              required={!existingStore}
               value={cardNumber}
               onChange={(e) => {
+                setClickUrl(""); setPaymeUrl("");
                 setCardNumber(e.target.value.replace(/[^0-9 ]/g, ""));
                 setClearPaymentCard(false);
               }}
@@ -260,6 +268,7 @@ export function StoreFormClient({
               type="text"
               autoComplete="off"
               maxLength={100}
+              required={!existingStore || Boolean(cardNumber)}
               value={cardHolderName}
               onChange={(e) => {
                 setCardHolderName(e.target.value);
@@ -270,10 +279,12 @@ export function StoreFormClient({
             />
           </div>
         </div>
-        {(paymentCardNumber || cardNumber) && (
+        <RecipientLinkFields clickUrl={clickUrl} paymeUrl={paymeUrl} onClickUrl={setClickUrl} onPaymeUrl={setPaymeUrl} />
+        {existingStore && (paymentCardNumber || cardNumber) && (
           <button
             type="button"
             onClick={() => {
+              setClickUrl(""); setPaymeUrl("");
               setCardNumber("");
               setCardHolderName("");
               setClearPaymentCard(true);

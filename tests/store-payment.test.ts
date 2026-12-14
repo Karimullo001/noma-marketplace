@@ -38,3 +38,11 @@ describe("Store payout card encryption", () => {
     expect(decryptStorePaymentCard(null, null)).toBeNull();
   });
 });
+
+it("preserves omitted recipient links only while the payout card stays the same", async () => {
+  const { mergeStoreRecipientLinks } = await import("@/lib/payments/store-card");
+  const previous = { cardNumber: TEST_CARD, cardHolderName: "TEST HOLDER", clickUrl: "https://my.click.uz/clickp2p/" + "A".repeat(64) };
+  expect(mergeStoreRecipientLinks(TEST_CARD, {}, previous).clickUrl).toBe(previous.clickUrl);
+  expect(mergeStoreRecipientLinks(TEST_CARD, { click_url: "" }, previous).clickUrl).toBe("");
+  expect(mergeStoreRecipientLinks("4000000000000002", {}, previous).clickUrl).toBeUndefined();
+});

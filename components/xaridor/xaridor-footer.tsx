@@ -43,8 +43,8 @@ export function XaridorFooter() {
             To&apos;lov va yetkazish
           </h4>
           <p className="text-[11px] text-primary-200/80 leading-relaxed">
-            Yetkazib berish har bir do&apos;kon tomonidan mustaqil tashkil etiladi.
-            To&apos;lov buyurtmani qabul qilib olganingizda naqd yoki karta orqali amalga oshiriladi.
+            Do‘kon taksi haqini ko‘rsatgach, jami summani do‘konga karta orqali o‘tkazing.
+            Taksiga sotuvchi to‘laydi. Naqd to‘lov faqat do‘kondan olib ketishda mumkin.
           </p>
         </div>
       </div>

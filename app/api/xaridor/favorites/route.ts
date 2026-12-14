@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
-const favSchema = z.object({ product_id: z.string().uuid() });
+const favSchema = z.object({ product_id: z.string().uuid(), favorited: z.boolean().optional() });
 
 export async function GET() {
   const guard = await requireRole(["customer", "seller", "admin"]);
@@ -35,21 +35,23 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Mahsulot ID noto'g'ri" }, { status: 400 });
 
   const supabase = await createServerSupabaseClient();
-  const { data: existing } = await supabase!
-    .from("favorites")
-    .select("id")
-    .eq("user_id", guard.ctx.userId)
-    .eq("product_id", parsed.data.product_id)
-    .maybeSingle();
-
-  if (existing) {
-    await supabase!.from("favorites").delete().eq("id", existing.id);
-    return NextResponse.json({ favorited: false });
+  const userId = guard.ctx.userId;
+  const productId = parsed.data.product_id;
+  let desired = parsed.data.favorited;
+  // Older clients sent a toggle without the desired state.
+  if (desired === undefined) {
+    const { data, error } = await supabase!.from("favorites").select("id")
+      .eq("user_id", userId).eq("product_id", productId).maybeSingle();
+    if (error) return NextResponse.json({ error: "Sevimlilar yuklanmadi." }, { status: 503 });
+    desired = !data;
   }
 
-  await supabase!.from("favorites").insert({
-    user_id: guard.ctx.userId,
-    product_id: parsed.data.product_id,
-  });
-  return NextResponse.json({ favorited: true });
+  const { error } = desired
+    ? await supabase!.from("favorites").upsert({ user_id: userId, product_id: productId }, {
+        onConflict: "user_id,product_id", ignoreDuplicates: true,
+      })
+    : await supabase!.from("favorites").delete().eq("user_id", userId).eq("product_id", productId);
+
+  if (error) return NextResponse.json({ error: "Sevimlilar saqlanmadi." }, { status: 400 });
+  return NextResponse.json({ favorited: desired });
 }

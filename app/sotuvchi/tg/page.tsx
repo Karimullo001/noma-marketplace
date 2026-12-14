@@ -1,5 +1,10 @@
 "use client";
 
+import { getTelegramMiniAppDestination } from "@/lib/telegram/mini-app-links";
+
+import { fulfillmentFields } from "@/components/sotuvchi/fulfillment-fields";
+import { OrderTransfer } from "@/components/shared/order-transfer";
+import { RecipientLinkFields } from "@/components/shared/transfer-links";
 import React, { useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import Script from "next/script";
@@ -20,9 +25,10 @@ import {
   Boxes,
   ImagePlus,
 } from "lucide-react";
-import { formatPrice, SELLER_NEXT_STATUSES } from "@/lib/utils";
+import { formatPrice, SELLER_NEXT_STATUSES, sellerOrderActions } from "@/lib/utils";
 import type { OrderStatus } from "@/types/database";
 import { NomaLogo } from "@/components/shared/noma-logo";
+import { authenticateTelegramMiniApp } from "@/lib/telegram/mini-app-auth";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
 import type { TranslationKey } from "@/lib/i18n";
@@ -64,6 +70,7 @@ interface StoreData {
   category: string;
   phone: string;
   logo_url: string | null;
+  click_url?: string; payme_url?: string;
   payment_card_number?: string;
   payment_card_holder_name?: string;
   social_links?: {
@@ -78,6 +85,7 @@ interface CategoryItem {
   id: string;
   name: string;
   slug: string;
+  parent_id: string | null;
 }
 
 interface OrderItem {
@@ -86,6 +94,9 @@ interface OrderItem {
   status: OrderStatus;
   total_amount: number;
   payment_method: string;
+  payment_status: string;
+  requires_pickup_code?: boolean;
+  transfer_claim?: { id: string; reference: string; state: string } | null;
   fulfillment_type: string;
   customer_name: string;
   customer_phone: string;
@@ -161,15 +172,17 @@ const COLORS = [
 
 export default function SellerMiniAppPage() {
   const initStartedRef = useRef(false);
-  const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error" | "unavailable">("loading");
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabType>("stats");
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
 
   const [store, setStore] = useState<StoreData | null>(null);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [products, setProducts] = useState<SellerProductItem[]>([]);
   const [orders, setOrders] = useState<OrderItem[]>([]);
+  const stockLock = useRef(false);
+  const [stockError, setStockError] = useState("");
   const [stockSavingId, setStockSavingId] = useState<string | null>(null);
   const [rejectingOrderId, setRejectingOrderId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string>(t("rejectNoStock"));
@@ -183,6 +196,7 @@ export default function SellerMiniAppPage() {
     lowStockCount: 0,
   });
 
+  const lowStockCount = products.filter((product) => product.variants.some((v) => v.stock_quantity <= 2)).length;
   const [dailySeries, setDailySeries] = useState<DailySeries[]>([]);
 
   // Fast 1-min product form
@@ -197,6 +211,10 @@ export default function SellerMiniAppPage() {
   const [selectedSizes, setSelectedSizes] = useState<string[]>(["M", "L"]);
   const [selectedColor, setSelectedColor] = useState(COLORS[0]);
   const [stockPerSize, setStockPerSize] = useState("10");
+  const orderLock = useRef(false);
+  const storeLock = useRef(false);
+  const complaintLock = useRef(false);
+  const productLock = useRef(false);
   const [prodSaving, setProdSaving] = useState(false);
   const [prodNotice, setProdNotice] = useState<string | null>(null);
 
@@ -209,6 +227,8 @@ export default function SellerMiniAppPage() {
   const [stBanner, setStBanner] = useState("");
   const [stDesc, setStDesc] = useState("");
   const [stCategory, setStCategory] = useState("Kiyim-kechak");
+  const [clickUrl, setClickUrl] = useState("");
+  const [paymeUrl, setPaymeUrl] = useState("");
   const [stCardNumber, setStCardNumber] = useState("");
   const [stCardHolderName, setStCardHolderName] = useState("");
   const [stSaving, setStSaving] = useState(false);
@@ -221,6 +241,7 @@ export default function SellerMiniAppPage() {
   const [compSaving, setCompSaving] = useState(false);
   const [compNotice, setCompNotice] = useState<string | null>(null);
 
+  const hydratedStore = useRef<string | null>(null);
   const loadData = useCallback(async () => {
     try {
       const res = await fetch("/api/sotuvchi/mini-app");
@@ -228,22 +249,20 @@ export default function SellerMiniAppPage() {
         if (res.status === 401 || res.status === 403) {
           setAuthError("Sotuvchi kabinetiga kirish uchun avval tizimga kiring.");
           setAuthStatus("error");
-          return;
+          return false;
         }
         throw new Error("Ma'lumot yuklanmadi");
       }
       const data = await res.json();
       setStore(data.store);
       setCategories(data.categories || []);
-      if (data.categories?.[0] && !prodCat) {
-        setProdCat(data.categories[0].id);
-      }
       setProducts(data.products || []);
       setOrders(data.orders || []);
       if (data.stats) setStats(data.stats);
       setDailySeries(data.dailySeries || []);
 
-      if (data.store) {
+      if (data.store && hydratedStore.current !== data.store.id) {
+        hydratedStore.current = data.store.id;
         setStName(data.store.name || "");
         setStPhone(data.store.phone || "");
         setStAddress(data.store.address || "");
@@ -252,15 +271,19 @@ export default function SellerMiniAppPage() {
         setStBanner(data.store.social_links?.banner_url || "");
         setStDesc(data.store.description || "");
         setStCategory(data.store.category || "Kiyim-kechak");
+        setClickUrl(data.store.click_url || "");
+        setPaymeUrl(data.store.payme_url || "");
         setStCardNumber(data.store.payment_card_number || "");
         setStCardHolderName(data.store.payment_card_holder_name || "");
       }
       setAuthStatus("ready");
+      return true;
     } catch (err: unknown) {
       setAuthError(err instanceof Error ? err.message : "Xatolik yuz berdi");
-      setAuthStatus("error");
+      setAuthStatus("unavailable");
+      return false;
     }
-  }, [prodCat]);
+  }, []);
 
   const initTelegram = useCallback(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -269,22 +292,22 @@ export default function SellerMiniAppPage() {
       try {
         tg.ready();
         tg.expand();
-        const authRes = await fetch("/api/auth/telegram-seller-webapp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ initData: tg.initData }),
-        });
-        const authData = await authRes.json();
-        if (!authRes.ok || !authData.ok) {
-          setAuthError(authData.error || "Telegram orqali kirish tasdiqlanmadi.");
-          setAuthStatus("error");
-          return;
-        }
       } catch {
-        // Fallback to existing browser session check
+        // Older WebViews can lack the optional viewport APIs.
+      }
+      const auth = await authenticateTelegramMiniApp("/api/auth/telegram-seller-webapp", tg.initData);
+      if (!auth.ok) {
+        setAuthError(auth.error || "Telegram orqali kirish tasdiqlanmadi.");
+        setAuthStatus("error");
+        return;
       }
     }
-    await loadData();
+    const destination = getTelegramMiniAppDestination("seller", window.location.search);
+    if (destination && (tg?.initData || await loadData())) {
+      window.location.replace(destination);
+      return;
+    }
+    if (!destination) await loadData();
   }, [loadData]);
 
   const handleScriptReady = useCallback(() => {
@@ -307,6 +330,13 @@ export default function SellerMiniAppPage() {
       return;
     }
 
+    if (productLock.current) return;
+    if (!stockPerSize.trim() || !Number.isInteger(Number(stockPerSize)) || Number(stockPerSize) < 0 || Number(stockPerSize) > 100000) {
+      setProdNotice("❌ Ombor qoldig‘ini 0 dan 100000 gacha kiriting.");
+      return;
+    }
+    const form = e.currentTarget as HTMLFormElement;
+    productLock.current = true;
     setProdSaving(true);
     try {
       // Upload a real gallery photo; never publish a sample image or remote URL.
@@ -325,7 +355,7 @@ export default function SellerMiniAppPage() {
       }
       const imageUrl = uploadData.url;
 
-      const qty = Math.max(0, parseInt(stockPerSize, 10) || 1);
+      const qty = Number(stockPerSize);
       const variants = selectedSizes.map((size) => ({
         size,
         color: selectedColor.name,
@@ -354,9 +384,10 @@ export default function SellerMiniAppPage() {
         return;
       }
 
-      setProdNotice("✅ Mahsulot 1 daqiqada muvaffaqiyatli joylandi!");
+      setProdNotice("✅ Mahsulot saqlandi.");
       setProdName("");
       setProdPrice("");
+      form.reset();
       setProdImageFile(null);
       setProdImagePreview(null);
       setProdDesc("");
@@ -364,6 +395,8 @@ export default function SellerMiniAppPage() {
     } catch {
       setProdNotice("❌ Tarmoq xatoligi.");
     } finally {
+      productLock.current = false;
+      setProdImageUploading(false);
       setProdSaving(false);
     }
   };
@@ -394,6 +427,8 @@ export default function SellerMiniAppPage() {
   const handleStoreUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     setStNotice(null);
+    if (storeLock.current) return;
+    storeLock.current = true;
     setStSaving(true);
     try {
       const res = await fetch("/api/sotuvchi/store", {
@@ -409,6 +444,7 @@ export default function SellerMiniAppPage() {
           logo_url: stLogo || null,
           banner_url: stBanner || null,
           working_hours: stHours,
+          click_url: clickUrl, payme_url: paymeUrl,
           payment_card_number: stCardNumber.replace(/\D/g, "") || undefined,
           payment_card_holder_name: stCardHolderName.trim() || undefined,
         }),
@@ -418,16 +454,24 @@ export default function SellerMiniAppPage() {
         setStNotice(`❌ ${data.error || "Saqlanmadi"}`);
         return;
       }
+      hydratedStore.current = null;
       setStNotice("✅ Do'kon ma'lumotlari yangilandi!");
       await loadData();
     } catch {
       setStNotice("❌ Server xatoligi.");
     } finally {
+      storeLock.current = false;
       setStSaving(false);
     }
   };
 
   const handleOrderStatus = async (orderId: string, newStatus: OrderStatus, trackingNote?: string) => {
+    if (orderLock.current) return;
+    const order = orders.find(item => item.id === orderId);
+    if (!order) return;
+    const fields = fulfillmentFields(order, newStatus, locale);
+    if (!fields) return;
+    orderLock.current = true;
     setStatusSavingId(orderId);
     setOrderNotice(null);
     try {
@@ -436,6 +480,7 @@ export default function SellerMiniAppPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status: newStatus,
+          ...fields,
           ...(trackingNote ? { tracking_note: trackingNote } : {}),
         }),
       });
@@ -450,32 +495,36 @@ export default function SellerMiniAppPage() {
     } catch {
       setOrderNotice("Server bilan bog'lanishda xatolik.");
     } finally {
+      orderLock.current = false;
       setStatusSavingId(null);
     }
   };
 
-  const handleStockUpdate = async (variantId: string, newQty: number) => {
-    const safeQty = Math.max(0, newQty);
-    setStockSavingId(variantId);
+  const handleStockUpdate = async (variant: ProductVariantItem, delta: number) => {
+    if (stockLock.current) return;
+    stockLock.current = true;
+    setStockSavingId(variant.id);
+    setStockError("");
     try {
       const res = await fetch("/api/sotuvchi/stock", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ variant_id: variantId, stock_quantity: safeQty }),
+        body: JSON.stringify({
+          variant_id: variant.id, stock_quantity: variant.stock_quantity + delta, expected_quantity: variant.stock_quantity,
+        }),
       });
-      if (res.ok) {
-        setProducts((prev) =>
-          prev.map((p) => ({
-            ...p,
-            variants: p.variants.map((v) =>
-              v.id === variantId ? { ...v, stock_quantity: safeQty } : v
-            ),
-          }))
-        );
+      const data = await res.json();
+      if ((res.ok || res.status === 409) && Number.isInteger(data.variant?.stock_quantity)) {
+        setProducts((prev) => prev.map((p) => ({
+          ...p, variants: p.variants.map((v) => v.id === variant.id ? { ...v, stock_quantity: data.variant.stock_quantity } : v),
+        })));
       }
+      if (!res.ok) setStockError(data.error || "Ombor qoldig‘i saqlanmadi.");
+
     } catch {
-      // ignore
+      setStockError("Ombor qoldig‘i saqlanmadi. Qayta urinib ko‘ring.");
     } finally {
+      stockLock.current = false;
       setStockSavingId(null);
     }
   };
@@ -483,6 +532,8 @@ export default function SellerMiniAppPage() {
   const handleSendComplaint = async (e: React.FormEvent) => {
     e.preventDefault();
     setCompNotice(null);
+    if (complaintLock.current) return;
+    complaintLock.current = true;
     setCompSaving(true);
     try {
       const res = await fetch("/api/complaints", {
@@ -506,6 +557,7 @@ export default function SellerMiniAppPage() {
     } catch {
       setCompNotice("❌ Tarmoq xatoligi.");
     } finally {
+      complaintLock.current = false;
       setCompSaving(false);
     }
   };
@@ -513,10 +565,23 @@ export default function SellerMiniAppPage() {
   if (authStatus === "loading") {
     return (
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
-        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} onError={handleScriptReady} />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
         <p className="text-sm font-bold text-primary">{t("sellerMiniLoading")}</p>
       </div>
+    );
+  }
+
+  if (authStatus === "unavailable") {
+    return (
+      <main className="noma-app-shell min-h-screen grid place-content-center justify-items-center gap-4 p-6 text-center">
+        <NomaLogo />
+        <p role="alert" className="text-sm text-muted-foreground">{authError}</p>
+        <button type="button" className="rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white"
+          onClick={() => { setAuthStatus("loading"); void initTelegram(); }}>
+          {t("retryRequest")}
+        </button>
+      </main>
     );
   }
 
@@ -568,10 +633,15 @@ export default function SellerMiniAppPage() {
       </header>
 
       <main className="max-w-lg mx-auto p-4 space-y-4">
+        {!store && tab !== "support" && (
+          <Link href="/sotuvchi/dokon-yaratish" className="block rounded-2xl bg-primary px-5 py-4 text-center text-sm font-semibold text-white">
+            {t("createStore")}
+          </Link>
+        )}
         {/* TAB 1: STATISTIKA */}
-        {tab === "stats" && (
+        {store && tab === "stats" && (
           <div className="space-y-4 animate-in fade-in">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 grid grid-cols-2 gap-3">
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
                 <span className="text-[11px] text-muted-foreground block">{t("totalRevenue")}</span>
                 <strong className="text-lg font-black text-primary mt-1 block">
@@ -592,8 +662,8 @@ export default function SellerMiniAppPage() {
               </div>
               <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
                 <span className="text-[11px] text-muted-foreground block">{t("lowStockCount")}</span>
-                <strong className={`text-lg font-black mt-1 block ${stats.lowStockCount > 0 ? "text-amber-600" : "text-emerald-600"}`}>
-                  {stats.lowStockCount} ta
+                <strong className={`text-lg font-black mt-1 block ${lowStockCount > 0 ? "text-amber-600" : "text-emerald-600"}`}>
+                  {lowStockCount} ta
                 </strong>
               </div>
             </div>
@@ -619,7 +689,7 @@ export default function SellerMiniAppPage() {
 
             <button
               type="button"
-              onClick={() => setTab("add")}
+              onClick={() => { setTab("add"); window.scrollTo(0, 0); }}
               className="w-full py-4 px-5 rounded-2xl bg-primary text-white flex items-center justify-between shadow-sm"
             >
               <div className="text-left">
@@ -636,7 +706,7 @@ export default function SellerMiniAppPage() {
         )}
 
         {/* TAB 2: MAHSULOT QO'SHISH */}
-        {tab === "add" && (
+        {store && tab === "add" && (
           <form onSubmit={handleQuickProductSubmit} className="bg-white p-4 rounded-2xl border border-border space-y-4 animate-in fade-in">
             <div className="flex items-center gap-2 border-b border-border pb-3">
               <Zap className="w-5 h-5 text-accent-600" />
@@ -677,8 +747,10 @@ export default function SellerMiniAppPage() {
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-primary block mb-1">{t("departmentLabel")}</label>
+                <label htmlFor="mini-app-product-category" className="text-xs font-bold text-primary block mb-1">{t("departmentLabel")}</label>
                 <select
+                  id="mini-app-product-category"
+                  required
                   value={prodCat}
                   onChange={(e) => {
                     const nextCatId = e.target.value;
@@ -691,9 +763,11 @@ export default function SellerMiniAppPage() {
                   }}
                   className="w-full px-3 py-2.5 border border-border rounded-xl text-xs bg-white"
                 >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
+                  <option value="" disabled>{{ uz: "Kiyim turini tanlang", ru: "Выберите вид одежды", en: "Choose a clothing type" }[locale]}</option>
+                  {categories.map((category) => {
+                    const parent = categories.find(({ id }) => id === category.parent_id);
+                    return <option key={category.id} value={category.id}>{parent ? `${parent.name} · ${category.name}` : category.name}</option>;
+                  })}
                 </select>
               </div>
             </div>
@@ -717,7 +791,8 @@ export default function SellerMiniAppPage() {
                 <label className="text-xs font-bold text-primary block mb-1">{t("quantityPerSize")}</label>
                 <input
                   type="number"
-                  min={1}
+                  min={0}
+                  max={100000}
                   value={stockPerSize}
                   onChange={(e) => setStockPerSize(e.target.value)}
                   className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs"
@@ -836,7 +911,7 @@ export default function SellerMiniAppPage() {
         )}
 
         {/* TAB: OMBOR / JONLI QOLDIQ */}
-        {tab === "inventory" && (
+        {store && tab === "inventory" && (
           <div className="space-y-3 animate-in fade-in">
             <div className="flex items-center justify-between gap-2 px-1">
               <div>
@@ -850,6 +925,7 @@ export default function SellerMiniAppPage() {
                 {t("editProducts")}
               </Link>
             </div>
+            {stockError && <p role="alert" className="text-xs text-rose-700">{stockError}</p>}
             {products.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
                 {t("inventoryEmpty")}
@@ -874,8 +950,8 @@ export default function SellerMiniAppPage() {
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            disabled={stockSavingId === v.id || v.stock_quantity <= 0}
-                            onClick={() => handleStockUpdate(v.id, v.stock_quantity - 1)}
+                            disabled={stockSavingId !== null || v.stock_quantity <= 0}
+                            onClick={() => handleStockUpdate(v, -1)}
                             className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-primary disabled:opacity-40"
                           >
                             -
@@ -885,8 +961,8 @@ export default function SellerMiniAppPage() {
                           </span>
                           <button
                             type="button"
-                            disabled={stockSavingId === v.id}
-                            onClick={() => handleStockUpdate(v.id, v.stock_quantity + 1)}
+                            disabled={stockSavingId !== null || v.stock_quantity >= 100000}
+                            onClick={() => handleStockUpdate(v, 1)}
                             className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-primary disabled:opacity-40"
                           >
                             +
@@ -902,7 +978,7 @@ export default function SellerMiniAppPage() {
         )}
 
         {/* TAB 3: BUYURTMALAR */}
-        {tab === "orders" && (
+        {store && tab === "orders" && (
           <div className="space-y-3 animate-in fade-in">
             <h2 className="text-sm font-black text-primary px-1">{t("recentOrders")} ({orders.length})</h2>
             {orderNotice && (
@@ -916,14 +992,19 @@ export default function SellerMiniAppPage() {
               </div>
             ) : (
               orders.map((ord) => {
-                const nextAction = NEXT_ORDER_ACTION[ord.status];
-                const canCancel = ["accepted", "preparing", "ready"].includes(ord.status);
+                const pickup = ord.fulfillment_type === "pickup";
+                const nextAction = pickup && ord.status === "ready"
+                  ? { status: "delivered" as const } : NEXT_ORDER_ACTION[ord.status];
+                const actionLabel = pickup && ord.status === "ready" ? "markPickedUp"
+                  : pickup && ord.status === "preparing" ? "readyForPickup" : NEXT_ACTION_LABEL_KEYS[ord.status];
+                const canCancel = ["accepted", "preparing", "ready"].includes(ord.status) &&
+                  !(ord.payment_method === "card_on_delivery" && ["pending", "paid"].includes(ord.payment_status));
                 return (
                   <div key={ord.id} className="bg-white p-4 rounded-2xl border border-border space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black text-primary">#{ord.order_number}</span>
                       <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-zinc-100 text-primary uppercase">
-                        {t(ORDER_STATUS_KEYS[ord.status] || "status")}
+                        {t(pickup && ord.status === "ready" ? "readyForPickup" : pickup && ord.status === "delivered" ? "pickedUp" : ORDER_STATUS_KEYS[ord.status] || "status")}
                       </span>
                     </div>
                     <div className="text-xs space-y-1 text-muted-foreground">
@@ -953,12 +1034,13 @@ export default function SellerMiniAppPage() {
                       </div>
                     )}
                     <p className="font-bold text-primary pt-1">{t("totalLabel")} {formatPrice(ord.total_amount)}</p>
+                    <OrderTransfer order={ord} seller onChange={async () => { await loadData(); }} />
                     {(ord.status === "pending" || (ord.status as string) === "new") && (
                       <div className="space-y-2 pt-1">
                         <div className="flex gap-2">
                           <button
                             type="button"
-                            disabled={statusSavingId === ord.id}
+                            disabled={statusSavingId !== null}
                             onClick={() => handleOrderStatus(ord.id, "accepted")}
                             className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"
                           >
@@ -966,7 +1048,7 @@ export default function SellerMiniAppPage() {
                           </button>
                           <button
                             type="button"
-                            disabled={statusSavingId === ord.id}
+                            disabled={statusSavingId !== null}
                             onClick={() => setRejectingOrderId(rejectingOrderId === ord.id ? null : ord.id)}
                             className="flex-1 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold disabled:opacity-50"
                           >
@@ -1005,7 +1087,7 @@ export default function SellerMiniAppPage() {
                             />
                             <button
                               type="button"
-                              disabled={statusSavingId === ord.id || !rejectReason.trim()}
+                              disabled={statusSavingId !== null || !rejectReason.trim()}
                               onClick={() => handleOrderStatus(ord.id, "rejected", rejectReason)}
                               className="w-full py-2 rounded-lg bg-rose-600 text-white text-xs font-bold disabled:opacity-50"
                             >
@@ -1019,16 +1101,16 @@ export default function SellerMiniAppPage() {
                       <div className="flex gap-2 pt-1">
                         <button
                           type="button"
-                          disabled={statusSavingId === ord.id}
+                          disabled={statusSavingId !== null || !sellerOrderActions(ord).includes(nextAction.status)}
                           onClick={() => handleOrderStatus(ord.id, nextAction.status)}
                           className="flex-1 py-2 rounded-xl bg-accent-600 text-white text-xs font-bold disabled:opacity-50"
                         >
-                          {statusSavingId === ord.id ? t("saving") : t(NEXT_ACTION_LABEL_KEYS[ord.status] || "orders")}
+                          {statusSavingId === ord.id ? t("saving") : t(actionLabel || "orders")}
                         </button>
                         {canCancel && (
                           <button
                             type="button"
-                            disabled={statusSavingId === ord.id}
+                            disabled={statusSavingId !== null}
                             onClick={() => handleOrderStatus(ord.id, "cancelled")}
                             className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold disabled:opacity-50"
                           >
@@ -1045,7 +1127,7 @@ export default function SellerMiniAppPage() {
         )}
 
         {/* TAB 4: DO'KON PROFILI */}
-        {tab === "store" && (
+        {store && tab === "store" && (
           <form onSubmit={handleStoreUpdate} className="bg-white p-4 rounded-2xl border border-border space-y-4 animate-in fade-in">
             <h2 className="text-sm font-black text-primary border-b border-border pb-3">
               {t("storeAppearance")}
@@ -1176,7 +1258,7 @@ export default function SellerMiniAppPage() {
                   autoComplete="off"
                   maxLength={19}
                   value={stCardNumber}
-                  onChange={(e) => setStCardNumber(e.target.value.replace(/[^0-9 ]/g, ""))}
+                  onChange={(e) => { setStCardNumber(e.target.value.replace(/[^0-9 ]/g, "")); setClickUrl(""); setPaymeUrl(""); }}
                   placeholder="8600 0000 0000 0000"
                   className="w-full px-3.5 py-2.5 border border-border rounded-xl text-xs font-mono"
                 />
@@ -1195,6 +1277,7 @@ export default function SellerMiniAppPage() {
               </div>
             </div>
 
+            <RecipientLinkFields clickUrl={clickUrl} paymeUrl={paymeUrl} onClickUrl={setClickUrl} onPaymeUrl={setPaymeUrl} />
             <button
               type="submit"
               disabled={stSaving || stAssetUploading !== null}
@@ -1273,7 +1356,7 @@ export default function SellerMiniAppPage() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id as TabType)}
+              onClick={() => { setTab(item.id as TabType); window.scrollTo(0, 0); }}
               className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition ${
                 active ? "text-accent-600" : "text-muted-foreground"
               }`}

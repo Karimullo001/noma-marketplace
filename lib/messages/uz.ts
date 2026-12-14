@@ -9,8 +9,8 @@ export const UZ_MESSAGES = {
     cancelled: "Amal bekor qilindi.",
   },
   auth: {
-    loginSuccess: "Siz tizimga kirdingiz ✅",
-    logoutSuccess: "Tizimdan chiqdingiz.",
+    openCustomerMiniApp: "Kirish uchun «NOMA Marketni ochish» tugmasini bosing.",
+    notificationsPaused: "Telegram xabarnomalari to‘xtatildi. Hisobdan chiqish uchun NOMA ilovasidagi chiqish tugmasidan foydalaning.",
     suspended: "Sizning hisobingiz ma'muriyat tomonidan vaqtincha bloklangan.",
     notAdmin: "Administrator huquqi tasdiqlanmagan.",
   },

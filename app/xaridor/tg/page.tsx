@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useCallback, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { authenticateTelegramMiniApp } from "@/lib/telegram/mini-app-auth";
+import { getTelegramMiniAppDestination } from "@/lib/telegram/mini-app-links";
 import Script from "next/script";
 import { Loader2, Sparkles, AlertCircle } from "lucide-react";
 import { NomaLogo } from "@/components/shared/noma-logo";
 
 export default function TelegramMiniAppBridgePage() {
-  const router = useRouter();
   const initStartedRef = useRef(false);
   const [status, setStatus] = useState<"loading" | "authenticating" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -17,9 +17,10 @@ export default function TelegramMiniAppBridgePage() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const tg = typeof window !== "undefined" ? (window as any).Telegram?.WebApp : null;
 
+    const destination = getTelegramMiniAppDestination("customer", window.location.search) ?? "/xaridor";
     if (!tg) {
       // Not opened inside Telegram: redirect directly to customer marketplace
-      router.replace("/xaridor");
+      window.location.replace(destination);
       return;
     }
 
@@ -31,23 +32,16 @@ export default function TelegramMiniAppBridgePage() {
 
       if (!initData) {
         // Fallback for browser testing or no initData
-        router.replace("/xaridor");
+        window.location.replace(destination);
         return;
       }
 
       setStatus("authenticating");
 
-      const res = await fetch("/api/auth/telegram-webapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok && data.ok) {
+      const data = await authenticateTelegramMiniApp("/api/auth/telegram-webapp", initData);
+      if (data.ok) {
         setStatus("ready");
-        router.replace("/xaridor");
+        window.location.replace(destination);
       } else {
         setStatus("error");
         setErrorMessage(data.error || "Autentifikatsiyada xatolik yuz berdi");
@@ -56,7 +50,7 @@ export default function TelegramMiniAppBridgePage() {
       setStatus("error");
       setErrorMessage(err instanceof Error ? err.message : "Xatolik yuz berdi");
     }
-  }, [router]);
+  }, []);
 
   const handleScriptReady = useCallback(() => {
     if (initStartedRef.current) return;
@@ -70,6 +64,10 @@ export default function TelegramMiniAppBridgePage() {
         src="https://telegram.org/js/telegram-web-app.js"
         strategy="afterInteractive"
         onReady={handleScriptReady}
+        onError={() => {
+          setErrorMessage("Telegram ilovasi yuklanmadi. Qayta urinib ko‘ring.");
+          setStatus("error");
+        }}
       />
 
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center select-none">
@@ -109,10 +107,10 @@ export default function TelegramMiniAppBridgePage() {
                 <p className="text-xs text-muted-foreground">{errorMessage}</p>
                 <button
                   type="button"
-                  onClick={() => router.replace("/xaridor")}
+                  onClick={() => window.location.reload()}
                   className="noma-glass-prism mt-2 w-full py-2.5 px-4 rounded-xl text-white text-xs font-bold"
                 >
-                  Do&apos;konga o&apos;tish
+                  Qayta urinish
                 </button>
               </div>
             )}

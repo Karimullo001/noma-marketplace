@@ -26,7 +26,7 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
     ? Math.round(((product.base_price - product.discount_price!) / product.base_price) * 100)
     : 0;
 
-  const inStockVariants = (product.variants || []).filter((v) => v.stock_quantity > 0);
+  const inStockVariants = (product.variants || []).filter((v) => v.active !== false && v.stock_quantity > 0);
   const totalStock = inStockVariants.reduce((sum, v) => sum + v.stock_quantity, 0);
   const coverImage = product.images?.[0];
   const productHref = `/xaridor/mahsulot/${product.slug}`;
@@ -51,17 +51,22 @@ export function ProductCard({ product, initialFavorited = false }: ProductCardPr
       const res = await fetch("/api/xaridor/favorites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ product_id: product.id }),
+        body: JSON.stringify({ product_id: product.id, favorited: !favorited }),
       });
       if (res.status === 401) {
-        window.location.href = "/xaridor/kirish";
+        router.push(`/xaridor/kirish?next=${encodeURIComponent(productHref)}`);
         return;
       }
       if (res.ok) {
         const data = await res.json();
         setFavorited(Boolean(data.favorited));
         telegramImpact("light");
+        router.refresh();
+      } else {
+        window.alert("Saralanganlar saqlanmadi. Qayta urinib ko‘ring.");
       }
+    } catch {
+      window.alert("Internet aloqasini tekshirib, qayta urinib ko‘ring.");
     } finally {
       setFavPending(false);
     }

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import React from "react";
 import Link from "next/link";
 import { Bell, PlusCircle, ShoppingBag, Package, TrendingUp, Clock } from "lucide-react";
@@ -15,9 +16,11 @@ export default async function SellerDashboardPage() {
 
   const { data: store } = await supabase
     .from("stores")
-    .select("*")
+    .select("id, name")
     .eq("seller_id", user!.id)
     .single();
+
+  if (!store) redirect("/sotuvchi/dokon-yaratish");
 
   const [{ data: orders }, { count: productsCount }, { data: notifications }] = await Promise.all([
     supabase

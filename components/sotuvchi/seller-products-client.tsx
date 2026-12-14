@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/utils";
 import type { Product } from "@/types/database";
 import { useLocale } from "@/components/shared/locale-provider";
 
-export function SellerProductsClient({ products }: { products: Product[] }) {
+export function SellerProductsClient({ products, publicStore }: { products: Product[]; publicStore: boolean }) {
   const router = useRouter();
   const { t } = useLocale();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -132,13 +132,13 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
                   </td>
                   <td className="py-3 px-4 text-right">
                     <div className="inline-flex items-center gap-2">
-                      <Link
+                      {publicStore && p.is_active && !p.is_archived && p.moderation_status === "approved" && !p.hidden_due_to_reports && <Link
                         href={`/xaridor/mahsulot/${p.slug}`}
                         className="p-1.5 text-muted-foreground hover:text-accent"
                         title="Ko'rish"
                       >
                         <Eye className="w-4 h-4" />
-                      </Link>
+                      </Link>}
                       <Link
                         href={`/sotuvchi/mahsulotlar/${p.id}`}
                         className="p-1.5 text-muted-foreground hover:text-primary"
@@ -148,7 +148,7 @@ export function SellerProductsClient({ products }: { products: Product[] }) {
                       </Link>
                       <button
                         type="button"
-                        disabled={busyId === p.id}
+                        disabled={busyId !== null}
                         onClick={() => toggleArchive(p)}
                         className="p-1.5 text-muted-foreground hover:text-accent"
                         title={p.is_archived ? "Tiklash" : "Arxivlash"}

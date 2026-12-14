@@ -63,7 +63,7 @@ export default async function SellerProductsPage() {
           <PlusCircle className="w-4 h-4" /> Qo&apos;shish
         </Link>
       </div>
-      <SellerProductsClient products={(products as Product[]) || []} />
+      <SellerProductsClient publicStore={store.status === "active" && store.verification_status === "approved"} products={(products as Product[]) || []} />
     </div>
   );
 }

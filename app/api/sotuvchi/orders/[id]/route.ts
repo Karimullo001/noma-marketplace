@@ -28,7 +28,8 @@ export async function PATCH(
   const adminClient = createAdminSupabaseClient();
   if (!adminClient) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
-  const { data: result, error } = await adminClient.rpc("transition_order_status", {
+  const { data: result, error } = await adminClient.rpc("seller_fulfill_order", {
+    p_code: parsed.data.pickup_code ?? null,
     p_order_id: params.id,
     p_actor_id: guard.ctx.userId,
     p_new_status: parsed.data.status,
@@ -46,17 +47,19 @@ export async function PATCH(
     );
   }
 
-  // Trigger non-blocking customer notification on Customer Bot
-  import("@/lib/telegram/events").then(({ notifyOrderStatusChanged }) => {
-    notifyOrderStatusChanged(params.id, parsed.data.status, {
-      deliveryFee: parsed.data.delivery_fee,
-      estimatedTime: parsed.data.estimated_time,
-      courierContact: parsed.data.courier_contact,
-      trackingNote: parsed.data.tracking_note,
-    }).catch((err) => {
+  if (result.changed !== false && parsed.data.status !== "cash_received") {
+    try {
+      const { notifyOrderStatusChanged } = await import("@/lib/telegram/events");
+      await notifyOrderStatusChanged(params.id, parsed.data.status, {
+        deliveryFee: parsed.data.delivery_fee,
+        estimatedTime: parsed.data.estimated_time,
+        courierContact: parsed.data.courier_contact,
+        trackingNote: parsed.data.tracking_note,
+      });
+    } catch (err) {
       console.error("[Orders API] Failed to dispatch order status notification:", err);
-    });
-  });
+    }
+  }
 
   return NextResponse.json({ success: true, status: result.status });
 }

@@ -5,6 +5,7 @@ import { Phone, Check, AlertCircle, X } from "lucide-react";
 
 export function PhonePromptModal() {
   const [isOpen, setIsOpen] = useState(false);
+  const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("+998");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,13 +18,14 @@ export function PhonePromptModal() {
 
       const res = await fetch("/api/xaridor/profile");
       if (!res.ok) return;
-      const data = (await res.json()) as { profile?: { phone?: string | null; role?: string } };
+      const data = (await res.json()) as { profile?: { full_name?: string; phone?: string | null; role?: string } };
       if (data.profile && data.profile.role === "customer" && !data.profile.phone) {
+        setFullName(data.profile.full_name || "Xaridor");
         setIsOpen(true);
       }
     }
 
-    checkPhone();
+    void checkPhone().catch(() => {});
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -42,7 +44,7 @@ export function PhonePromptModal() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          full_name: "Xaridor",
+          full_name: fullName,
           phone: cleanPhone,
         }),
       });

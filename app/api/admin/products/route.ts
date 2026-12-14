@@ -32,6 +32,8 @@ export async function PATCH(request: Request) {
   } else {
     const update: Record<string, unknown> = {};
     update.is_active = action === "activate";
+    update.moderation_status = action === "activate" ? "approved" : "rejected";
+    if (action === "activate") update.hidden_due_to_reports = false;
     const { error } = await adminClient.from("products").update(update).eq("id", product_id);
     if (error) return NextResponse.json({ error: "Mahsulotni yangilab bo'lmadi" }, { status: 400 });
   }

@@ -1,6 +1,8 @@
+import {adminVerified} from "./admin-factor";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { STORE_SAFE_COLUMNS } from "@/lib/payments/store-safe-columns";
 import { isAdminChatId } from "@/lib/telegram/config";
 import type { Profile, Store, UserRole } from "@/types/database";
 
@@ -76,11 +78,14 @@ export async function requireRole(allowedRoles: UserRole[]): Promise<
     };
   }
 
+  if (allowedRoles.length === 1 && allowedRoles[0] === "admin" && !(await adminVerified(String(ctx.profile.telegram_id)))) {
+    return {ok:false,response:NextResponse.json({error:"Admin panelida 2FA kodini tasdiqlang."},{status:403})};
+  }
   if (ctx.profile.role === "seller") {
     const supabase = await createServerSupabaseClient();
     const { data: store } = await supabase!
       .from("stores")
-      .select("*")
+      .select(STORE_SAFE_COLUMNS)
       .eq("seller_id", ctx.userId)
       .maybeSingle();
     ctx.store = (store as Store) ?? null;

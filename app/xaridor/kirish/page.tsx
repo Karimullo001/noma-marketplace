@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
+import { getLoginDestination } from "@/lib/auth/login-return";
 import { getAuthProviderStatus } from "@/lib/config";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { OAuthButtons } from "@/components/shared/auth-oauth-buttons";
@@ -49,7 +50,7 @@ export default function XaridorKirishPage({
   searchParams: { next?: string; error?: string; desc?: string };
 }) {
   const authStatus = getAuthProviderStatus();
-  const nextPath = searchParams.next && searchParams.next.startsWith("/") ? searchParams.next : "/xaridor";
+  const nextPath = getLoginDestination(searchParams.next, "xaridor");
   const errorInfo = searchParams.error ? ERROR_MESSAGES[searchParams.error] : null;
 
   return (

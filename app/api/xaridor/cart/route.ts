@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { cartAddSchema, cartUpdateSchema } from "@/lib/validation/schemas";
 
@@ -86,112 +87,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Mahsulot ma'lumotlari noto'g'ri" }, { status: 400 });
   }
 
-  const supabase = await createServerSupabaseClient();
+  const admin = createAdminSupabaseClient();
+  if (!admin) return NextResponse.json({ error: "Server bazasi sozlanmagan" }, { status: 503 });
 
-  // Verify variant is active & has enough stock
-  const { data: variant } = await supabase!
-    .from("product_variants")
-    .select("id, stock_quantity, active, product:products!inner(id, is_active, is_archived, moderation_status, hidden_due_to_reports, store:stores!inner(status, verification_status))")
-    .eq("id", parsed.data.variant_id)
-    .eq("product_id", parsed.data.product_id)
-    .maybeSingle();
-
-  if (!variant) {
-    return NextResponse.json({ error: "Tanlangan variant topilmadi" }, { status: 404 });
+  const idempotencyKey = request.headers.get("x-idempotency-key")?.trim();
+  if (idempotencyKey && idempotencyKey.length > 128) {
+    return NextResponse.json({ error: "Savat so'rovi kaliti noto'g'ri" }, { status: 400 });
   }
 
-  const rawLinkedProduct = variant.product as unknown;
-  const linkedProductValue = Array.isArray(rawLinkedProduct)
-    ? rawLinkedProduct[0]
-    : rawLinkedProduct;
-  const linkedProduct = linkedProductValue as
-    | {
-        is_active: boolean;
-        is_archived: boolean;
-        moderation_status: string;
-        hidden_due_to_reports: boolean;
-        store:
-          | { status: string; verification_status: string }
-          | Array<{ status: string; verification_status: string }>
-          | null;
-      }
-    | null
-    | undefined;
-  const rawLinkedStore = linkedProduct?.store as unknown;
-  const linkedStore = Array.isArray(rawLinkedStore) ? rawLinkedStore[0] : rawLinkedStore;
+  const { data, error } = await admin.rpc("add_marketplace_cart_item", {
+    p_customer_id: guard.ctx.userId,
+    p_product_id: parsed.data.product_id,
+    p_variant_id: parsed.data.variant_id,
+    p_quantity: parsed.data.quantity,
+    p_idempotency_key: idempotencyKey || null,
+  });
 
-  if (
-    !variant.active ||
-    !linkedProduct ||
-    !linkedProduct.is_active ||
-    linkedProduct.is_archived ||
-    linkedProduct.moderation_status !== "approved" ||
-    linkedProduct.hidden_due_to_reports ||
-    !linkedStore ||
-    (linkedStore as { status: string }).status !== "active" ||
-    (linkedStore as { verification_status: string }).verification_status !== "approved"
-  ) {
-    return NextResponse.json(
-      { error: "Bu mahsulot hozir xarid uchun mavjud emas." },
-      { status: 404 }
-    );
+  if (error || !data) {
+    console.error("[Buyer Cart] Failed to save item:", error);
+    return NextResponse.json({ error: "Mahsulot savatga qo'shilmadi." }, { status: 503 });
   }
-
-  if (variant.stock_quantity < parsed.data.quantity) {
-    return NextResponse.json(
-      { error: `Omborda yetarli mahsulot yo'q. Mavjud: ${variant.stock_quantity} dona.` },
-      { status: 400 }
-    );
+  if (data.conflict) {
+    return NextResponse.json({ error: "Bu savat kaliti boshqa so'rovda ishlatilgan" }, { status: 409 });
   }
-
-  let { data: cart } = await supabase!
-    .from("carts")
-    .select("id")
-    .eq("user_id", guard.ctx.userId)
-    .maybeSingle();
-
-  if (!cart) {
-    const { data: createdCart, error: cartErr } = await supabase!
-      .from("carts")
-      .insert({ user_id: guard.ctx.userId })
-      .select("id")
-      .single();
-    if (cartErr || !createdCart) {
-      return NextResponse.json({ error: "Savat yaratib bo'lmadi" }, { status: 500 });
-    }
-    cart = createdCart;
-  }
-
-  const { data: existingItem } = await supabase!
-    .from("cart_items")
-    .select("id, quantity")
-    .eq("cart_id", cart.id)
-    .eq("variant_id", parsed.data.variant_id)
-    .maybeSingle();
-
-  const nextQty = (existingItem?.quantity || 0) + parsed.data.quantity;
-  if (nextQty > variant.stock_quantity) {
-    return NextResponse.json(
-      { error: `Ombordagi mavjud miqdordan (${variant.stock_quantity} dona) ortiq qo'shib bo'lmaydi.` },
-      { status: 400 }
-    );
-  }
-
-  const writeResult = existingItem
-    ? await supabase!
-        .from("cart_items")
-        .update({ quantity: nextQty })
-        .eq("id", existingItem.id)
-    : await supabase!.from("cart_items").insert({
-        cart_id: cart.id,
-        product_id: parsed.data.product_id,
-        variant_id: parsed.data.variant_id,
-        quantity: nextQty,
-      });
-
-  if (writeResult.error) {
-    console.error("[Buyer Cart] Failed to save item:", writeResult.error);
-    return NextResponse.json({ error: "Mahsulot savatga qo'shilmadi." }, { status: 500 });
+  if (!data.success) {
+    return NextResponse.json({ error: data.message }, { status: data.unavailable ? 404 : 400 });
   }
 
   return NextResponse.json({ success: true, message: "Mahsulot savatga qo'shildi" });

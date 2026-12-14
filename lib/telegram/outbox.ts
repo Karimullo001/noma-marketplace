@@ -91,22 +91,31 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
   const admin = createAdminSupabaseClient();
   if (!admin) return false;
 
-  const { data: item, error: fetchErr } = await admin
-    .from("notifications_outbox")
-    .select("*")
-    .eq("id", outboxId)
-    .single();
+  const { data, error } = await admin.rpc("claim_outbox_item", { p_id: outboxId });
+  if (error || !data?.[0]) return false;
 
-  if (fetchErr || !item || item.status === "sent" || item.status === "dead") {
-    return false;
-  }
+  return dispatchClaimedOutboxItem(admin, data[0]);
+}
 
-  const attempts = item.status === "processing"
-    ? Math.max(1, item.attempts || 1)
-    : (item.attempts || 0) + 1;
-  const maxAttempts = item.max_attempts || 5;
+interface ClaimedOutboxItem {
+  id: string;
+  bot_type: BotType;
+  chat_id: string;
+  payload: OutboxPayload;
+  attempts: number;
+  max_attempts: number;
+  locked_until: string;
+}
 
-  const res = await sendTelegramMessage(item.bot_type as BotType, item.chat_id, item.payload);
+async function dispatchClaimedOutboxItem(
+  admin: NonNullable<ReturnType<typeof createAdminSupabaseClient>>,
+  item: ClaimedOutboxItem
+): Promise<boolean> {
+  if (Date.parse(item.locked_until) <= Date.now()) return false;
+
+  const { id: outboxId, attempts, max_attempts: maxAttempts } = item;
+
+  const res = await sendTelegramMessage(item.bot_type, item.chat_id, item.payload);
 
   if (res.ok) {
     await admin
@@ -118,7 +127,9 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
         last_error: null,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", outboxId);
+      .eq("id", outboxId)
+      .eq("status", "processing")
+      .eq("attempts", attempts);
     return true;
   }
 
@@ -126,6 +137,7 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
   const desc = res.description || "";
   const isBlocked =
     res.error_code === 403 ||
+    (res.error_code === 400 && /chat not found/i.test(desc)) ||
     desc.includes("bot was blocked by the user") ||
     desc.includes("user is deactivated");
 
@@ -134,18 +146,16 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
       .from("notifications_outbox")
       .update({
         status: "dead",
+        locked_until: null,
         attempts,
         last_error: desc,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", outboxId);
+      .eq("id", outboxId)
+      .eq("status", "processing")
+      .eq("attempts", attempts);
 
-    // Unlink invalid chat id from profile so we don't attempt in future
-    await admin
-      .from("profiles")
-      .update({ telegram_chat_id: null })
-      .eq("telegram_chat_id", item.chat_id);
-
+    // A recipient can block one NOMA bot while continuing to use another.
     return false;
   }
 
@@ -170,7 +180,9 @@ export async function dispatchOutboxItem(outboxId: string): Promise<boolean> {
       last_error: desc,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", outboxId);
+    .eq("id", outboxId)
+      .eq("status", "processing")
+      .eq("attempts", attempts);
 
   return false;
 }
@@ -204,7 +216,7 @@ export async function processOutboxBatch(limit = 20): Promise<{ claimed: number;
   let sent = 0;
   let failed = 0;
   for (const item of items) {
-    const ok = await dispatchOutboxItem(item.id);
+    const ok = await dispatchClaimedOutboxItem(admin, item);
     if (ok) sent++;
     else failed++;
     // Respect Telegram ~30 msg/s global rate limit

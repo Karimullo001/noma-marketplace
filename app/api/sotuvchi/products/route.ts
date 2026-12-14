@@ -76,6 +76,7 @@ export async function POST(request: Request) {
     .insert({
       store_id: guard.ctx.store.id,
       category_id: parsed.data.category_id,
+      ...(parsed.data.clothing_type !== undefined && { clothing_type: parsed.data.clothing_type }),
       brand_id: brandId,
       name: parsed.data.name,
       slug: productSlug,
@@ -86,9 +87,9 @@ export async function POST(request: Request) {
       base_price: parsed.data.base_price,
       discount_price: parsed.data.discount_price ?? null,
       images: parsed.data.images,
-      is_active: true,
+      is_active: false,
       is_archived: false,
-      moderation_status: "approved",
+      moderation_status: "pending",
       moderation_reason: null,
       hidden_due_to_reports: false,
     })

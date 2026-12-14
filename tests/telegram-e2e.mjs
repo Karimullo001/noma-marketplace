@@ -4,6 +4,13 @@
  */
 
 const BASE_URL = process.env.TEST_BASE_URL || "http://localhost:3000";
+const cronHeaders = process.env.CRON_SECRET
+  ? { Authorization: `Bearer ${process.env.CRON_SECRET}` }
+  : {};
+const adminSecret = process.env.TELEGRAM_ADMIN_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET;
+const adminWebhookHeaders = adminSecret
+  ? { "x-telegram-bot-api-secret-token": adminSecret }
+  : {};
 
 async function runTests() {
   console.log(`\n🧪 Testing Telegram Bots on ${BASE_URL}...\n`);
@@ -23,7 +30,7 @@ async function runTests() {
 
   // 1. Customer Bot Webhook GET
   await test("Customer Bot Webhook GET returns active status", async () => {
-    const res = await fetch(`${BASE_URL}/api/telegram/customer/webhook`);
+    const res = await fetch(`${BASE_URL}/api/telegram/customer/webhook`, { headers: cronHeaders });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.bot !== "customer" || data.status !== "active") {
@@ -33,7 +40,7 @@ async function runTests() {
 
   // 2. Seller Bot Webhook GET
   await test("Seller Bot Webhook GET returns active status", async () => {
-    const res = await fetch(`${BASE_URL}/api/telegram/seller/webhook`);
+    const res = await fetch(`${BASE_URL}/api/telegram/seller/webhook`, { headers: cronHeaders });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.bot !== "seller" || data.status !== "active") {
@@ -43,7 +50,7 @@ async function runTests() {
 
   // 3. Admin Bot Webhook GET
   await test("Admin Bot Webhook GET returns active status", async () => {
-    const res = await fetch(`${BASE_URL}/api/telegram/admin/webhook`);
+    const res = await fetch(`${BASE_URL}/api/telegram/admin/webhook`, { headers: cronHeaders });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.bot !== "admin" || data.status !== "active") {
@@ -55,12 +62,13 @@ async function runTests() {
   await test("Admin Bot Webhook POST silences unauthorized chat ID", async () => {
     const res = await fetch(`${BASE_URL}/api/telegram/admin/webhook`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...adminWebhookHeaders },
       body: JSON.stringify({
         update_id: 999999,
         message: {
           message_id: 1,
           chat: { id: 987654321, type: "private" },
+          from: { id: 987654321 },
           text: "/statistika",
         },
       }),
@@ -70,6 +78,15 @@ async function runTests() {
     if (!data.ignored) {
       throw new Error(`Expected ignored: true for unauthorized chat, got: ${JSON.stringify(data)}`);
     }
+  });
+
+  await test("Admin bot rejects an update with a missing ID", async () => {
+    const res = await fetch(`${BASE_URL}/api/telegram/admin/webhook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...adminWebhookHeaders },
+      body: JSON.stringify({}),
+    });
+    if (res.status !== 400) throw new Error(`Expected 400, got ${res.status}`);
   });
 
   // 5. Telegram WebApp Auth Endpoint Rejects Invalid Signature

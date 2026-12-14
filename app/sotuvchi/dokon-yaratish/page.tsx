@@ -17,7 +17,7 @@ export default async function DokonYaratishPage() {
 
   const [{ data: profile }, { data: existingStore }] = await Promise.all([
     supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
-    supabase.from("stores").select("*").eq("seller_id", user.id).maybeSingle(),
+    supabase.from("stores").select("id").eq("seller_id", user.id).maybeSingle(),
   ]);
 
   if (profile?.role !== "seller") redirect("/sotuvchi/ariza");
@@ -30,7 +30,7 @@ export default async function DokonYaratishPage() {
           <NomaLogo subtitle="Yangi Do'kon" />
           <h1 className="text-2xl font-black text-primary">Do&apos;koningizni ro&apos;yxatdan o&apos;tkazing</h1>
           <p className="text-xs text-muted-foreground">
-            Ma&apos;lumotlarni to&apos;ldirganingizdan so&apos;ng do&apos;koningiz bozorda darhol faollashadi.
+            Do&apos;kon ma&apos;lumotlari tekshiruvdan o&apos;tgach, xaridorlarga ko&apos;rinadi.
           </p>
         </div>
 

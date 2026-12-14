@@ -31,20 +31,26 @@ export function ProductDetailClient({
 }: ProductDetailClientProps) {
   const router = useRouter();
   const { t } = useLocale();
-  const variants = product.variants || [];
+  const variants = (product.variants || []).filter(variant => variant.active !== false);
   const inStockVariants = variants.filter((v) => v.stock_quantity > 0);
   const uniqueSizes = Array.from(new Set(variants.map((v) => v.size)));
 
   const [selectedImage, setSelectedImage] = useState(product.images?.[0] || "");
   const [selectedSize, setSelectedSize] = useState<string>(inStockVariants[0]?.size || uniqueSizes[0] || "");
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(
-    inStockVariants[0] || null
-  );
+  const [selectedVariantId, setVariantId] = useState<string | undefined>(inStockVariants[0]?.id);
+  const selectedVariant = variants.find(v => v.id === selectedVariantId);
+  const setSelectedVariant = (v: ProductVariant | null) => setVariantId(v?.id);
   const [quantity, setQuantity] = useState(1);
   const [favorited, setFavorited] = useState(initialFavorited);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [cartAdded, setCartAdded] = useState(false);
+  const cartAttempt = useRef<{ fingerprint: string; key: string }>();
+  const cartLock = useRef(false);
+  useEffect(() => {
+    setCartAdded(false);
+    setFeedback(null);
+  }, [selectedVariantId, quantity]);
   const galleryTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const selectedImageIndex = Math.max(0, product.images.indexOf(selectedImage));
 
@@ -113,20 +119,30 @@ export function ProductDetailClient({
     : 0;
 
   const addItemToCart = async (redirectCheckout: boolean) => {
-    if (!selectedVariant || selectedVariant.stock_quantity <= 0) {
+    if (cartLock.current) return;
+    if (cartAdded && redirectCheckout) {
+      router.push("/xaridor/buyurtma");
+      return;
+    }
+    if (!selectedVariant || selectedVariant.stock_quantity < quantity) {
       telegramNotification("warning");
       setFeedback({ ok: false, text: "Iltimos, omborda mavjud bo'lgan o'lcham va rangni tanlang." });
       return;
     }
 
+    cartLock.current = true;
     telegramImpact("medium");
     setCartAdded(false);
     setSubmitting(true);
     setFeedback(null);
     try {
+      const fingerprint = JSON.stringify([product.id, selectedVariant.id, quantity]);
+      if (cartAttempt.current?.fingerprint !== fingerprint) {
+        cartAttempt.current = { fingerprint, key: crypto.randomUUID() };
+      }
       const res = await fetch("/api/xaridor/cart", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Idempotency-Key": cartAttempt.current.key },
         body: JSON.stringify({
           product_id: product.id,
           variant_id: selectedVariant.id,
@@ -147,17 +163,19 @@ export function ProductDetailClient({
       }
 
       telegramNotification("success");
-      if (!redirectCheckout) setCartAdded(true);
-      router.refresh();
+      cartAttempt.current = undefined;
+      setCartAdded(true);
       if (redirectCheckout) {
         router.push("/xaridor/buyurtma");
       } else {
+        router.refresh();
         setFeedback({ ok: true, text: "Mahsulot savatingizga qo'shildi!" });
       }
     } catch {
       telegramNotification("error");
       setFeedback({ ok: false, text: "Server bilan aloqa uzildi. Savat yangilanmadi." });
     } finally {
+      cartLock.current = false;
       setSubmitting(false);
     }
   };
@@ -167,10 +185,10 @@ export function ProductDetailClient({
       const res = await fetch("/api/xaridor/favorites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ product_id: product.id }),
+        body: JSON.stringify({ product_id: product.id, favorited: !favorited }),
       });
       if (res.status === 401) {
-        router.push("/xaridor/kirish");
+        router.push(`/xaridor/kirish?next=${encodeURIComponent(`/xaridor/mahsulot/${product.slug}`)}`);
         return;
       }
       const data = await res.json().catch(() => ({}));
@@ -283,7 +301,11 @@ export function ProductDetailClient({
               )}
             </div>
             <p className="text-xs text-accent font-medium">
-              To&apos;lov buyurtma yetkazib berilganda (naqd yoki karta)
+              {product.store?.delivery_mode === "pickup_only"
+                ? "Faqat do‘kondan olib ketish. Naqd to‘lash mumkin."
+                : product.store?.delivery_mode === "delivery"
+                  ? "Faqat taksida yetkazish. Oldindan karta orqali to‘lanadi."
+                  : "Taksida yetkazish uchun oldindan karta orqali to‘lanadi. Do‘kondan olib ketishda naqd to‘lash mumkin."}
             </p>
           </div>
 
@@ -372,7 +394,7 @@ export function ProductDetailClient({
               <button
                 type="button"
                 onClick={() =>
-                  setQuantity((q) => Math.min(selectedVariant?.stock_quantity || 1, q + 1))
+                  setQuantity((q) => Math.min(50, selectedVariant?.stock_quantity || 1, q + 1))
                 }
                 className="noma-tactile-choice w-9 h-9 font-bold text-primary"
               >
@@ -402,7 +424,7 @@ export function ProductDetailClient({
               className="noma-tactile-button py-3.5 px-4 rounded-xl bg-primary hover:bg-primary-800 disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition"
             >
               <span key={cartAdded ? "added" : "idle"} className="noma-button-state-label inline-flex items-center justify-center gap-1.5" aria-live="polite">
-                {cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : "Savatga qo&apos;shish"}
+                {cartAdded ? <><Check className="h-4 w-4" /> Qo&apos;shildi</> : "Savatga qo'shish"}
               </span>
             </button>
             <button
@@ -437,7 +459,7 @@ export function ProductDetailClient({
               </div>
               <div className="pt-2 border-t border-border text-[11px] text-muted-foreground flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>{t("deliveryByStore")}</span>
+                <span>{product.store.delivery_mode === "pickup_only" ? t("pickup") : t("deliveryByStore")}</span>
               </div>
             </div>
           )}

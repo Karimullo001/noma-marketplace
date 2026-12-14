@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { generateTelegramLinkCode } from "@/lib/telegram/crypto";
-import { TELEGRAM_CONFIG } from "@/lib/telegram/config";
+import { isBotConfigured, TELEGRAM_CONFIG } from "@/lib/telegram/config";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +32,10 @@ export async function POST() {
   const ctx = await getAuthenticatedContext();
   if (!ctx || ctx.profile?.role !== "seller") {
     return NextResponse.json({ error: "Faqat sotuvchilar uchun" }, { status: 401 });
+  }
+
+  if (!isBotConfigured("seller") || !TELEGRAM_CONFIG.sellerBotUsername) {
+    return NextResponse.json({ error: "Telegram boti bu muhitda hali ulanmagan." }, { status: 503 });
   }
 
   const admin = createAdminSupabaseClient();

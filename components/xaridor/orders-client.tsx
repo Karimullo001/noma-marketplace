@@ -1,9 +1,12 @@
 "use client";
 
+import { OrderTransfer } from "@/components/shared/order-transfer";
+import { TransferLinks } from "@/components/shared/transfer-links";
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Package, Store as StoreIcon, Truck, Phone, Star, CheckCircle2 } from "lucide-react";
-import { formatDateTashkent, formatPrice, ORDER_STATUS_UZ } from "@/lib/utils";
+import { formatDateTashkent, formatPrice, fulfillmentLabel } from "@/lib/utils";
 import type { Order } from "@/types/database";
 import { useLocale } from "@/components/shared/locale-provider";
 
@@ -18,6 +21,7 @@ export function OrdersClient({
   const { t } = useLocale();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reviewTarget, setReviewTarget] = useState<{ orderId: string; productId: string; productName: string } | null>(null);
+  const [postingReview, setPostingReview] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +51,8 @@ export function OrdersClient({
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewTarget) return;
+    if (!reviewTarget || postingReview) return;
+    setPostingReview(true);
     setError(null);
     try {
       const res = await fetch("/api/xaridor/reviews", {
@@ -70,6 +75,8 @@ export function OrdersClient({
       router.refresh();
     } catch {
       setError("Server bilan aloqa uzildi. Sharh yuborilmadi.");
+    } finally {
+      setPostingReview(false);
     }
   };
 
@@ -107,6 +114,8 @@ export function OrdersClient({
               <button
                 key={n}
                 type="button"
+                aria-label={String(n)}
+                aria-pressed={rating === n}
                 onClick={() => setRating(n)}
                 className={`p-1 ${n <= rating ? "text-amber-500" : "text-gray-300"}`}
               >
@@ -116,6 +125,9 @@ export function OrdersClient({
           </div>
           <textarea
             required
+            id="review-comment"
+            minLength={3}
+            maxLength={1000}
             rows={2}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
@@ -123,6 +135,7 @@ export function OrdersClient({
             className="w-full rounded-xl border border-border p-3 text-xs bg-background"
           />
           <button
+            disabled={postingReview}
             type="submit"
             className="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold"
           >
@@ -147,9 +160,12 @@ export function OrdersClient({
 
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-accent-50 text-accent border border-accent-200">
-                {ORDER_STATUS_UZ[order.status]}
+                {fulfillmentLabel(order.status, order.fulfillment_type)}
               </span>
-              {order.status === "shipped" && (
+              {order.status === "delivered" && (
+                <Link href={`/xaridor/qaytarish?order=${order.id}`} className="text-accent font-semibold hover:underline text-xs">Qaytarish</Link>
+              )}
+              {order.status === "shipped" && (order.payment_method !== "card_on_delivery" || order.payment_status === "paid") && (
                 <button
                   type="button"
                   disabled={busyId === order.id}
@@ -159,7 +175,7 @@ export function OrdersClient({
                   <CheckCircle2 className="w-3.5 h-3.5" /> Qabul qildim
                 </button>
               )}
-              {(order.status === "pending" || order.status === "accepted") && (
+              {(order.status === "pending" || order.status === "accepted") && !(order.payment_method === "card_on_delivery" && ["pending", "paid"].includes(order.payment_status)) && (
                 <button
                   type="button"
                   disabled={busyId === order.id}
@@ -194,13 +210,17 @@ export function OrdersClient({
                       {order.status === "delivered" && !alreadyReviewed && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            setRating(5);
+                            setComment("");
+                            setError(null);
                             setReviewTarget({
                               orderId: order.id,
                               productId: item.product_id,
                               productName: item.product_name,
-                            })
-                          }
+                            });
+                            requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("#review-comment")?.focus());
+                          }}
                           className="text-accent font-semibold hover:underline mt-1 inline-block"
                         >
                           Sharh qoldirish &rarr;
@@ -217,14 +237,22 @@ export function OrdersClient({
           <div className="p-4 sm:p-5 bg-muted/30 border-t border-border grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div className="space-y-1 text-muted-foreground">
               <div className="font-bold text-primary inline-flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-accent" /> Yetkazib berish
+                <Truck className="w-3.5 h-3.5 text-accent" /> {order.fulfillment_type === "pickup" ? "Do‘kondan olib ketish" : "Taksida yetkazish"}
               </div>
-              <div>Manzil: {order.delivery_city}, {order.delivery_address}</div>
-              {order.delivery?.delivery_method && <div>Usul: {order.delivery.delivery_method}</div>}
+              <div>Manzil: {order.fulfillment_type === "pickup" ? order.store?.address || order.delivery_address : order.delivery_address}</div>
+              {order.fulfillment_type === "pickup" && order.status === "ready" && (
+                <>
+                  {order.pickup_code && <div>Olib ketish kodi: <strong>{order.pickup_code}</strong>. Faqat do‘konda, buyurtmani olayotganda ko‘rsating.</div>}
+                  {order.pickup_expires_at && <div>Olib ketish muddati: {formatDateTashkent(order.pickup_expires_at)}</div>}
+                </>
+              )}
+              {order.fulfillment_type === "delivery" && order.payment_method === "card_on_delivery" && (
+                <div>{order.status === "pending" ? "Sotuvchi qabul qilganda taksi haqini qo‘shadi." : "Taksi haqini sotuvchi to‘laydi."}</div>
+              )}
               {order.delivery?.estimated_time && <div>Taxminiy vaqt: {order.delivery.estimated_time}</div>}
               {order.delivery?.courier_contact && (
                 <div className="text-primary font-semibold inline-flex items-center gap-1">
-                  <Phone className="w-3 h-3 text-accent" /> Kuryer: {order.delivery.courier_contact}
+                  <Phone className="w-3 h-3 text-accent" /> Taksi: {order.delivery.courier_contact}
                 </div>
               )}
               {order.delivery?.tracking_note && <div>Izoh: {order.delivery.tracking_note}</div>}
@@ -234,13 +262,16 @@ export function OrdersClient({
               <div className="text-muted-foreground">
                 Mahsulotlar: {formatPrice(order.subtotal)} + Yetkazish: {formatPrice(order.delivery_fee)}
               </div>
+              {order.subtotal + order.delivery_fee > order.total_amount && (
+                <div className="text-emerald-700">Chegirma: −{formatPrice(order.subtotal + order.delivery_fee - order.total_amount)}</div>
+              )}
               <div className="text-base font-black text-primary">
                 Jami: {formatPrice(order.total_amount)}
               </div>
               <div className="text-[11px] text-muted-foreground">
-                To&apos;lov: {order.payment_method === "card_on_delivery" ? "Karta o'tkazmasi" : "Naqd pul"} ({order.payment_status === "paid" ? "To'langan" : "To'lanmagan"})
+                To&apos;lov: {order.payment_method === "card_on_delivery" ? "Karta o'tkazmasi" : "Naqd pul"} ({["paid", "paid_to_seller"].includes(order.payment_status) ? "To'langan" : order.payment_status === "pending" ? "Tekshiruvda" : "To'lanmagan"})
               </div>
-              {order.payment_method === "card_on_delivery" && order.payment_status !== "paid" && (
+              {order.payment_method === "card_on_delivery" && order.payment_status === "unpaid" && (
                 ["pending", "rejected", "cancelled"].includes(order.status) ? (
                   order.status === "pending" ? (
                     <p className="text-[11px] text-slate-500 mt-2">
@@ -272,8 +303,9 @@ export function OrdersClient({
                         {copiedCardOrderId === order.id ? "Nusxalandi" : "Nusxalash"}
                       </button>
                     </div>
+                    <TransferLinks clickUrl={order.store.click_url} paymeUrl={order.store.payme_url} />
                     <p className="text-[10px] leading-relaxed text-slate-600">
-                      O&apos;tkazishdan oldin buyurtma summasi va karta egasini tekshiring. NOMA o&apos;tkazmani avtomatik tasdiqlamaydi.
+                      O&apos;tkazishdan oldin buyurtma summasi va karta egasini tekshiring. O‘tkazgach, bank chekidagi operatsiya raqamini yuboring.
                     </p>
                   </div>
                 ) : (
@@ -282,6 +314,7 @@ export function OrdersClient({
                   </p>
                 )
               )}
+              {(order.store?.payment_card_number || order.payment_status === "pending") && <OrderTransfer order={order} />}
             </div>
           </div>
         </div>

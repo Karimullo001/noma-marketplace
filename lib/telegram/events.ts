@@ -1,7 +1,9 @@
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { enqueueTelegramNotification } from "./outbox";
+import { getTelegramMiniAppUrl } from "./mini-app-links";
 import { TELEGRAM_CONFIG } from "./config";
-import { formatPrice, ORDER_STATUS_UZ } from "@/lib/utils";
+import { escapeHtml } from "./client";
+import { formatPrice, fulfillmentLabel } from "@/lib/utils";
 import type { OrderStatus } from "@/types/database";
 
 /**
@@ -23,6 +25,7 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
         delivery_fee,
         total_amount,
         payment_method,
+        fulfillment_type,
         status,
         customer_name,
         customer_phone,
@@ -93,42 +96,45 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
       const itemsList = items
         .map(
           (it, idx) =>
-            `${idx + 1}. <b>${it.product_name}</b>\n   O'lcham: ${it.size} | Rang: ${it.color}\n   ${it.quantity} dona x ${formatPrice(it.unit_price)} = ${formatPrice(it.total_price)}`
+            `${idx + 1}. <b>${escapeHtml(it.product_name ?? "")}</b>\n   O'lcham: ${escapeHtml(it.size ?? "")} | Rang: ${escapeHtml(it.color ?? "")}\n   ${it.quantity} dona x ${formatPrice(it.unit_price)} = ${formatPrice(it.total_price)}`
         )
         .join("\n\n");
 
       const totalSum = order.total_amount || order.subtotal;
       const paymentLabel = order.payment_method === "card_on_delivery"
-        ? "Karta orqali (yetkazib berishda)"
-        : "Naqd pul (yetkazib berishda)";
-      const notes = order.delivery_notes ? `\n📝 <b>Izoh:</b> ${order.delivery_notes}` : "";
+        ? "Tasdiqdan keyin sotuvchi kartasiga"
+        : order.fulfillment_type === "pickup" ? "Naqd pul (do‘konda)" : "Naqd pul (yetkazib berishda)";
+      const notes = order.delivery_notes ? `\n📝 <b>Izoh:</b> ${escapeHtml(order.delivery_notes ?? "")}` : "";
 
       const sellerText =
         `🔔 <b>YANGI BUYURTMA #${order.order_number}</b>\n\n` +
-        `🏪 <b>Do'kon:</b> ${store.name}\n\n` +
+        `🏪 <b>Do'kon:</b> ${escapeHtml(store.name ?? "")}\n\n` +
         `📦 <b>Mahsulotlar:</b>\n${itemsList}\n\n` +
         `💳 <b>To'lov:</b> ${paymentLabel}\n` +
         `💰 <b>Jami summa:</b> ${formatPrice(totalSum)}\n\n` +
-        `👤 <b>Xaridor:</b> ${order.customer_name}\n` +
-        `📞 <b>Telefon:</b> ${order.customer_phone}\n` +
-        `📍 <b>Manzil:</b> ${order.delivery_city}, ${order.delivery_address}${notes}\n\n` +
+        `👤 <b>Xaridor:</b> ${escapeHtml(order.customer_name ?? "")}\n` +
+        `📞 <b>Telefon:</b> ${escapeHtml(order.customer_phone ?? "")}\n` +
+        `📍 <b>Manzil:</b> ${escapeHtml(order.delivery_city ?? "")}, ${escapeHtml(order.delivery_address ?? "")}${notes}\n\n` +
         `<i>Iltimos, buyurtmani qabul qiling yoki rad eting:</i>`;
 
       await enqueueTelegramNotification({
         botType: "seller",
         chatId: sellerChatId,
+        dedupeKey: `seller:order_created:${order.id}`,
         payload: {
           text: sellerText,
           reply_markup: {
             inline_keyboard: [
               [
                 {
-                  text: "✅ Qabul qilish",
-                  callback_data: `order_status:${order.id}:accepted`,
+                  ...(order.fulfillment_type === "delivery" ? {
+                    text: "Taksi narxi va qabul qilish",
+                    web_app: { url: getTelegramMiniAppUrl(TELEGRAM_CONFIG.siteUrl, "seller", "orders") },
+                  } : { text: "✅ Qabul qilish", callback_data: `order_status:${order.id}:accepted` }),
                 },
                 {
                   text: "❌ Rad etish",
-                  callback_data: `order_status:${order.id}:cancelled`,
+                  callback_data: `order_status:${order.id}:rejected`,
                 },
               ],
             ],
@@ -149,14 +155,15 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
             const prodName = (variant.product as unknown as { name: string })?.name || it.product_name;
             const stockAlertText =
               `⚠️ <b>Kam qolgan tovar ogohlantirishi!</b>\n\n` +
-              `📦 <b>Mahsulot:</b> ${prodName}\n` +
-              `📏 <b>O'lcham:</b> ${variant.size} | <b>Rang:</b> ${variant.color}\n` +
+              `📦 <b>Mahsulot:</b> ${escapeHtml(prodName ?? "")}\n` +
+              `📏 <b>O'lcham:</b> ${escapeHtml(variant.size ?? "")} | <b>Rang:</b> ${escapeHtml(variant.color ?? "")}\n` +
               `🔢 <b>Qolgan zaxira:</b> ${variant.stock_quantity} dona\n\n` +
               `Omborni tekshirish uchun /ombor buyrug'ini yuboring.`;
 
             await enqueueTelegramNotification({
               botType: "seller",
               chatId: sellerChatId,
+              dedupeKey: `seller:checkout_low_stock:${order.id}:${it.variant_id}`,
               payload: { text: stockAlertText },
               delaySeconds: 2, // Slight delay so main order alert arrives first
             });
@@ -171,7 +178,7 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
       const customerText =
         `🛍 <b>Buyurtmangiz qabul qilindi!</b>\n\n` +
         `Buyurtma raqami: <b>#${order.order_number}</b>\n` +
-        `Do'kon: <b>${store.name}</b>\n` +
+        `Do'kon: <b>${escapeHtml(store.name ?? "")}</b>\n` +
         `Jami summa: <b>${formatPrice(order.total_amount || order.subtotal)}</b>\n` +
         `Holat: <b>Kutilmoqda ⏳</b>\n\n` +
         `Sotuvchi buyurtmangizni ko'rib chiqqach, bu yerda xabar olasiz. Buyurtmalaringizni ko'rish uchun /buyurtmalar buyrug'ini yuboring.`;
@@ -179,6 +186,7 @@ export async function notifyOrderCreated(orderId: string): Promise<void> {
       await enqueueTelegramNotification({
         botType: "customer",
         chatId: customerChatId,
+        dedupeKey: `customer:order_created:${order.id}`,
         payload: { text: customerText },
       });
     }
@@ -210,6 +218,8 @@ export async function notifyOrderStatusChanged(
       .select(`
         id,
         order_number,
+        payment_method,
+        fulfillment_type,
         total_amount,
         subtotal,
         delivery_fee,
@@ -236,7 +246,7 @@ export async function notifyOrderStatusChanged(
     if (!customer?.telegram_chat_id) return;
 
     const storeName = (order.store as unknown as { name: string })?.name || "Do'kon";
-    const statusLabel = ORDER_STATUS_UZ[newStatus as OrderStatus] || newStatus;
+    const statusLabel = fulfillmentLabel(newStatus as OrderStatus, order.fulfillment_type) || newStatus;
 
     let icon = "ℹ️";
     if (newStatus === "accepted") icon = "✅";
@@ -248,23 +258,26 @@ export async function notifyOrderStatusChanged(
     let text =
       `${icon} <b>Buyurtma holati o'zgardi!</b>\n\n` +
       `Buyurtma raqami: <b>#${order.order_number}</b>\n` +
-      `Do'kon: <b>${storeName}</b>\n` +
+      `Do'kon: <b>${escapeHtml(storeName ?? "")}</b>\n` +
       `Yangi holat: <b>${statusLabel}</b>\n`;
 
+    if (newStatus === "accepted" || details?.deliveryFee != null) {
+      text += `Jami: <b>${formatPrice(order.total_amount)}</b>\n`;
+    }
     if (details?.estimatedTime) {
-      text += `⏱ Yetkazish vaqti: <b>${details.estimatedTime}</b>\n`;
+      text += `⏱ Yetkazish vaqti: <b>${escapeHtml(details.estimatedTime ?? "")}</b>\n`;
     }
     if (details?.courierContact) {
-      text += `📞 Kuryer: <b>${details.courierContact}</b>\n`;
+      text += `📞 Taksi: <b>${escapeHtml(details.courierContact ?? "")}</b>\n`;
     }
     if (details?.trackingNote) {
-      text += `📝 Izoh: <i>${details.trackingNote}</i>\n`;
+      text += `📝 Izoh: <i>${escapeHtml(details.trackingNote ?? "")}</i>\n`;
     }
 
     if (newStatus === "shipped") {
-      text += `\nDo'kon kuryeri buyurtmangizni yo'lga chiqardi. Tez orada yetib boradi!`;
+      text += `\nBuyurtma taksida. Yo‘l haqini sotuvchi to‘laydi. Haydovchiga pul bermang.`;
     } else if (newStatus === "delivered") {
-      text += `\nBuyurtma yetkazildi. Xaridingiz uchun rahmat!`;
+      text += order.fulfillment_type === "pickup" ? "\nXaridingiz uchun rahmat!" : `\nBuyurtma yetkazildi. Xaridingiz uchun rahmat!`;
     } else if (newStatus === "cancelled") {
       text += `\nAfsuski, ushbu buyurtma bekor qilindi.`;
     }
@@ -272,7 +285,12 @@ export async function notifyOrderStatusChanged(
     await enqueueTelegramNotification({
       botType: "customer",
       chatId: customer.telegram_chat_id,
-      payload: { text },
+      payload: newStatus === "accepted" && order.payment_method === "card_on_delivery" ? {
+        text,
+        reply_markup: { inline_keyboard: [[{
+          text: "Karta orqali to‘lash", web_app: { url: getTelegramMiniAppUrl(TELEGRAM_CONFIG.siteUrl, "customer", "orders") },
+        }]] },
+      } : { text },
     });
   } catch (err) {
     console.error("[Telegram Events] Error in notifyOrderStatusChanged:", err);
@@ -304,11 +322,11 @@ export async function notifyAdminNewStore(storeId: string): Promise<void> {
 
     const text =
       `🏪 <b>YANGI DO'KON YARATILDI</b>\n\n` +
-      `📌 <b>Nomi:</b> ${store.name}\n` +
-      `📍 <b>Shahar:</b> ${store.city}\n` +
-      `📞 <b>Telefon:</b> ${store.phone}\n` +
-      `🏷 <b>Kategoriya:</b> ${store.category}\n` +
-      `👤 <b>Egasi:</b> ${sellerInfo}\n` +
+      `📌 <b>Nomi:</b> ${escapeHtml(store.name ?? "")}\n` +
+      `📍 <b>Shahar:</b> ${escapeHtml(store.city ?? "")}\n` +
+      `📞 <b>Telefon:</b> ${escapeHtml(store.phone ?? "")}\n` +
+      `🏷 <b>Kategoriya:</b> ${escapeHtml(store.category ?? "")}\n` +
+      `👤 <b>Egasi:</b> ${escapeHtml(sellerInfo ?? "")}\n` +
       `Holat: <b>${store.status}</b>`;
 
     for (const chatId of adminChatIds) {
@@ -322,7 +340,7 @@ export async function notifyAdminNewStore(storeId: string): Promise<void> {
               [
                 {
                   text: "❌ Do'konni to'xtatish",
-                  callback_data: `suspend_store:${store.id}`,
+                  callback_data: `ask_suspend_store:${store.id}`,
                 },
                 {
                   text: "📊 Statistika",
@@ -390,7 +408,7 @@ export async function notifySellerLowStock(variantId: string): Promise<void> {
     const text =
       `⚠️ <b>Kam qolgan tovar ogohlantirishi!</b>\n\n` +
       `📦 <b>Mahsulot:</b> ${product.name}\n` +
-      `📏 <b>O'lcham:</b> ${variant.size} | <b>Rang:</b> ${variant.color}\n` +
+      `📏 <b>O'lcham:</b> ${escapeHtml(variant.size ?? "")} | <b>Rang:</b> ${escapeHtml(variant.color ?? "")}\n` +
       `🔢 <b>Qolgan zaxira:</b> ${variant.stock_quantity} dona\n\n` +
       `Omborni tekshirish uchun /ombor buyrug'ini yuboring.`;
 

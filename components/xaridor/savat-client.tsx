@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, AlertCircle } from "lucide-react";
@@ -18,7 +18,13 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const busy = useRef(false);
+  useEffect(() => {
+    if (!busy.current) setItems(initialItems);
+  }, [initialItems]);
   const updateQty = async (itemId: string, quantity: number) => {
+    if (busy.current) return;
+    busy.current = true;
     setBusyId(itemId);
     setError(null);
 
@@ -46,6 +52,7 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
     } catch {
       setError("Internet bilan bog'liq xatolik. Qayta urinib ko'ring.");
     } finally {
+      busy.current = false;
       setBusyId(null);
     }
   };
@@ -70,7 +77,7 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
     );
   }
 
-  const hasUnavailableItems = items.some((item) => !item.product || !item.variant);
+  const hasUnavailableItems = items.some((item) => !item.product || !item.variant || item.variant.stock_quantity < item.quantity);
   let totalBase = 0;
   let totalFinal = 0;
 
@@ -151,7 +158,7 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
                   )}
                   <button
                     type="button"
-                    disabled={busyId === item.id}
+                    disabled={busyId !== null}
                     onClick={() => updateQty(item.id, 0)}
                     aria-label="Savatdan olib tashlash"
                     className="text-slate-400 hover:text-rose-600 p-1 shrink-0 disabled:opacity-50"
@@ -179,8 +186,8 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
                       <div className="flex items-center gap-2.5">
                         <button
                           type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => updateQty(item.id, item.quantity - 1)}
+                          disabled={busyId !== null}
+                          onClick={() => updateQty(item.id, Math.min(item.quantity - 1, variant.stock_quantity))}
                           aria-label="Kamaytirish"
                           className="w-7 h-7 rounded-full bg-slate-100 text-[#0F172A] flex items-center justify-center hover:bg-slate-200 transition disabled:opacity-40"
                         >
@@ -191,7 +198,7 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
                         </span>
                         <button
                           type="button"
-                          disabled={busyId === item.id || item.quantity >= variant.stock_quantity}
+                          disabled={busyId !== null || item.quantity >= Math.min(50, variant.stock_quantity)}
                           onClick={() => updateQty(item.id, item.quantity + 1)}
                           aria-label="Ko&apos;paytirish"
                           className="w-7 h-7 rounded-full bg-[#0F172A] text-white flex items-center justify-center hover:bg-[#1E293B] disabled:opacity-40 transition"
@@ -229,6 +236,9 @@ export function SavatClient({ initialItems }: { initialItems: BuyerCartItem[] })
 
           <Link
             href="/xaridor/buyurtma"
+            prefetch={false}
+            aria-disabled={busyId !== null}
+            onClick={event => { if (busy.current) event.preventDefault(); }}
             className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition active:scale-[0.99]"
           >
             <span>Buyurtma berish</span>

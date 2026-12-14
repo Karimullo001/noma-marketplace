@@ -1,3 +1,4 @@
+import {adminVerified} from "@/lib/auth/admin-factor";
 import React from "react";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -29,6 +30,7 @@ export default async function AdminPanelLayout({
     redirect("/admin/kirish?error=forbidden");
   }
 
+  if (!(await adminVerified(String(profile.telegram_id)))) redirect("/admin/2fa");
   return (
     <div className="min-h-screen bg-background">
       <RealtimeRefresh

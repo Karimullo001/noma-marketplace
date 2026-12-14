@@ -20,6 +20,7 @@ import { NomaLogo } from "@/components/shared/noma-logo";
 import { createClient } from "@/lib/supabase/client";
 import { APP_CONFIG } from "@/lib/config";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useCartCount } from "@/components/xaridor/marketplace-live";
 import { useLocale } from "@/components/shared/locale-provider";
 import { translateCategory } from "@/lib/i18n";
 import type { Category, Profile } from "@/types/database";
@@ -62,6 +63,7 @@ export function XaridorHeader({
       if (frame !== null) window.cancelAnimationFrame(frame);
     };
   }, []);
+  const visibleCount = useCartCount(cartCount);
   const { t, locale } = useLocale();
 
   const mainCategories = categories.filter((c) => !c.parent_id);
@@ -148,9 +150,9 @@ export function XaridorHeader({
               title={t("cart")}
             >
               <ShoppingBag className="w-5 h-5" />
-              {cartCount > 0 && (
+              {visibleCount > 0 && (
                 <span className="absolute top-1 right-1 bg-accent text-white text-[10px] font-bold min-w-4 h-4 px-1 rounded-full flex items-center justify-center">
-                  {cartCount}
+                  {visibleCount}
                 </span>
               )}
             </Link>

@@ -1,5 +1,8 @@
 "use client";
 
+import { getTelegramMiniAppDestination } from "@/lib/telegram/mini-app-links";
+import Link from "next/link";
+import type { TranslationKey } from "@/lib/i18n";
 import React, { useRef, useState, useCallback } from "react";
 import Script from "next/script";
 import {
@@ -7,7 +10,6 @@ import {
   AlertTriangle,
   Store as StoreIcon,
   FileText,
-  Loader2,
   AlertCircle,
   RefreshCw,
   CheckCircle2,
@@ -19,10 +21,11 @@ import {
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { NomaLogo } from "@/components/shared/noma-logo";
+import { Loader2 } from "lucide-react";
+import { authenticateTelegramMiniApp } from "@/lib/telegram/mini-app-auth";
 import { SimpleLineChart, type LineChartPoint } from "@/components/shared/line-chart";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
-import type { TranslationKey } from "@/lib/i18n";
 
 type AdminTab = "stats" | "complaints" | "stores" | "apps";
 
@@ -74,7 +77,7 @@ interface RecentOrder {
 
 export default function AdminMiniAppPage() {
   const initStartedRef = useRef(false);
-  const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [authStatus, setAuthStatus] = useState<"loading" | "ready" | "error" | "unavailable">("loading");
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>("stats");
   const { t } = useLocale();
@@ -96,18 +99,22 @@ export default function AdminMiniAppPage() {
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
 
+  const loadVersion = useRef(0);
   const loadData = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
-      const res = await fetch("/api/admin/mini-app");
+      const res = await fetch("/api/admin/mini-app", { cache: "no-store" });
+      if (version !== loadVersion.current) return false;
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
           setAuthError("Faqat NOMA platformasi administratorlari kira oladi.");
           setAuthStatus("error");
-          return;
+          return false;
         }
         throw new Error("Ma'lumot yuklanmadi");
       }
       const data = await res.json();
+      if (version !== loadVersion.current) return false;
       if (data.stats) setStats(data.stats);
       setDailySeries(data.dailySeries || []);
       setRecentOrders(data.recentOrders || []);
@@ -115,33 +122,54 @@ export default function AdminMiniAppPage() {
       setComplaints(data.complaints || []);
       setApplications(data.applications || []);
       setAuthStatus("ready");
+      return true;
     } catch (err: unknown) {
+      if (version !== loadVersion.current) return false;
       setAuthError(err instanceof Error ? err.message : "Xatolik yuz berdi");
-      setAuthStatus("error");
+      setAuthStatus("unavailable");
+      return false;
     }
   }, []);
 
   const initTelegram = useCallback(async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const tg = typeof window !== "undefined" ? (window as any).Telegram?.WebApp : null;
+    type TelegramWindow = Window & { Telegram?: { WebApp?: { initData: string; ready(): void; expand(): void } } };
+    const tg = (window as TelegramWindow).Telegram?.WebApp;
     if (tg && tg.initData) {
       try {
         tg.ready();
         tg.expand();
-        const authRes = await fetch("/api/auth/telegram-admin-webapp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ initData: tg.initData }),
-        });
-        const authData = await authRes.json();
-        if (!authRes.ok || !authData.ok) {
-          setAuthError(authData.error || "Administrator tasdiqlanmadi.");
-          setAuthStatus("error");
-          return;
-        }
       } catch {
-        // Fallback to browser session
+        // Older WebViews can lack the optional viewport APIs.
       }
+      const auth = await authenticateTelegramMiniApp("/api/auth/telegram-admin-webapp", tg.initData);
+      if (!auth.ok) {
+        setAuthError(auth.error || "Administrator tasdiqlanmadi.");
+        setAuthStatus("error");
+        return;
+      }
+    }
+    const destination = getTelegramMiniAppDestination("admin", window.location.search);
+    try {
+      const response = await fetch("/api/auth/admin-factor", { cache: "no-store" });
+      if (response.status === 401 || response.status === 403) {
+        setAuthError("Faqat ruxsat berilgan administratorlar kira oladi.");
+        setAuthStatus("error");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const factor = await response.json();
+      if (factor.verified !== true) {
+        window.location.replace("/admin/2fa?next=" + encodeURIComponent(destination || "/admin"));
+        return;
+      }
+    } catch {
+      setAuthError("Tasdiqlash xizmatiga ulanib bo‘lmadi.");
+      setAuthStatus("unavailable");
+      return;
+    }
+    if (destination) {
+      window.location.replace(destination);
+      return;
     }
     await loadData();
   }, [loadData]);
@@ -152,24 +180,34 @@ export default function AdminMiniAppPage() {
     void initTelegram();
   }, [initTelegram]);
 
-  const handleComplaintStatus = async (id: string, status: string) => {
-    await fetch("/api/complaints", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
-    });
-    await loadData();
-  };
+  const actionLock = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const handleToggleStore = async (storeId: string, currentStatus: string) => {
-    const nextStatus = currentStatus === "active" ? "suspended" : "active";
-    await fetch("/api/admin/stores", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ storeId, status: nextStatus }),
-    });
-    await loadData();
-  };
+  async function updateRecord(url: string, body: Record<string, string>) {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    ++loadVersion.current;
+    setSaving(true);
+    setActionError("");
+    try {
+      const res = await fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Qaror saqlanmadi.");
+      }
+      await loadData();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Qaror saqlanmadi.");
+    } finally {
+      actionLock.current = false;
+      setSaving(false);
+    }
+  }
 
   // Chart data from daily series
   const ordersChartData: LineChartPoint[] = dailySeries.map((d) => ({
@@ -188,10 +226,23 @@ export default function AdminMiniAppPage() {
   if (authStatus === "loading") {
     return (
       <div className="noma-app-shell min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-3">
-        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} />
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="afterInteractive" onReady={handleScriptReady} onError={handleScriptReady} />
         <Loader2 className="w-8 h-8 text-accent-600 animate-spin" />
         <p className="text-sm font-bold text-primary">{t("adminMiniLoading")}</p>
       </div>
+    );
+  }
+
+  if (authStatus === "unavailable") {
+    return (
+      <main className="noma-app-shell min-h-screen grid place-content-center justify-items-center gap-4 p-6 text-center">
+        <NomaLogo />
+        <p role="alert" className="text-sm text-muted-foreground">{authError}</p>
+        <button type="button" className="rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white"
+          onClick={() => { setAuthStatus("loading"); void initTelegram(); }}>
+          {t("retryRequest")}
+        </button>
+      </main>
     );
   }
 
@@ -205,10 +256,10 @@ export default function AdminMiniAppPage() {
         <h2 className="text-lg font-black text-primary">{t("accessDeniedTitle")}</h2>
         <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">{authError}</p>
         <div className="noma-glass-menu w-full max-w-sm p-4 text-left text-xs text-muted-foreground">
-          Faqat oldindan ruxsat berilgan ikkita Telegram administrator hisobi kirishi mumkin.
+          Admin botini ruxsat berilgan Telegram hisobidan oching.
         </div>
         <a href="/admin/kirish" className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold">
-          Veb Admin Panel
+          Telegram orqali kirish
         </a>
       </div>
     );
@@ -228,6 +279,8 @@ export default function AdminMiniAppPage() {
           <LocaleSwitcher dark />
           <button
             type="button"
+            aria-label={t("refresh")}
+            disabled={saving}
             onClick={loadData}
             className="noma-glass-control p-2 rounded-xl text-white transition"
           >
@@ -237,6 +290,7 @@ export default function AdminMiniAppPage() {
       </header>
 
       <main className="max-w-lg mx-auto p-4 space-y-4">
+        {actionError && <p role="alert" className="text-rose-700 text-xs">{actionError}</p>}
         {/* TAB 1: STATISTIKA */}
         {tab === "stats" && (
           <div className="space-y-3 animate-in fade-in">
@@ -344,6 +398,11 @@ export default function AdminMiniAppPage() {
               </button>
             )}
 
+            <div className="flex flex-wrap gap-3 text-xs font-bold underline">
+              <Link href="/admin">Admin paneli</Link>
+              <Link href="/admin/ai-tolovlar">AI obuna to‘lovlari</Link>
+              <Link href="/admin/qaytarish">Qaytarish</Link>
+            </div>
             {/* Recent Orders */}
             {recentOrders.length > 0 && (
               <div className="space-y-2">
@@ -405,14 +464,16 @@ export default function AdminMiniAppPage() {
                     <div className="flex gap-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => handleComplaintStatus(c.id, "investigating")}
+                        disabled={saving || c.status === "investigating"}
+                        onClick={() => updateRecord("/api/complaints", { id: c.id, status: "investigating" })}
                         className="flex-1 py-2 rounded-xl bg-amber-100 text-amber-800 text-xs font-bold"
                       >
                         🔍 {t("reviewComplaint")}
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleComplaintStatus(c.id, "resolved")}
+                        disabled={saving}
+                        onClick={() => updateRecord("/api/complaints", { id: c.id, status: "resolved" })}
                         className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
                       >
                         ✅ {t("resolved")}
@@ -429,6 +490,7 @@ export default function AdminMiniAppPage() {
         {tab === "stores" && (
           <div className="space-y-3 animate-in fade-in">
             <h2 className="text-sm font-black text-primary px-1">{t("allStores")} ({stores.length})</h2>
+            <Link href="/admin?tab=stores" className="text-xs font-bold underline">Do‘konlarni tasdiqlash</Link>
             {stores.map((st) => (
               <div key={st.id} className="bg-white p-4 rounded-2xl border border-border flex items-center justify-between gap-3">
                 <div>
@@ -448,7 +510,8 @@ export default function AdminMiniAppPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleToggleStore(st.id, st.status)}
+                  disabled={saving}
+                  onClick={() => updateRecord("/api/admin/stores", { store_id: st.id, status: st.status === "active" ? "suspended" : "active" })}
                   className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
                     st.status === "active"
                       ? "bg-rose-50 text-rose-700 border border-rose-200"
@@ -476,6 +539,7 @@ export default function AdminMiniAppPage() {
         {tab === "apps" && (
           <div className="space-y-3 animate-in fade-in">
             <h2 className="text-sm font-black text-primary px-1">{t("sellerApplications")} ({applications.length})</h2>
+            <Link href="/admin?tab=applications" className="text-xs font-bold underline">Taklif kodlarini boshqarish</Link>
             {applications.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-border text-center text-xs text-muted-foreground">
                 {t("noApplications")}

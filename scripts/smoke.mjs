@@ -33,10 +33,14 @@ async function runSmoke() {
 
   // 1. Check /api/health
   try {
-    const res = await fetch(`${baseUrl}/api/health`);
+    const res = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(12000) });
     const health = await res.json();
     console.log("Health:", health.status, "DB:", health.db?.ok, "Cron:", Object.keys(health.cron || {}));
-    if (!res.ok || health.status !== "ok") {
+    const workerTime = Date.parse(health.cron?.cron_last_worker?.ran_at);
+    if (!res.ok || health.status !== "ok" ||
+        ["customer", "seller", "admin"].some(role => !health.bots?.[role]?.ok) ||
+        !Number.isFinite(workerTime) || Date.now() - workerTime > 5 * 60_000) {
+      console.error("Check database, bot identities and the last worker run.");
       failures++;
     }
   } catch (err) {
@@ -48,28 +52,31 @@ async function runSmoke() {
   const bots = [
     { name: "customer", token: env.TELEGRAM_CUSTOMER_BOT_TOKEN },
     { name: "seller", token: env.TELEGRAM_SELLER_BOT_TOKEN },
-    { name: "admin", token: env.TELEGRAM_ADMIN_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN },
+    { name: "admin", token: env.TELEGRAM_ADMIN_BOT_TOKEN },
     { name: "payment", token: env.TELEGRAM_PAYMENT_BOT_TOKEN },
   ];
 
   for (const bot of bots) {
     if (!bot.token) {
-      console.warn(`Bot ${bot.name}: token not set, skipping getWebhookInfo`);
+      if (bot.name !== "payment") {
+        console.error(`Bot ${bot.name}: token missing, webhook unverified`);
+        failures++;
+      }
       continue;
     }
     try {
-      const res = await fetch(`https://api.telegram.org/bot${bot.token}/getWebhookInfo`);
+      const res = await fetch(`https://api.telegram.org/bot${bot.token}/getWebhookInfo`, { signal: AbortSignal.timeout(10000) });
       const data = await res.json();
-      if (!data.ok) {
-        console.error(`Bot ${bot.name} getWebhookInfo failed:`, data.description);
+      const expected = `${baseUrl}/api/telegram/${bot.name}/webhook`;
+      const recentError = data.result?.last_error_date * 1000 > Date.now() - 300_000;
+      if (!res.ok || !data.ok || data.result?.url !== expected || recentError) {
+        console.error(`Bot ${bot.name}: webhook unavailable, misconfigured or recently failing`);
         failures++;
       } else {
-        console.log(
-          `Bot ${bot.name}: url=${data.result.url}, pending=${data.result.pending_update_count}, err=${data.result.last_error_message || "none"}`
-        );
+        console.log(`Bot ${bot.name}: webhook matches, pending=${data.result.pending_update_count}`);
       }
-    } catch (err) {
-      console.error(`Bot ${bot.name} error:`, err.message);
+    } catch {
+      console.error(`Bot ${bot.name}: webhook check failed`);
       failures++;
     }
   }

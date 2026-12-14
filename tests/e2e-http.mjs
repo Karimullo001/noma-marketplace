@@ -1,6 +1,6 @@
 import http from "node:http";
 
-const BASE = "http://localhost:3000";
+const BASE = process.env.TEST_BASE_URL || "http://localhost:3000";
 
 async function request(path, options = {}) {
   const url = new URL(path, BASE);
@@ -34,8 +34,9 @@ async function request(path, options = {}) {
 }
 
 async function run() {
-  console.log("=== NOMA Production E2E Verification Suite ===");
+  console.log("=== NOMA HTTP Verification Suite ===");
   const results = [];
+  const offline = process.argv.includes("--offline");
 
   async function check(name, fn) {
     try {
@@ -49,10 +50,19 @@ async function run() {
   }
 
   // 1. Health check
-  await check("GET /api/health returns 200 with all 4 integrations active", async () => {
+  await check(offline ? "Health reports the disconnected local environment" : "Health reports active database and bot integrations", async () => {
     const r = await request("/api/health");
     if (r.status !== 200) throw new Error(`Status ${r.status}`);
     const data = JSON.parse(r.body);
+    if (offline) {
+      if (data.status !== "degraded" || data.db.ok || Object.values(data.bots).some((bot) => bot.configured)) {
+        throw new Error("Expected an isolated local server with no database or bots");
+      }
+      return;
+    }
+    if (data.status !== "ok" || !data.db.ok || Object.values(data.bots).some((bot) => !bot.ok)) {
+      throw new Error("Database or bot unavailable");
+    }
     if (!data.integrations.supabase) throw new Error("supabase is false");
     if (!data.integrations.serviceRole) throw new Error("serviceRole is false");
     if (!data.integrations.telegramBot) throw new Error("telegramBot is false");
@@ -60,12 +70,11 @@ async function run() {
   });
 
   // 2. Public customer pages
-  await check("GET /xaridor returns 200 and renders NOMA luxury theme and banners", async () => {
+  await check("GET /xaridor returns 200 and links to the catalog", async () => {
     const r = await request("/xaridor");
     if (r.status !== 200) throw new Error(`Status ${r.status}`);
     if (!r.body.includes("NOMA")) throw new Error("Missing NOMA brand");
-    if (!r.body.includes("hero-banner.png")) throw new Error("Missing hero-banner.png");
-    if (!r.body.includes("cat-erkaklar.png")) throw new Error("Missing cat-erkaklar.png");
+    if (!r.body.includes("/xaridor/katalog")) throw new Error("Missing catalog link");
   });
 
   await check("GET /xaridor/katalog returns 200 and renders catalog filters", async () => {
@@ -78,7 +87,7 @@ async function run() {
     const r = await request("/xaridor/kirish");
     if (r.status !== 200) throw new Error(`Status ${r.status}`);
     if (!r.body.includes("Hisobingizga kiring")) throw new Error("Missing header");
-    if (!r.body.includes("Google (Gmail) orqali kirish")) throw new Error("Missing Google auth");
+    if (!r.body.includes(offline ? "Veb orqali kirish hozircha mavjud emas." : "Google (Gmail) orqali kirish")) throw new Error("Missing login state");
   });
 
   // 3. Cabinets login entries
@@ -88,11 +97,11 @@ async function run() {
     if (!r.body.includes("Sotuvchi sifatida kirish")) throw new Error("Missing Sotuvchi title");
   });
 
-  await check("GET /admin/kirish returns 200 and enforces Google only", async () => {
+  await check("GET /admin/kirish returns 200 and directs admins to Telegram", async () => {
     const r = await request("/admin/kirish");
     if (r.status !== 200) throw new Error(`Status ${r.status}`);
-    if (!r.body.includes("NOMA Admin Kirishi")) throw new Error("Missing Admin title");
-    if (!r.body.includes("Google orqali kirish")) throw new Error("Missing Google button");
+    if (!r.body.includes("NOMA Admin")) throw new Error("Missing Admin title");
+    if (!r.body.includes(offline ? "Telegram orqali admin kirishi hozircha mavjud emas." : "Telegram Admin Bot")) throw new Error("Missing Telegram entry link");
   });
 
   // 4. Route Guards (Unauthenticated users must be 307 redirected)
@@ -112,21 +121,25 @@ async function run() {
     }
   });
 
-  await check("GET /xaridor/savat redirects unauthenticated user to /xaridor/kirish", async () => {
-    const r = await request("/xaridor/savat");
-    if (r.status !== 307) throw new Error(`Expected 307, got ${r.status}`);
-    if (!r.headers.location?.includes("/xaridor/kirish")) {
-      throw new Error(`Expected redirect to /xaridor/kirish, got ${r.headers.location}`);
-    }
-  });
+  for (const [path, expected] of [["/xaridor/savat", "Savatim"], ["/xaridor/buyurtmalar", "/xaridor/kirish?next=/xaridor/buyurtmalar"]]) {
+    await check(`Guest can open ${path}`, async () => {
+      const r = await request(path);
+      if (r.status !== 200 || !r.body.includes(expected)) throw new Error(`Missing guest view (${r.status})`);
+    });
+  }
 
-  await check("GET /xaridor/buyurtmalar redirects unauthenticated user to /xaridor/kirish", async () => {
-    const r = await request("/xaridor/buyurtmalar");
-    if (r.status !== 307) throw new Error(`Expected 307, got ${r.status}`);
-    if (!r.headers.location?.includes("/xaridor/kirish")) {
-      throw new Error(`Expected redirect to /xaridor/kirish, got ${r.headers.location}`);
-    }
-  });
+  for (const [path, portal] of [["/xaridor/buyurtma", "xaridor"], ["/sotuvchi/ombor", "sotuvchi"], ["/sotuvchi/buyurtmalar", "sotuvchi"], ["/admin/ai-tolovlar", "admin"]]) {
+    await check(`Guest requests for ${path} go to the role login`, async () => {
+      const r = await request(path);
+      if (r.status !== 307 || new URL(r.headers.location, BASE).pathname !== `/${portal}/kirish`) throw new Error(`Unexpected redirect (${r.status})`);
+    });
+  }
+
+  for (const path of ["/api/sotuvchi/mini-app", "/api/admin/mini-app", "/api/xaridor/favorites"]) {
+    await check(`Anonymous GET ${path} requires a session`, async () => {
+      if ((await request(path)).status !== 401) throw new Error("Expected a login requirement");
+    });
+  }
 
   // 5. API Protection
   await check("POST /api/sotuvchi/products returns 401 for unauthenticated caller", async () => {
@@ -158,7 +171,14 @@ async function run() {
     if (r.status !== 401) throw new Error(`Expected 401, got ${r.status}`);
   });
 
-  await check("POST /api/admin/stores returns 401 for unauthenticated caller", async () => {
+  await check("Bank transfer actions require a signed-in account", async () => {
+    const result = await request("/api/orders/11111111-1111-4111-8111-111111111111/transfer", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: { action: "approve" },
+    });
+    if (result.status !== 401) throw new Error(`Expected 401, got ${result.status}`);
+  });
+
+  await check("PATCH /api/admin/stores returns 401 for unauthenticated caller", async () => {
     const r = await request("/api/admin/stores", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

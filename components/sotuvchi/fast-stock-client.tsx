@@ -1,46 +1,45 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Minus, Plus, Check } from "lucide-react";
 import type { Product, ProductVariant } from "@/types/database";
 
 export function FastStockClient({ products }: { products: Product[] }) {
-  const [variantsMap, setVariantsMap] = useState<Record<string, number>>(() => {
-    const initial: Record<string, number> = {};
-    for (const p of products) {
-      for (const v of p.variants || []) {
-        initial[v.id] = v.stock_quantity;
-      }
-    }
-    return initial;
-  });
+  const [variantsMap, setVariantsMap] = useState<Record<string, number>>({});
+  const [drafts, setDrafts] = useState<Record<string, string | undefined>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
 
   const updateStock = async (variant: ProductVariant, nextQty: number) => {
-    const clamped = Math.max(0, nextQty);
-    setVariantsMap((prev) => ({ ...prev, [variant.id]: clamped }));
+    if (inFlight.current || !Number.isInteger(nextQty) || nextQty < 0 || nextQty > 100000) return;
+    const previous = variantsMap[variant.id] ?? variant.stock_quantity;
+    setDrafts((prev) => ({ ...prev, [variant.id]: undefined }));
+    if (nextQty === previous) return;
+    inFlight.current = true;
     setSavingId(variant.id);
+    setSavedId(null);
     setError(null);
     try {
       const res = await fetch("/api/sotuvchi/stock", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ variant_id: variant.id, stock_quantity: clamped }),
+        body: JSON.stringify({ variant_id: variant.id, stock_quantity: nextQty, expected_quantity: previous }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json();
+      if ((res.ok || res.status === 409) && Number.isInteger(data.variant?.stock_quantity)) {
+        setVariantsMap((prev) => ({ ...prev, [variant.id]: data.variant.stock_quantity }));
+      }
       if (!res.ok) {
-        setVariantsMap((prev) => ({ ...prev, [variant.id]: variant.stock_quantity }));
-        setError(data.error || "Ombor qoldig'i saqlanmadi.");
+        setError(data.error || "Ombor qoldig‘i saqlanmadi.");
         return;
       }
       setSavedId(variant.id);
-      setTimeout(() => setSavedId((curr) => (curr === variant.id ? null : curr)), 1500);
     } catch {
-      setVariantsMap((prev) => ({ ...prev, [variant.id]: variant.stock_quantity }));
       setError("Server bilan aloqa uzildi. Qoldiq saqlanmadi.");
     } finally {
+      inFlight.current = false;
       setSavingId(null);
     }
   };
@@ -108,7 +107,7 @@ export function FastStockClient({ products }: { products: Product[] }) {
                     <div className="flex items-center gap-1 shrink-0 bg-white p-1 rounded-xl border border-border shadow-2xs">
                       <button
                         type="button"
-                        disabled={isSaving || qty <= 0}
+                        disabled={savingId !== null || qty <= 0}
                         onClick={() => updateStock(v, qty - 1)}
                         className="w-10 h-10 rounded-lg bg-muted/60 hover:bg-muted active:scale-95 disabled:opacity-30 flex items-center justify-center font-bold text-primary transition"
                         aria-label="1 ta kamaytirish"
@@ -118,13 +117,27 @@ export function FastStockClient({ products }: { products: Product[] }) {
                       <input
                         type="number"
                         min={0}
-                        value={qty}
-                        onChange={(e) => updateStock(v, Math.max(0, parseInt(e.target.value) || 0))}
+                        max={100000}
+                        aria-label={`${p.name}, ${v.size}, ${v.color}`}
+                        disabled={savingId !== null}
+                        value={drafts[v.id] ?? qty}
+                        onChange={event => setDrafts(prev => ({ ...prev, [v.id]: event.target.value }))}
+                        onKeyDown={event => {
+                          if (event.key === "Enter") event.currentTarget.blur();
+                        }}
+                        onBlur={event => {
+                          const field = event.currentTarget;
+                          if (!field.value || !field.validity.valid) {
+                            setDrafts(prev => ({ ...prev, [v.id]: undefined }));
+                            return;
+                          }
+                          void updateStock(v, Number(field.value));
+                        }}
                         className="w-12 h-10 border-0 bg-transparent text-center text-sm font-black text-primary focus:ring-0 p-0"
                       />
                       <button
                         type="button"
-                        disabled={isSaving}
+                        disabled={savingId !== null || qty >= 100000}
                         onClick={() => updateStock(v, qty + 1)}
                         className="w-10 h-10 rounded-lg bg-primary hover:bg-primary-800 active:scale-95 text-white flex items-center justify-center font-bold transition shadow-xs"
                         aria-label="1 ta qo'shish"
@@ -141,6 +154,7 @@ export function FastStockClient({ products }: { products: Product[] }) {
                     </span>
                     <button
                       type="button"
+                      disabled={savingId !== null || qty > 99999}
                       onClick={() => updateStock(v, qty + 1)}
                       className="px-2.5 py-1 rounded-lg bg-white border border-border text-xs font-semibold text-primary hover:border-accent active:scale-95 transition"
                     >
@@ -148,6 +162,7 @@ export function FastStockClient({ products }: { products: Product[] }) {
                     </button>
                     <button
                       type="button"
+                      disabled={savingId !== null || qty > 99995}
                       onClick={() => updateStock(v, qty + 5)}
                       className="px-2.5 py-1 rounded-lg bg-white border border-border text-xs font-semibold text-primary hover:border-accent active:scale-95 transition"
                     >
@@ -155,6 +170,7 @@ export function FastStockClient({ products }: { products: Product[] }) {
                     </button>
                     <button
                       type="button"
+                      disabled={savingId !== null || qty > 99990}
                       onClick={() => updateStock(v, qty + 10)}
                       className="px-2.5 py-1 rounded-lg bg-white border border-border text-xs font-semibold text-primary hover:border-accent active:scale-95 transition"
                     >
@@ -162,7 +178,7 @@ export function FastStockClient({ products }: { products: Product[] }) {
                     </button>
                     <button
                       type="button"
-                      disabled={qty === 0}
+                      disabled={savingId !== null || qty === 0}
                       onClick={() => updateStock(v, 0)}
                       className="ml-auto px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold hover:bg-rose-100 active:scale-95 disabled:opacity-40 transition"
                     >

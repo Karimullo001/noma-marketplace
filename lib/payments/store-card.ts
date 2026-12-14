@@ -1,8 +1,12 @@
 import { computeBlindIndex, decryptSensitive, encryptSensitive } from "@/lib/crypto";
 
+import { transferLink } from "@/lib/payments/transfer";
+
 export interface StorePaymentCard {
   cardNumber: string;
   cardHolderName: string;
+  clickUrl?: string;
+  paymeUrl?: string;
 }
 
 /** Strip internal encrypted card fields before returning store data to a client. */
@@ -23,7 +27,14 @@ export function normalizeStoreCardNumber(value: string): string {
   return value.replace(/\D/g, "");
 }
 
-export function encryptStorePaymentCard(cardNumberInput: string, cardHolderNameInput: string) {
+export function mergeStoreRecipientLinks(
+  number: string, input: { click_url?: string; payme_url?: string }, previous: StorePaymentCard | null
+) {
+  const sameCard = previous?.cardNumber === normalizeStoreCardNumber(number) ? previous : null;
+  return { clickUrl: input.click_url ?? sameCard?.clickUrl, paymeUrl: input.payme_url ?? sameCard?.paymeUrl };
+}
+
+export function encryptStorePaymentCard(cardNumberInput: string, cardHolderNameInput: string, clickUrl?: string, paymeUrl?: string) {
   const cardNumber = normalizeStoreCardNumber(cardNumberInput);
   const cardHolderName = cardHolderNameInput.trim().replace(/\s+/g, " ");
 
@@ -34,7 +45,7 @@ export function encryptStorePaymentCard(cardNumberInput: string, cardHolderNameI
     throw new Error("Karta egasining F.I.Sh. kamida 3 ta belgidan iborat bo'lishi kerak.");
   }
 
-  const encrypted = encryptSensitive(JSON.stringify({ version: 1, cardNumber, cardHolderName }));
+  const encrypted = encryptSensitive(JSON.stringify({ version: 1, cardNumber, cardHolderName, clickUrl: transferLink("click", clickUrl), paymeUrl: transferLink("payme", paymeUrl) }));
   return {
     card_encrypted: encrypted.ciphertext,
     card_key_version: encrypted.keyVersion,
@@ -53,10 +64,13 @@ export function decryptStorePaymentCard(
     const cardNumber = typeof parsed.cardNumber === "string" ? normalizeStoreCardNumber(parsed.cardNumber) : "";
     const cardHolderName = typeof parsed.cardHolderName === "string" ? parsed.cardHolderName.trim() : "";
     if (!/^\d{16}$/.test(cardNumber)) return null;
-    return { cardNumber, cardHolderName };
+    return { cardNumber, cardHolderName,
+      clickUrl: transferLink("click", parsed.clickUrl) ?? undefined,
+      paymeUrl: transferLink("payme", parsed.paymeUrl) ?? undefined,
+    };
   } catch {
     const cardNumber = normalizeStoreCardNumber(plaintext);
     if (!/^\d{16}$/.test(cardNumber)) return null;
-    return { cardNumber, cardHolderName: "" };
+    return { cardNumber, cardHolderName: "", clickUrl: undefined, paymeUrl: undefined };
   }
 }

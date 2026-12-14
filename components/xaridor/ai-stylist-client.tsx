@@ -7,18 +7,18 @@ import {
   Sparkles,
   Wand2,
   AlertCircle,
-  Check,
   CreditCard,
-  Copy,
 
   ArrowRight,
   RefreshCw,
   Lightbulb,
 } from "lucide-react";
+import { getBuyerProductPath, buyerSubscriptionsPath } from "@/lib/commerce/buyer-access";
 import { formatPrice } from "@/lib/utils";
 
 interface MatchedProduct {
   id: string;
+  slug: string;
   title: string;
   price: number;
   category: string;
@@ -48,41 +48,22 @@ export function AiStylistClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [look, setLook] = useState<LookResult | null>(null);
-  const [remainingTrials, setRemainingTrials] = useState<number>(5);
+  const [remainingTrials, setRemainingTrials] = useState<number | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [requireAuth, setRequireAuth] = useState(false);
-  const [copiedCard, setCopiedCard] = useState(false);
-  const [guestId, setGuestId] = useState<string>("");
-
-
-  // Fetch actual usage count from server on mount
   useEffect(() => {
-    let id = localStorage.getItem("noma_ai_guest_id");
-    if (!id) {
-      id = "gst_" + Math.random().toString(36).substring(2, 12);
-      localStorage.setItem("noma_ai_guest_id", id);
-    }
-    setGuestId(id);
-
-    // Load real usage from server
-    (async () => {
-      try {
-        const res = await fetch("/api/xaridor/ai-look/usage");
-        if (res.ok) {
-          const data = await res.json();
-          if (typeof data.remainingTrials === "number") {
-            setRemainingTrials(data.remainingTrials);
-          }
-        }
-      } catch {
-        // Silently fail — will show default 5
-      } finally {
-
-      }
-    })();
+    const controller = new AbortController();
+    fetch("/api/xaridor/ai-look/usage", { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) return;
+        const data = await response.json();
+        setRemainingTrials(current => current ?? data.remainingTrials + data.monthlyRemaining + data.packRemaining);
+      }).catch(() => {});
+    return () => controller.abort();
   }, []);
 
   const handleGenerate = async (customPrompt?: string) => {
+    if (loading) return;
     const textToUse = (customPrompt || prompt).trim();
     if (!textToUse) {
       setError("Iltimos, o'zingiz xohlagan stil haqida yozing yoki quyidagi tayyor namunalardan tanlang.");
@@ -100,7 +81,6 @@ export function AiStylistClient() {
         body: JSON.stringify({
           prompt: textToUse,
           gender: gender === "Barchasi" ? undefined : gender,
-          guestId,
         }),
       });
 
@@ -120,19 +100,13 @@ export function AiStylistClient() {
 
       setLook(data.look);
       if (typeof data.remainingTrials === "number") {
-        setRemainingTrials(data.remainingTrials);
+        setRemainingTrials(data.remainingTrials + (data.monthlyRemaining || 0) + (data.packRemaining || 0));
       }
     } catch {
       setError("Tarmoq xatoligi yuz berdi. Iltimos, qaytadan urinib ko'ring.");
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleCopyCard = () => {
-    navigator.clipboard.writeText("5614 6803 0152 3011");
-    setCopiedCard(true);
-    setTimeout(() => setCopiedCard(false), 2500);
   };
 
   return (
@@ -152,7 +126,7 @@ export function AiStylistClient() {
           </p>
           <div className="pt-2 flex items-center gap-2 text-xs text-zinc-400">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>5 ta bepul imkoniyat mavjud • Hozirda qoldi: <strong className="text-emerald-400 font-bold">{remainingTrials} ta</strong></span>
+            <span>Qolgan looklar: <strong className="text-emerald-400 font-bold">{remainingTrials ?? "…"} ta</strong></span>
           </div>
         </div>
         <div className="absolute -right-8 -bottom-8 w-64 h-64 bg-accent-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -203,6 +177,7 @@ export function AiStylistClient() {
             {PRESET_STYLES.map((preset) => (
               <button
                 key={preset.label}
+                disabled={loading}
                 type="button"
                 onClick={() => {
                   setPrompt(preset.prompt);
@@ -318,7 +293,7 @@ export function AiStylistClient() {
                       {formatPrice(item.price)}
                     </span>
                     <Link
-                      href={`/xaridor/mahsulot/${item.id}`}
+                      href={getBuyerProductPath(item.slug)}
                       className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition inline-flex items-center gap-1"
                     >
                       <span>Ko&apos;rish</span>
@@ -357,46 +332,15 @@ export function AiStylistClient() {
               </div>
               <h3 className="text-xl font-black text-primary">Bepul imkoniyatlar yakunlandi</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Siz 5 ta bepul AI Look imkoniyatidan to&apos;liq foydalandingiz. Keyingi professional obrazlar uchun to&apos;lov: <strong>5,000 so&apos;m</strong>.
+                Mavjud looklar tugadi. Obunalaringiz va qo‘shimcha paketlarni tekshiring.
               </p>
             </div>
-
-            <div className="p-4 rounded-2xl bg-zinc-50 border border-border space-y-2 text-center">
-              <span className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                To&apos;lov uchun karta:
-              </span>
-              <div className="flex items-center justify-center gap-2">
-                <code className="text-base sm:text-lg font-black tracking-wider text-primary">
-                  5614 6803 0152 3011
-                </code>
-                <button
-                  type="button"
-                  onClick={handleCopyCard}
-                  className="p-1.5 rounded-lg border border-border hover:bg-white text-muted-foreground transition"
-                  title="Nusxa olish"
-                >
-                  {copiedCard ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                </button>
-              </div>
-              {copiedCard && (
-                <span className="text-[11px] text-emerald-600 font-semibold block animate-in fade-in">
-                  Karta raqami nusxalandi!
-                </span>
-              )}
-              <span className="text-[11px] text-zinc-500 block">NOMA Market • Uzcard / Humo</span>
-            </div>
-
             <div className="space-y-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPaymentModal(false);
-                  alert("To'lovingiz qabul qilingandan so'ng, qo'shimcha imkoniyatlar ochiladi. Chekni admin botimizga yuborishingiz mumkin.");
-                }}
-                className="w-full py-3.5 rounded-2xl bg-accent-600 hover:bg-accent-700 text-white font-bold text-xs transition"
+              <Link href={buyerSubscriptionsPath}
+                className="block text-center w-full py-3.5 rounded-2xl bg-accent-600 hover:bg-accent-700 text-white font-bold text-xs transition"
               >
-                To&apos;lov qildim (Tasdiqlash)
-              </button>
+                Obunalar
+              </Link>
               <button
                 type="button"
                 onClick={() => setShowPaymentModal(false)}

@@ -1,20 +1,27 @@
 import { NextResponse } from "next/server";
 import { APP_CONFIG, getAuthProviderStatus, isServiceRoleConfigured, isTelegramConfigured } from "@/lib/config";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { getBotToken, type BotType } from "@/lib/telegram/config";
+import { TELEGRAM_CONFIG, getBotToken, type BotType } from "@/lib/telegram/config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-async function checkBotGetMe(botType: BotType): Promise<{ configured: boolean; ok: boolean }> {
+async function checkBotGetMe(botType: BotType) {
   const token = getBotToken(botType);
   if (!token) return { configured: false, ok: false };
   try {
-    const res = await fetch(`https://api.telegram.org/bot${token}/getMe`, {
-      signal: AbortSignal.timeout(4000),
-    });
-    const data = (await res.json()) as { ok?: boolean };
-    return { configured: true, ok: Boolean(data.ok) };
+    const query = async (method: string) => {
+      const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        cache: "no-store", signal: AbortSignal.timeout(5000),
+      });
+      return res.json();
+    };
+    const [identity, hook] = await Promise.all([query("getMe"), query("getWebhookInfo")]);
+    const webhook = hook.ok && hook.result?.url === new URL(`/api/telegram/${botType}/webhook`, TELEGRAM_CONFIG.siteUrl).href;
+    const recentError = Number(hook.result?.last_error_date) * 1000 > Date.now() - 300000;
+    const username = TELEGRAM_CONFIG[(botType + "BotUsername") as keyof typeof TELEGRAM_CONFIG];
+    const matched = Boolean(identity.ok && identity.result?.username?.toLowerCase() === String(username).toLowerCase());
+    return { configured: true, ok: matched && webhook && !recentError, matched, webhook, recentError, pending: hook.result?.pending_update_count };
   } catch {
     return { configured: true, ok: false };
   }
@@ -22,11 +29,13 @@ async function checkBotGetMe(botType: BotType): Promise<{ configured: boolean; o
 
 export async function GET() {
   const auth = getAuthProviderStatus();
-  const admin = createAdminSupabaseClient();
+  const admin = createAdminSupabaseClient(true);
 
   let dbOk = false;
   let oldestOutboxAgeSec: number | null = null;
-  let failedJobsCount = 0;
+  let failedJobsCount: number | null = null;
+  let pendingOutboxCount: number | null = null;
+  let metricsOk = false;
   const cronTimes: Record<string, unknown> = {};
 
   if (admin) {
@@ -35,7 +44,7 @@ export async function GET() {
         admin.from("profiles").select("id").limit(1),
         admin
           .from("notifications_outbox")
-          .select("created_at")
+          .select("created_at", { count: "exact" })
           .in("status", ["pending", "failed"])
           .order("created_at", { ascending: true })
           .limit(1),
@@ -50,13 +59,15 @@ export async function GET() {
       ]);
 
       dbOk = !dbPing.error;
+      metricsOk = !(outboxRes.error || jobsRes.error || cronRes.error);
+      pendingOutboxCount = outboxRes.count ?? null;
       if (outboxRes.data?.[0]?.created_at) {
         oldestOutboxAgeSec = Math.max(
           0,
           Math.floor((Date.now() - new Date(outboxRes.data[0].created_at).getTime()) / 1000)
         );
       }
-      failedJobsCount = jobsRes.count ?? 0;
+      failedJobsCount = jobsRes.count ?? null;
       if (cronRes.data) {
         for (const row of cronRes.data) {
           cronTimes[row.key] = row.value;
@@ -74,13 +85,13 @@ export async function GET() {
   ]);
 
   return NextResponse.json({
-    status: dbOk ? "ok" : "degraded",
+    status: dbOk && metricsOk && customerBot.ok && sellerBot.ok && adminBot.ok ? "ok" : "degraded",
     app: APP_CONFIG.brandName,
     city: APP_CONFIG.defaultCity,
     currency: APP_CONFIG.currency,
     timezone: APP_CONFIG.timezone,
     db: { ok: dbOk },
-    outbox: { oldestPendingAgeSec: oldestOutboxAgeSec },
+    outbox: { pendingCount: pendingOutboxCount, oldestPendingAgeSec: oldestOutboxAgeSec },
     jobs: { failedOrDeadCount: failedJobsCount },
     cron: cronTimes,
     bots: { customer: customerBot, seller: sellerBot, admin: adminBot },
@@ -92,5 +103,5 @@ export async function GET() {
       appleAuth: auth.apple,
       smsAuth: auth.sms,
     },
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

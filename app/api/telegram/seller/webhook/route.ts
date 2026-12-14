@@ -1,17 +1,37 @@
+import { getTelegramMiniAppUrl } from "@/lib/telegram/mini-app-links";
 import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
-import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
+import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText, escapeHtml } from "@/lib/telegram/client";
 import { hashTelegramLinkCode } from "@/lib/telegram/crypto";
 import { claimProcessedUpdate, failProcessedUpdate, completeProcessedResponse } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { enqueueTelegramNotification } from "@/lib/telegram/outbox";
 import { logEvent, hashForLog } from "@/lib/logger";
-import { ORDER_STATUS_UZ } from "@/lib/utils";
+import { ORDER_STATUS_UZ, fulfillmentLabel } from "@/lib/utils";
 import type { TelegramUpdate, InlineKeyboardMarkup } from "@/lib/telegram/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+function sellerPanelButton() {
+  return { text: "🏪 Sotuvchi kabinetini ochish", web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/sotuvchi/tg` } };
+}
+
+const sellerDestinations = {
+  stock: "📦 Ombor",
+  orders: "🧾 Buyurtmalar",
+  analytics: "📊 Sotuv tahlili",
+} as const;
+
+type SellerDestination = keyof typeof sellerDestinations;
+
+function sellerSectionButton(section: SellerDestination) {
+  return {
+    text: sellerDestinations[section],
+    web_app: { url: getTelegramMiniAppUrl(TELEGRAM_CONFIG.siteUrl, "seller", section) },
+  };
+}
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
@@ -21,20 +41,28 @@ export async function POST(req: NextRequest) {
       return completeProcessedResponse("seller", updateId, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
     }
 
-    const update: TelegramUpdate = await req.json();
+    const update: TelegramUpdate | null = await req.json().catch(() => null);
+    if (!update || !Number.isSafeInteger(update.update_id) || update.update_id < 0) {
+      return NextResponse.json({ error: "Invalid update ID" }, { status: 400 });
+    }
+    if (!(await claimProcessedUpdate("seller", update.update_id))) {
+      return NextResponse.json({ ok: true, duplicate: true });
+    }
     updateId = update.update_id;
-    if (typeof update.update_id === "number") {
-      const claimed = await claimProcessedUpdate("seller", update.update_id);
-      if (!claimed) {
-        return NextResponse.json({ ok: true, duplicate: true });
-      }
+
+    // Marketplace bots handle personal account and order data only in private chats.
+    const incoming = update.callback_query?.message ?? update.message;
+    const sender = update.callback_query?.from ?? update.message?.from;
+    if (!incoming || incoming.chat?.type !== "private" || !sender || String(incoming.chat.id) !== String(sender.id)) {
+      if (update.callback_query) await answerTelegramCallbackQuery("seller", update.callback_query.id);
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true, ignored: true }));
     }
 
     // 1. Handle Callback Queries (e.g., Qabul qilish, Rad etish, Status o'zgartirish)
     if (update.callback_query) {
       const cb = update.callback_query;
       const chatId = cb.message?.chat.id || cb.from.id;
-      if (!claimCallbackTap(chatId, cb.message?.message_id, cb.data)) {
+      if (!(await claimCallbackTap("seller", updateId, chatId, cb.message?.message_id, cb.data))) {
         await answerTelegramCallbackQuery("seller", cb.id);
         return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true, debounced: true }));
       }
@@ -57,7 +85,6 @@ export async function POST(req: NextRequest) {
     const chatId = message.chat.id;
     const from = message.from;
     const text = message.text.trim();
-    const siteUrl = TELEGRAM_CONFIG.siteUrl;
 
     if (text.startsWith("/start")) {
       const parts = text.split(" ");
@@ -79,24 +106,24 @@ export async function POST(req: NextRequest) {
       return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
     }
 
+    if (text === "/buyurtmalar" || text === "/tahlil") {
+      await handleSellerStatus(chatId, from?.id, text === "/buyurtmalar" ? "orders" : "analytics");
+      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
+    }
+
     if (text === "/yordam") {
       await sendTelegramMessage("seller", chatId, {
-        text: `🏪 <b>NOMA Sotuvchi Boti Yordam</b>\n\n` +
-          `• <b>Yangi buyurtmalar:</b> Har safar xaridor sizning do'koningizdan kiyim buyurtma qilganda, ushbu bot orqali darhol to'liq ma'lumot va inline tugmalar olasiz.\n` +
-          `• <b>Buyruqlar:</b>\n` +
-          `  /ombor — Kam qolgan tovarlar ro'yxati\n` +
-          `  /yordam — Qo'llanma\n\n` +
-          `Do'kon kabinetingiz: <a href="${siteUrl}/sotuvchi">${siteUrl}/sotuvchi</a>`,
-        disable_web_page_preview: true,
+        text: "Sotuvchi buyruqlari\n/ombor — kam qolgan mahsulotlar\n/buyurtmalar — buyurtmalar\n/tahlil — sotuv tahlili",
+        reply_markup: { inline_keyboard: [[sellerPanelButton()]] },
       });
-      return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
+    return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
     }
 
     return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: true }));
   } catch (err: unknown) {
     if (updateId !== undefined) await failProcessedUpdate("seller", updateId, err instanceof Error ? err.message : "Webhook handler failed");
     console.error("[Telegram Seller Webhook] Error:", err);
-    return completeProcessedResponse("seller", updateId, NextResponse.json({ ok: false, error: "Internal error" }, { status: 503 }));
+    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 503 });
   }
 }
 
@@ -147,17 +174,12 @@ async function handleSellerLinking(
 
   await sendTelegramMessage("seller", chatId, {
     text: `🎉 <b>Do'koningiz muvaffaqiyatli ulandi!</b>\n\n` +
-      `Do'kon: <b>${result.store_name || "NOMA Do'koni"}</b>\n` +
-      `Sotuvchi: <b>${result.full_name}</b>\n\n` +
+      `Do'kon: <b>${escapeHtml(result.store_name || "NOMA Do'koni")}</b>\n` +
+      `Sotuvchi: <b>${escapeHtml(result.full_name || "Sotuvchi")}</b>\n\n` +
       `Endi barcha yangi buyurtmalar, to'lovlar va ombor qoldiqlari haqida shu yerda tezkor xabar olasiz!`,
     reply_markup: {
       inline_keyboard: [
-        [
-          {
-            text: "🏪 Sotuvchi kabinetini ochish",
-            url: `${TELEGRAM_CONFIG.siteUrl}/sotuvchi`,
-          },
-        ],
+        [sellerPanelButton()],
         [
           {
             text: "📦 Ombor qoldig'ini tekshirish",
@@ -172,29 +194,44 @@ async function handleSellerLinking(
 /**
  * Checks seller status and replies with welcome or instructions.
  */
-async function handleSellerStatus(chatId: string | number, telegramId?: number) {
+async function handleSellerStatus(chatId: string | number, telegramId?: number, destination?: SellerDestination) {
   if (!telegramId) return;
 
   const admin = createAdminSupabaseClient();
-  if (!admin) return;
+  if (!admin) throw new Error("Seller status unavailable");
 
-  const { data: profile } = await admin
+  const { data: profile, error } = await admin
     .from("profiles")
-    .select("id, full_name, role, store:stores(*)")
+    .select("id, full_name, role, is_suspended, store:stores(name)")
     .eq("telegram_id", telegramId.toString())
-    .single();
+    .maybeSingle();
 
-  if (profile && profile.role === "seller") {
-    const storeObj = Array.isArray(profile.store) ? profile.store[0] : profile.store;
-    const storeName = storeObj?.name || "Do'koningiz";
+  if (error) throw new Error("Seller status lookup failed");
+  if (profile?.is_suspended) {
+    await sendTelegramMessage("seller", chatId, { text: "Hisobingiz vaqtincha bloklangan." });
+    return;
+  }
+
+  const store = Array.isArray(profile?.store) ? profile.store[0] : profile?.store;
+  if (profile?.role === "seller" && store) {
+    if (destination) {
+      await sendTelegramMessage("seller", chatId, {
+        text: sellerDestinations[destination],
+        reply_markup: { inline_keyboard: [[sellerSectionButton(destination)]] },
+      });
+      return;
+    }
+    const storeName = store.name || "Do‘koningiz";
 
     await sendTelegramMessage("seller", chatId, {
-      text: `Assalomu alaykum, <b>${profile.full_name}</b>! 🏪\n\n` +
-        `Sizning <b>${storeName}</b> do'koningiz NOMA tizimiga ulangan.\n\n` +
+      text: `Assalomu alaykum, <b>${escapeHtml(profile.full_name)}</b>! 🏪\n\n` +
+        `Sizning <b>${escapeHtml(storeName)}</b> do'koningiz NOMA tizimiga ulangan.\n\n` +
         `Yangi buyurtmalar kelishi bilan ushbu bot sizga xabar beradi.`,
       reply_markup: {
         inline_keyboard: [
-          [{ text: "🏪 Sotuvchi panelini ochish", web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/sotuvchi/tg` } }],
+          [sellerPanelButton()],
+          [sellerSectionButton("orders"), sellerSectionButton("stock")],
+          [sellerSectionButton("analytics")],
         ],
       },
     });
@@ -215,32 +252,42 @@ async function handleSellerStatus(chatId: string | number, telegramId?: number) 
 async function handleSellerLowStock(chatId: string | number, telegramId?: number) {
   if (!telegramId) return;
   const admin = createAdminSupabaseClient();
-  if (!admin) return;
+  if (!admin) throw new Error("Seller inventory unavailable");
 
-  const { data: profile } = await admin
+  const { data: profile, error } = await admin
     .from("profiles")
-    .select("id, store:stores(id, name)")
+    .select("id, role, is_suspended, store:stores(id, name)")
     .eq("telegram_id", telegramId.toString())
-    .single();
+    .maybeSingle();
 
-  const storeObj = profile ? (Array.isArray(profile.store) ? profile.store[0] : profile.store) : null;
+  if (error) throw new Error("Seller inventory profile lookup failed");
+  if (profile?.is_suspended) {
+    await sendTelegramMessage("seller", chatId, { text: "Hisobingiz vaqtincha bloklangan." });
+    return;
+  }
+
+  const storeObj = profile?.role === "seller" ? (Array.isArray(profile.store) ? profile.store[0] : profile.store) : null;
   if (!storeObj) {
     await sendTelegramMessage("seller", chatId, { text: "Sizga biriktirilgan faol do'kon topilmadi." });
     return;
   }
 
   // Find products of this store with low stock variants (<= 3)
-  const { data: variants } = await admin
+  const { data: variants, error: variantsError } = await admin
     .from("product_variants")
     .select("id, size, color, stock_quantity, product:products!inner(name, store_id)")
     .eq("product.store_id", storeObj.id)
+    .eq("product.is_archived", false)
+    .eq("active", true)
     .lte("stock_quantity", 3)
     .order("stock_quantity", { ascending: true })
     .limit(10);
 
+  if (variantsError) throw new Error("Seller stock lookup failed");
   if (!variants || variants.length === 0) {
     await sendTelegramMessage("seller", chatId, {
-      text: `✅ <b>Omboringizda barcha tovarlar yetarli miqdorda mavjud!</b>\n\nDo'kon: ${storeObj.name}`,
+      text: `✅ <b>Omboringizda barcha tovarlar yetarli miqdorda mavjud!</b>\n\nDo'kon: ${escapeHtml(storeObj.name)}`,
+      reply_markup: { inline_keyboard: [[sellerSectionButton("stock")]] },
     });
     return;
   }
@@ -250,7 +297,7 @@ async function handleSellerLowStock(chatId: string | number, telegramId?: number
     const prod = v.product as unknown as { name?: string };
     const pName = prod?.name || "Mahsulot";
     const statusLabel = v.stock_quantity === 0 ? "❌ Tugagan (0 dona)" : `⚠️ Qoldi: ${v.stock_quantity} dona`;
-    text += `• <b>${pName}</b> (${v.size} / ${v.color})\n  Holati: ${statusLabel}\n\n`;
+    text += `• <b>${escapeHtml(pName)}</b> (${escapeHtml(v.size)} / ${escapeHtml(v.color)})\n  Holati: ${statusLabel}\n\n`;
   }
 
   await sendTelegramMessage("seller", chatId, {
@@ -260,7 +307,7 @@ async function handleSellerLowStock(chatId: string | number, telegramId?: number
         [
           {
             text: "⚡ Omborni tezkor yangilash",
-            url: `${TELEGRAM_CONFIG.siteUrl}/sotuvchi/ombor`,
+            web_app: { url: getTelegramMiniAppUrl(TELEGRAM_CONFIG.siteUrl, "seller", "stock") },
           },
         ],
       ],
@@ -290,13 +337,13 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
 
   // Pattern: order_status:<orderId>:<newStatus>
   if (data.startsWith("order_status:")) {
-    const [, orderId, newStatus] = data.split(":");
+    const [, orderId, requestedStatus] = data.split(":");
 
     // Parallel fetch order and seller profile for low latency
     const [{ data: order }, { data: sellerProfile }] = await Promise.all([
       admin
         .from("orders")
-        .select("id, order_number, status, total_amount, customer_id, store:stores!inner(seller_id, name)")
+        .select("id, order_number, status, fulfillment_type, payment_method, total_amount, customer_id, store:stores!inner(seller_id, name)")
         .eq("id", orderId)
         .single(),
       admin
@@ -318,6 +365,17 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
       return;
     }
 
+    // Older notification buttons sent "cancelled" for a pending order.
+    const newStatus = requestedStatus === "cancelled" && order.status === "pending"
+      ? "rejected"
+      : requestedStatus;
+
+    if ((newStatus === "accepted" && order.fulfillment_type === "delivery") || newStatus === "shipped" ||
+        (newStatus === "delivered" && order.fulfillment_type === "pickup")) {
+      await answerTelegramCallbackQuery("seller", cb.id, "Buyurtmalar bo‘limida ma’lumotlarni kiriting.", true);
+      await sendTelegramMessage("seller", chatId, {text: "Buyurtmani davom ettiring", reply_markup: {inline_keyboard: [[sellerSectionButton("orders")]]}});
+      return;
+    }
     // Call transition_order_status RPC
     const { data: transResult, error: transErr } = await admin.rpc("transition_order_status", {
       p_order_id: orderId,
@@ -331,7 +389,11 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
       return;
     }
 
-    await answerTelegramCallbackQuery("seller", cb.id, `Buyurtma holati "${ORDER_STATUS_UZ[newStatus as keyof typeof ORDER_STATUS_UZ] || newStatus}" ga o'zgartirildi.`);
+    if (transResult.changed === false) {
+      await answerTelegramCallbackQuery("seller", cb.id, "Buyurtma holati avval yangilangan.");
+      return;
+    }
+    await answerTelegramCallbackQuery("seller", cb.id, `Buyurtma holati "${fulfillmentLabel(newStatus as keyof typeof ORDER_STATUS_UZ, order.fulfillment_type) || newStatus}" ga o'zgartirildi.`);
 
     // Build updated message with next actions
     let nextMarkup: InlineKeyboardMarkup | undefined;
@@ -345,14 +407,14 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
     } else if (newStatus === "preparing") {
       nextMarkup = {
         inline_keyboard: [
-          [{ text: "✅ Buyurtma tayyor", callback_data: `order_status:${orderId}:ready` }],
+          [{ text: order.fulfillment_type === "pickup" ? "✅ Olib ketishga tayyor" : "✅ Buyurtma tayyor", callback_data: `order_status:${orderId}:ready` }],
           [{ text: "❌ Bekor qilish", callback_data: `order_status:${orderId}:cancelled` }],
         ],
       };
     } else if (newStatus === "ready") {
       nextMarkup = {
         inline_keyboard: [
-          [{ text: "🚚 Kuryerga topshirildi", callback_data: `order_status:${orderId}:shipped` }],
+          [sellerSectionButton("orders")],
           [{ text: "❌ Bekor qilish", callback_data: `order_status:${orderId}:cancelled` }],
         ],
       };
@@ -364,8 +426,11 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
       };
     }
 
+    if (newStatus === "delivered" && order.payment_method === "cash_on_delivery") {
+      nextMarkup = { inline_keyboard: [[sellerSectionButton("orders")]] };
+    }
     if (messageId && cb.message?.text) {
-      const updatedText = cb.message.text + `\n\n<b>YANGILANDI:</b> Holati <i>${ORDER_STATUS_UZ[newStatus as keyof typeof ORDER_STATUS_UZ] || newStatus}</i> ga o'zgartirildi.`;
+      const updatedText = escapeHtml(cb.message.text) + `\n\n<b>YANGILANDI:</b> Holati <i>${fulfillmentLabel(newStatus as keyof typeof ORDER_STATUS_UZ, order.fulfillment_type) || newStatus}</i> ga o'zgartirildi.`;
       await editTelegramMessageText("seller", chatId, messageId, updatedText, nextMarkup);
     }
 
@@ -377,19 +442,19 @@ async function handleSellerCallback(cb: { id: string; from: { id: number }; mess
       .single();
 
     if (customerProfile?.telegram_chat_id) {
-      const statusText = ORDER_STATUS_UZ[newStatus as keyof typeof ORDER_STATUS_UZ] || newStatus;
+      const statusText = fulfillmentLabel(newStatus as keyof typeof ORDER_STATUS_UZ, order.fulfillment_type) || newStatus;
       await enqueueTelegramNotification({
         botType: "customer",
         chatId: customerProfile.telegram_chat_id,
         payload: {
           text: `📦 <b>Buyurtmangiz holati yangilandi!</b>\n\n` +
             `Buyurtma raqami: <b>${order.order_number}</b>\n` +
-            `Do'kon: <b>${storeObj?.name || "Do'kon"}</b>\n` +
+            `Do'kon: <b>${escapeHtml(storeObj?.name || "Do'kon")}</b>\n` +
             `Yangi holati: <b>${statusText}</b>\n\n` +
             `Xaridingiz uchun tashakkur!`,
           reply_markup: {
             inline_keyboard: [
-              [{ text: "📦 Buyurtmani ko'rish", web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/xaridor/buyurtmalar` } }],
+              [{ text: "📦 Buyurtmani ko'rish", web_app: { url: getTelegramMiniAppUrl(TELEGRAM_CONFIG.siteUrl, "customer", "orders") } }],
             ],
           },
         },

@@ -3,8 +3,8 @@ import { beforeAll, vi } from "vitest";
 const PRODUCTION_SUPABASE_HOST = "yanwcmsmdwrfunxzvhwi.supabase.co";
 
 beforeAll(() => {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-  if (url.includes(PRODUCTION_SUPABASE_HOST) && process.env.ALLOW_PROD_URL_IN_UNIT_TEST !== "true") {
+  const urls = [process.env.SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_URL];
+  if (urls.some(url => url?.toLowerCase().includes(PRODUCTION_SUPABASE_HOST))) {
     throw new Error(
       `SAFETY GUARD: Tests must NEVER run against production Supabase (${PRODUCTION_SUPABASE_HOST}). Use staging or mocks.`
     );

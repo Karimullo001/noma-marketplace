@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { decryptStorePaymentCard, omitStorePaymentSecrets } from "@/lib/payments/store-card";
+import { readSellerStoreCard } from "@/lib/payments/store-card-access";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export async function GET() {
 
   const { data: categories } = await supabase
     .from("categories")
-    .select("id, name, slug")
+    .select("id, name, slug, parent_id")
     .eq("is_active", true)
     .order("display_order");
 
@@ -32,7 +33,10 @@ export async function GET() {
     });
   }
 
-  const [prodRes, orderRes] = await Promise.all([
+  const admin = createAdminSupabaseClient();
+  if (!admin) return NextResponse.json({ error: "Statistika xizmati ulanmagan" }, { status: 503 });
+
+  const [prodRes, orderRes, analyticsRes] = await Promise.all([
     supabase
       .from("products")
       .select("id, name, base_price, discount_price, images, is_active, is_archived, created_at, variants:product_variants(id, size, color, stock_quantity)")
@@ -40,16 +44,18 @@ export async function GET() {
       .order("created_at", { ascending: false }),
     supabase
       .from("orders")
-      .select("id, order_number, status, total_amount, payment_method, fulfillment_type, customer_name, customer_phone, delivery_city, delivery_address, delivery_notes, created_at, items:order_items(id, product_name, size, color, quantity, unit_price, total_price)")
+      .select("id, order_number, status, total_amount, payment_method, payment_status, transfer_claim:order_transfer_claims!orders_transfer_claim_id_fkey(id,reference,state), fulfillment_type, requires_pickup_code, pickup_expires_at, delivery_fee, customer_name, customer_phone, delivery_city, delivery_address, delivery_notes, created_at, items:order_items(id, product_name, size, color, quantity, unit_price, total_price)")
       .eq("store_id", store.id)
       .order("created_at", { ascending: false })
       .limit(30),
+    admin.rpc("marketplace_order_analytics", { p_store_id: store.id }),
   ]);
 
-  if (prodRes.error || orderRes.error) {
+  if (prodRes.error || orderRes.error || analyticsRes.error || !analyticsRes.data) {
     console.error("[Seller Mini App] Data query failed:", {
       products: prodRes.error?.code || null,
       orders: orderRes.error?.code || null,
+      analytics: analyticsRes.error?.code || null,
     });
     return NextResponse.json(
       { error: "Sotuvchi ma'lumotlarini yuklab bo'lmadi. Sahifani yangilang." },
@@ -59,13 +65,7 @@ export async function GET() {
 
   const products = prodRes.data || [];
   const orders = orderRes.data || [];
-  const storeRow = store as typeof store & {
-    card_encrypted?: string | null;
-    card_key_version?: string | null;
-    card_hash?: string | null;
-  };
-  const storeCard = decryptStorePaymentCard(storeRow.card_encrypted, storeRow.card_key_version);
-  const safeStore = omitStorePaymentSecrets(storeRow);
+  const storeCard = await readSellerStoreCard(guard.ctx.userId, store.id);
 
   let lowStockCount = 0;
   for (const p of products) {
@@ -73,29 +73,13 @@ export async function GET() {
     if (vars.some((v) => v.stock_quantity <= 2)) lowStockCount++;
   }
 
-  const totalRevenue = orders
-    .filter((o) => o.status !== "cancelled" && o.status !== "rejected")
-    .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
-
-  const pendingOrders = orders.filter((o) => o.status === "new" || o.status === "pending").length;
-
-  const dailySeries: Array<{ date: string; label: string; orders: number; revenue: number }> = [];
-  const now = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    const label = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`;
-    const dayOrders = orders.filter((o) => (o.created_at || "").slice(0, 10) === key);
-    const dayRevenue = dayOrders
-      .filter((o) => o.status !== "cancelled" && o.status !== "rejected")
-      .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
-    dailySeries.push({ date: key, label, orders: dayOrders.length, revenue: dayRevenue });
-  }
+  const { totalOrders, pendingOrders, totalRevenue, dailySeries } = analyticsRes.data;
 
   return NextResponse.json({
     store: {
-      ...safeStore,
+      ...store,
+      click_url: storeCard?.clickUrl || "",
+      payme_url: storeCard?.paymeUrl || "",
       payment_card_number: storeCard?.cardNumber || "",
       payment_card_holder_name: storeCard?.cardHolderName || "",
     },
@@ -104,7 +88,7 @@ export async function GET() {
     orders,
     dailySeries,
     stats: {
-      totalOrders: orders.length,
+      totalOrders,
       pendingOrders,
       totalRevenue,
       activeProducts: products.filter((p) => p.is_active && !p.is_archived).length,

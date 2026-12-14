@@ -1,5 +1,5 @@
 /**
- * MVP order payments: cash or card at hand-over.
+ * MVP order payments: cash at hand-over or a seller-confirmed card transfer.
  * Click/Payme online acquiring stays disabled until real merchant credentials are configured.
  */
 export type SupportedPaymentMethod = "cash_on_delivery" | "card_on_delivery" | "click" | "payme";
@@ -23,7 +23,7 @@ export function getAvailablePaymentMethods() {
     {
       id: "card_on_delivery" as const,
       name: "Karta orqali",
-      description: "Buyurtma topshirilganda sotuvchi bilan kelishilgan karta usulida to'lash.",
+      description: "Buyurtma qabul qilingach, sotuvchining kartasiga o‘tkazish.",
       enabled: true,
     },
     {
@@ -49,7 +49,7 @@ export function initializePayment(method: SupportedPaymentMethod): PaymentInitRe
       status: "unpaid",
       message: method === "cash_on_delivery"
         ? "To'lov buyurtma topshirilganda naqd pulda amalga oshiriladi."
-        : "To'lov buyurtma topshirilganda karta orqali amalga oshiriladi.",
+        : "Sotuvchi qabul qilgach, buyurtmada karta va to‘lov summasi ko‘rsatiladi.",
     };
   }
   return {

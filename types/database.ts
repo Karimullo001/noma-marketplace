@@ -29,6 +29,7 @@ export interface Profile {
 }
 
 export interface Store {
+  delivery_mode?: "both" | "delivery" | "pickup_only";
   id: string;
   seller_id: string;
   name: string;
@@ -48,6 +49,8 @@ export interface Store {
   created_at: string;
   updated_at: string;
   /** Populated only for this authenticated buyer's own eligible card-payment order. */
+  click_url?: string | null;
+  payme_url?: string | null;
   payment_card_number?: string | null;
   payment_card_holder_name?: string | null;
 }
@@ -109,6 +112,7 @@ export interface ProductVariant {
 }
 
 export interface Product {
+  clothing_type?: string | null;
   id: string;
   store_id: string;
   category_id: string;
@@ -177,6 +181,9 @@ export interface OrderItem {
 }
 
 export interface Order {
+  requires_pickup_code?: boolean;
+  pickup_code?: string;
+  pickup_expires_at?: string | null;
   id: string;
   order_number: string;
   checkout_group_id: string;
@@ -186,8 +193,10 @@ export interface Order {
   subtotal: number;
   delivery_fee: number;
   total_amount: number;
+  fulfillment_type?: "delivery" | "pickup";
   payment_method: string;
   payment_status: string;
+  transfer_claim?: { id: string; reference: string; state: string } | null;
   customer_name: string;
   customer_phone: string;
   delivery_city: string;

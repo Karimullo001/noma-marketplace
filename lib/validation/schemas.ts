@@ -1,3 +1,4 @@
+import { transferLink } from "@/lib/payments/transfer";
 import { z } from "zod";
 
 export const uzPhoneSchema = z
@@ -28,7 +29,7 @@ export const verifyInvitationCodeSchema = z.object({
     .regex(/^[A-Za-z0-9-]+$/, "Kod faqat harf, raqam va chiziqchadan iborat bo'lishi mumkin"),
 });
 
-export const storeCreateSchema = z.object({
+export const storeUpdateSchema = z.object({
   name: z.string().trim().min(2, "Do'kon nomi kamida 2 ta belgi bo'lishi kerak").max(80),
   description: z.string().trim().min(10, "Tavsif kamida 10 ta belgi bo'lishi kerak").max(1000),
   address: z.string().trim().min(5, "Manzilni aniq kiriting").max(200),
@@ -42,11 +43,22 @@ export const storeCreateSchema = z.object({
   instagram: z.string().trim().max(80).optional(),
   payment_card_number: z.string().trim().regex(/^(?:\d{16})?$/, "Karta raqami 16 ta raqamdan iborat bo'lishi kerak").optional(),
   payment_card_holder_name: z.string().trim().max(100).optional(),
+  click_url: z.string().trim().max(200).optional(),
+  payme_url: z.string().trim().max(200).optional(),
   clear_payment_card: z.boolean().optional(),
 }).refine(
   (data) => Boolean(data.payment_card_number) === Boolean(data.payment_card_holder_name?.trim())
     && !(data.clear_payment_card && data.payment_card_number),
   { message: "Karta raqami va karta egasining F.I.Sh. birga kiritilishi kerak.", path: ["payment_card_holder_name"] }
+).refine(
+  (data) => (!data.click_url || transferLink("click", data.click_url)) && (!data.payme_url || transferLink("payme", data.payme_url))
+    && (!(data.click_url || data.payme_url) || Boolean(data.payment_card_number)),
+  { message: "Kartaga mos Click yoki Payme qabul qilish havolasini kiriting." }
+);
+
+export const storeCreateSchema = storeUpdateSchema.refine(
+  (data) => Boolean(data.payment_card_number && data.payment_card_holder_name && !data.clear_payment_card),
+  { message: "Do‘kon ochish uchun karta raqami va karta egasini kiriting.", path: ["payment_card_number"] }
 );
 
 export const productVariantInputSchema = z.object({
@@ -62,6 +74,7 @@ export const productFormSchema = z
   .object({
     name: z.string().trim().min(3, "Mahsulot nomi kamida 3 ta belgi").max(140),
     description: z.string().trim().min(10, "Tavsif kamida 10 ta belgi").max(3000),
+    clothing_type: z.string().trim().min(1).max(80).nullable().optional(),
     category_id: z.string().uuid("Bo'limni tanlang"),
     brand_name: z.string().trim().max(60).optional(),
     gender: z.enum(["men", "women", "children", "sport", "accessories", "unisex"]),
@@ -78,6 +91,7 @@ export const productFormSchema = z
   );
 
 export const fastStockUpdateSchema = z.object({
+  expected_quantity: z.number().int().min(0).max(100000).optional(),
   variant_id: z.string().uuid(),
   stock_quantity: z.coerce.number().int().min(0).max(100000),
 });
@@ -101,12 +115,15 @@ export const checkoutSchema = z.object({
   delivery_notes: z.string().trim().max(500).optional(),
   payment_method: z.enum(["cash_on_delivery", "card_on_delivery"]),
   fulfillment_type: z.enum(["delivery", "pickup"]).default("delivery"),
-  latitude: z.coerce.number().min(-90).max(90).optional(),
-  longitude: z.coerce.number().min(-180).max(180).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
   offer_accepted: z.literal(true, {
     errorMap: () => ({ message: "Buyurtma berish uchun ommaviy oferta shartlariga rozilik bildiring" }),
   }),
 }).refine(
+  data => data.fulfillment_type !== "delivery" || data.payment_method === "card_on_delivery",
+  {message: "Taksi uchun buyurtma va yo‘l haqi sotuvchiga karta orqali to‘lanadi.", path: ["payment_method"]}
+).refine(
   (data) => (data.latitude == null) === (data.longitude == null),
   { message: "Xarita koordinatalari to'liq yuborilishi kerak.", path: ["latitude"] }
 ).refine(
@@ -117,8 +134,9 @@ export const checkoutSchema = z.object({
 );
 
 export const orderStatusUpdateSchema = z.object({
-  status: z.enum(["pending", "accepted", "rejected", "preparing", "ready", "shipped", "delivered", "cancelled"]),
-  delivery_fee: z.coerce.number().min(0).max(1000000).optional(),
+  pickup_code: z.string().regex(/^\d{4}$/).optional(),
+  status: z.enum(["pending", "accepted", "rejected", "preparing", "ready", "shipped", "delivered", "cancelled", "cash_received"]),
+  delivery_fee: z.coerce.number().int().min(0).max(1000000).optional(),
   estimated_time: z.string().trim().max(120).optional(),
   delivery_method: z.string().trim().max(120).optional(),
   courier_contact: z.string().trim().max(120).optional(),

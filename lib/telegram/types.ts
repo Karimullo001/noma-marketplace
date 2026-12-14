@@ -37,12 +37,21 @@ export interface ReplyKeyboardMarkup {
   one_time_keyboard?: boolean;
 }
 
+interface TelegramReceiptFile {
+  file_id: string;
+  file_unique_id: string;
+  file_size?: number;
+}
+
 export interface TelegramMessage {
   message_id: number;
   from?: TelegramUser;
   chat: TelegramChat;
   date: number;
   text?: string;
+  caption?: string;
+  photo?: TelegramReceiptFile[];
+  document?: TelegramReceiptFile & { mime_type?: string };
   reply_markup?: InlineKeyboardMarkup;
 }
 
@@ -61,6 +70,7 @@ export interface TelegramUpdate {
 
 export interface OutboxPayload {
   text: string;
+  media?: { type: "photo" | "document"; file_id: string };
   parse_mode?: "HTML" | "Markdown" | "MarkdownV2";
   reply_markup?: InlineKeyboardMarkup | ReplyKeyboardMarkup;
   disable_web_page_preview?: boolean;

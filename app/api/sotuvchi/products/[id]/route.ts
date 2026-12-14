@@ -78,6 +78,7 @@ export async function PATCH(
     .from("products")
     .update({
       category_id: parsed.data.category_id,
+      ...(parsed.data.clothing_type !== undefined && { clothing_type: parsed.data.clothing_type }),
       brand_id: brandId,
       name: parsed.data.name,
       description: parsed.data.description,

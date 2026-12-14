@@ -1,3 +1,4 @@
+import { STORE_SAFE_COLUMNS } from "@/lib/payments/store-safe-columns";
 import { NextResponse } from "next/server";
 import { requireRole, writeAuditLog } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -31,59 +32,39 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Parametrlar noto'g'ri" }, { status: 400 });
   }
 
-  const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (parsed.data.status !== undefined) update.status = parsed.data.status;
-  if (parsed.data.verification_status !== undefined) update.verification_status = parsed.data.verification_status;
-  if (parsed.data.rejection_reason !== undefined) update.rejection_reason = parsed.data.rejection_reason;
-  if (parsed.data.verification_status === "approved") update.rejection_reason = null;
-
-  const { data: store, error } = await adminClient
-    .from("stores")
-    .update(update)
-    .eq("id", parsed.data.store_id)
-    .select("*")
-    .single();
-
-  if (error || !store) {
-    console.error("[Admin Stores] Update failed:", error);
-    return NextResponse.json({ error: "Do'konni yangilab bo'lmadi" }, { status: 400 });
-  }
-
-  if (parsed.data.status !== undefined) {
-    await adminClient.from("notifications").insert({
-      user_id: store.seller_id,
-      title: parsed.data.status === "suspended" ? "Do'kon faoliyati to'xtatildi" : "Do'kon qayta faollashtirildi",
-      message: parsed.data.status === "suspended"
-        ? "Administrator do'koningizni vaqtincha to'xtatdi."
-        : "Do'koningiz qayta faollashtirildi.",
-      type: "store",
-      link: "/sotuvchi",
-    });
-  }
-
-  if (parsed.data.verification_status !== undefined) {
-    const approved = parsed.data.verification_status === "approved";
-    await adminClient.from("notifications").insert({
-      user_id: store.seller_id,
-      title: approved ? "Do'kon tasdiqlandi" : "Do'kon tekshiruv holati yangilandi",
-      message: approved
-        ? "Do'koningiz NOMA tomonidan tasdiqlandi."
-        : parsed.data.rejection_reason || "Do'koningiz tekshiruv holati yangilandi.",
-      type: "store",
-      link: "/sotuvchi",
-    });
-  }
-
-  await writeAuditLog({
-    actorId: guard.ctx.userId,
-    actorEmail: guard.ctx.email,
-    action: parsed.data.verification_status !== undefined
-      ? `STORE_VERIFICATION_${parsed.data.verification_status.toUpperCase()}`
-      : parsed.data.status === "suspended" ? "SUSPEND_STORE" : "REACTIVATE_STORE",
-    entityType: "store",
-    entityId: store.id,
-    details: { store_name: store.name, ...parsed.data },
+  const { data: decision, error } = await adminClient.rpc("moderate_marketplace_store", {
+    p_store_id: parsed.data.store_id,
+    p_status: parsed.data.status ?? null,
+    p_verification_status: parsed.data.verification_status ?? null,
+    p_rejection_reason: parsed.data.rejection_reason ?? null,
   });
 
+  if (error || !decision) {
+    console.error("[Admin Stores] Update failed:", error);
+    return NextResponse.json({ error: "Do'konni yangilab bo'lmadi" }, { status: 503 });
+  }
+  if (!decision.found) return NextResponse.json({ error: "Do'kon topilmadi" }, { status: 404 });
+
+  if (decision.changed) {
+    await writeAuditLog({
+      actorId: guard.ctx.userId,
+      actorEmail: guard.ctx.email,
+      action: parsed.data.verification_status !== undefined
+        ? `STORE_VERIFICATION_${parsed.data.verification_status.toUpperCase()}`
+        : parsed.data.status === "suspended" ? "SUSPEND_STORE" : "REACTIVATE_STORE",
+      entityType: "store",
+      entityId: parsed.data.store_id,
+      details: { store_name: decision.name, ...parsed.data },
+    });
+  }
+
+  const { data: store, error: readError } = await adminClient
+    .from("stores")
+    .select(STORE_SAFE_COLUMNS)
+    .eq("id", parsed.data.store_id)
+    .single();
+  if (readError || !store) {
+    return NextResponse.json({ error: "Do'kon ma'lumotini yuklab bo'lmadi" }, { status: 503 });
+  }
   return NextResponse.json({ store });
 }

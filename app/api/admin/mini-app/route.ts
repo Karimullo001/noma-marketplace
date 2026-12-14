@@ -4,19 +4,6 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-function buildLast7DaysKeys() {
-  const days: Array<{ key: string; label: string }> = [];
-  const now = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    const label = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`;
-    days.push({ key, label });
-  }
-  return days;
-}
-
 export async function GET() {
   const guard = await requireRole(["admin"]);
   if (!guard.ok) return guard.response;
@@ -31,21 +18,32 @@ export async function GET() {
     ordersRes,
     appsRes,
     complaintsRes,
+    analyticsRes,
+    activeStoresRes,
+    suspendedStoresRes,
+    pendingApplicationsRes,
   ] = await Promise.all([
-    admin.from("profiles").select("id, created_at"),
+    admin.from("profiles").select("id", { count: "exact", head: true }),
     admin.from("stores").select("id, name, city, phone, category, status, created_at").order("created_at", { ascending: false }),
     admin.from("products").select("id", { count: "exact", head: true }).eq("is_archived", false),
-    admin.from("orders").select("id, order_number, total_amount, status, created_at, customer_name").order("created_at", { ascending: false }),
+    admin.from("orders").select("id, order_number, total_amount, status, created_at, customer_name").order("created_at", { ascending: false }).limit(10),
     admin.from("seller_applications").select("*").order("created_at", { ascending: false }).limit(20),
-    admin.from("audit_logs").select("*").eq("action", "complaint_filed").order("created_at", { ascending: false }).limit(30),
+    admin.from("admin_complaint_queue").select("id,details,created_at").order("resolved").order("created_at", { ascending: false }).limit(100),
+    admin.rpc("marketplace_order_analytics", { p_store_id: null }),
+    admin.from("stores").select("id", { count: "exact", head: true }).eq("status", "active"),
+    admin.from("stores").select("id", { count: "exact", head: true }).eq("status", "suspended"),
+    admin.from("seller_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
 
-  const users = usersRes.data || [];
-  const stores = storesRes.data || [];
-  const orders = ordersRes.data || [];
-  const gmv = orders
-    .filter((o) => o.status !== "cancelled" && o.status !== "rejected")
-    .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+  if (
+    !analyticsRes.data || [
+      usersRes, storesRes, productsCountRes, ordersRes, appsRes, complaintsRes, analyticsRes,
+      activeStoresRes, suspendedStoresRes, pendingApplicationsRes,
+    ].some((result) => result.error)
+  ) {
+    return NextResponse.json({ error: "Admin ma'lumotlarini yuklab bo'lmadi" }, { status: 503 });
+  }
+  const { totalOrders, pendingOrders, totalRevenue, dailySeries } = analyticsRes.data;
 
   const complaints = (complaintsRes.data || []).map((l) => {
     const details = (l.details || {}) as Record<string, unknown>;
@@ -61,37 +59,21 @@ export async function GET() {
     };
   });
 
-  const days = buildLast7DaysKeys();
-  const dailySeries = days.map(({ key, label }) => {
-    const dayOrders = orders.filter((o) => (o.created_at || "").slice(0, 10) === key);
-    const dayRevenue = dayOrders
-      .filter((o) => o.status !== "cancelled" && o.status !== "rejected")
-      .reduce((s, o) => s + Number(o.total_amount || 0), 0);
-    const dayUsers = users.filter((u) => (u.created_at || "").slice(0, 10) === key).length;
-    return {
-      date: key,
-      label,
-      orders: dayOrders.length,
-      revenue: dayRevenue,
-      users: dayUsers,
-    };
-  });
-
   return NextResponse.json({
     stats: {
-      usersCount: users.length,
-      activeStores: stores.filter((s) => s.status === "active").length,
-      suspendedStores: stores.filter((s) => s.status === "suspended").length,
+      usersCount: usersRes.count ?? 0,
+      activeStores: activeStoresRes.count ?? 0,
+      suspendedStores: suspendedStoresRes.count ?? 0,
       productsCount: productsCountRes.count || 0,
-      ordersCount: orders.length,
-      pendingOrders: orders.filter((o) => o.status === "new" || o.status === "pending").length,
-      gmv,
+      ordersCount: totalOrders,
+      pendingOrders,
+      gmv: totalRevenue,
       pendingComplaints: complaints.filter((c) => c.status === "pending").length,
-      pendingApplications: (appsRes.data || []).filter((a) => a.status === "pending").length,
+      pendingApplications: pendingApplicationsRes.count ?? 0,
     },
     dailySeries,
-    recentOrders: orders.slice(0, 10),
-    stores,
+    recentOrders: ordersRes.data ?? [],
+    stores: storesRes.data ?? [],
     applications: appsRes.data || [],
     complaints,
   });

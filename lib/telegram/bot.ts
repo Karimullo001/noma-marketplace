@@ -60,26 +60,19 @@ export async function sendSellerCodeToAdminTelegram(
     "_Ushbu kodni sotuvchiga shaxsan yuboring. Kod faqat 1 marta ishlaydi._",
   ].join("\n");
 
-  try {
-    for (const chatId of chatIds) {
-      await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text,
-          parse_mode: "Markdown",
-        }),
-      });
-    }
+  const deliveries = await Promise.allSettled(chatIds.map(async (chatId) => {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "Markdown" }),
+      signal: AbortSignal.timeout(8000),
+    });
+    return response.ok && (await response.json()).ok === true;
+  }));
 
-    return { sent: true };
-  } catch (err) {
-    return {
-      sent: false,
-      error: err instanceof Error ? err.message : "Telegram serveriga ulanib bo'lmadi",
-    };
-  }
+  return deliveries.some((delivery) => delivery.status === "fulfilled" && delivery.value)
+    ? { sent: true }
+    : { sent: false, error: "Taklif kodi Telegram orqali yetkazilmadi." };
 }
 
 function escapeMarkdown(str: string): string {

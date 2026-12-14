@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
+import { getLoginDestination } from "@/lib/auth/login-return";
 import { getAuthProviderStatus } from "@/lib/config";
 import { NomaLogo } from "@/components/shared/noma-logo";
 import { OAuthButtons } from "@/components/shared/auth-oauth-buttons";
@@ -42,7 +43,7 @@ const ERROR_MESSAGES: Record<string, { title: string; desc: string }> = {
 export default function SotuvchiKirishPage({
   searchParams,
 }: {
-  searchParams?: { error?: string; desc?: string };
+  searchParams?: { next?: string; error?: string; desc?: string };
 }) {
   const authStatus = getAuthProviderStatus();
   const errorInfo = searchParams?.error ? ERROR_MESSAGES[searchParams.error] : null;
@@ -57,7 +58,7 @@ export default function SotuvchiKirishPage({
           <div className="flex justify-center"><LocaleSwitcher /></div>
           <h1 className="text-2xl font-black text-primary">Sotuvchi sifatida kirish</h1>
           <p className="text-xs text-muted-foreground">
-            Do&apos;koningizni boshqarish yoki yangi do&apos;kon ochishga ariza yuborish uchun Google (Gmail) orqali kiring.
+            Do&apos;koningizni boshqarish yoki yangi do&apos;kon ochishga ariza yuborish uchun hisobingizga kiring.
           </p>
         </div>
 
@@ -73,7 +74,7 @@ export default function SotuvchiKirishPage({
 
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-border shadow-sm space-y-5">
           <OAuthButtons
-            nextPath="/sotuvchi"
+            nextPath={getLoginDestination(searchParams?.next, "sotuvchi")}
             googleEnabled={authStatus.google}
             appleEnabled={false}
             supabaseReady={authStatus.supabaseReady}
@@ -82,8 +83,8 @@ export default function SotuvchiKirishPage({
 
           <div className="p-3.5 rounded-2xl bg-muted/60 border border-border text-xs text-muted-foreground leading-relaxed">
             <strong className="text-primary block mb-1">Yangi sotuvchilar uchun tartib:</strong>
-            1. Google (Gmail) bilan kiring.<br />
-            2. Adminga bir martalik tasdiq kodi yuboriladi.<br />
+            1. Hisobingizga kiring.<br />
+            2. Sotuvchi arizasini yuboring.<br />
             3. Admin bergan kodni kiriting va do&apos;koningizni oching.
           </div>
         </div>

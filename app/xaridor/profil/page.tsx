@@ -73,7 +73,7 @@ export default async function XaridorProfilPage() {
         </Link>
 
         <Link
-          href="/xaridor/katalog"
+          href="/xaridor/katalog?filters=1#dokonlar"
           className="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50 transition"
         >
           <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]">
@@ -97,6 +97,10 @@ export default async function XaridorProfilPage() {
           <ChevronRight className="w-4 h-4 text-slate-400" />
         </Link>
 
+        <Link href="/xaridor/profil/obunalar" className="flex items-center justify-between px-4 py-3.5 hover:bg-slate-50 transition">
+          <span className="flex items-center gap-3 text-sm font-medium text-[#0F172A]"><Sparkles className="w-4 h-4 text-amber-500" />Obunalar</span>
+          <ChevronRight className="w-4 h-4 text-slate-400" />
+        </Link>
       </div>
 
       {/* Real Profile / Addresses / Support Forms */}

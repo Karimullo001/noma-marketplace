@@ -1,27 +1,24 @@
-const recentCallbacks = new Map<string, number>();
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import type { BotType } from "./config";
 
-/**
- * Prevents accidental double-tap on inline buttons within windowMs (default 3000ms).
- * Returns true if this callback is fresh, false if it's a duplicate tap.
- */
-export function claimCallbackTap(
+export async function claimCallbackTap(
+  bot: BotType,
+  updateId: number,
   chatId: string | number,
   messageId: number | undefined,
-  data: string | undefined,
-  windowMs = 3000
-): boolean {
+  data: string | undefined
+): Promise<boolean> {
   if (!messageId || !data) return true;
-  const key = `${chatId}:${messageId}:${data}`;
-  const now = Date.now();
-  const prev = recentCallbacks.get(key);
-  if (prev && now - prev < windowMs) {
-    return false;
-  }
-  recentCallbacks.set(key, now);
-  if (recentCallbacks.size > 500) {
-    for (const [k, ts] of Array.from(recentCallbacks.entries())) {
-      if (now - ts > windowMs) recentCallbacks.delete(k);
-    }
-  }
-  return true;
+
+  const admin = createAdminSupabaseClient();
+  if (!admin) throw new Error("Supabase admin client is not configured");
+  const { data: claimed, error } = await admin.rpc("claim_telegram_callback", {
+    p_bot_type: bot,
+    p_chat_id: String(chatId),
+    p_message_id: messageId,
+    p_callback_data: data,
+    p_update_id: updateId,
+  });
+  if (error) throw new Error("Could not safely claim Telegram callback");
+  return claimed === true;
 }

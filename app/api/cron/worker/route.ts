@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
     summary.reservations = await withAdvisoryLock("cron_worker_reservations", async () => {
       const admin = createAdminSupabaseClient();
       if (!admin) return { released: 0 };
+      await admin.rpc("expire_unpaid_pickups");
       const { data: released } = await admin.rpc("release_expired_reservations");
       return { released: typeof released === "number" ? released : 0 };
     });

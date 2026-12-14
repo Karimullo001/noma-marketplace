@@ -5,11 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, ShoppingCart, Sparkles, LayoutGrid, User } from "lucide-react";
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
+import { useCartCount } from "@/components/xaridor/marketplace-live";
 import { useLocale } from "@/components/shared/locale-provider";
 import { telegramSelectionChanged } from "@/lib/telegram/haptics";
 
 export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
   const pathname = usePathname();
+  const visibleCount = useCartCount(cartCount);
   const { t } = useLocale();
 
   const isHome = pathname === "/xaridor";
@@ -46,10 +48,10 @@ export function MobileBottomNav({ cartCount = 0 }: { cartCount?: number }) {
       >
         <div className="relative">
           <ShoppingCart className="w-5 h-5" strokeWidth={isCart ? 2.4 : 1.8} />
-          {cartCount > 0 && (
+          {visibleCount > 0 && (
             <span className="noma-counter-tick absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#0F172A] text-white text-[9px] font-bold flex items-center justify-center"
-              key={cartCount}>
-              {cartCount > 99 ? "99+" : cartCount}
+              key={visibleCount}>
+              {visibleCount > 99 ? "99+" : visibleCount}
             </span>
           )}
         </div>

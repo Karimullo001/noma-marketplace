@@ -1,15 +1,29 @@
+import {adminVerified} from "@/lib/auth/admin-factor";
 import { NextRequest, NextResponse } from "next/server";
 import { TELEGRAM_CONFIG, isAdminChatId, verifyBotWebhookSecret, verifyCronSecret } from "@/lib/telegram/config";
-import { sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
+import { escapeHtml, sendTelegramMessage, answerTelegramCallbackQuery, editTelegramMessageText } from "@/lib/telegram/client";
 import { claimProcessedUpdate, failProcessedUpdate, completeProcessedResponse } from "@/lib/idempotency";
 import { claimCallbackTap } from "@/lib/telegram/callback-guard";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { getTelegramMiniAppUrl } from "@/lib/telegram/mini-app-links";
 import { logEvent, hashForLog } from "@/lib/logger";
 import { formatPrice } from "@/lib/utils";
 import type { TelegramUpdate } from "@/lib/telegram/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+function adminPanelButton() {
+  return { text: "🛡️ Admin panelini ochish", web_app: { url: `${TELEGRAM_CONFIG.siteUrl}/admin/tg` } };
+}
+
+
+function adminSubscriptionsButton() {
+  return {
+    text: "💳 Obuna to‘lovlari",
+    web_app: { url: getTelegramMiniAppUrl(TELEGRAM_CONFIG.siteUrl, "admin", "subscriptions") },
+  };
+}
 
 export async function POST(req: NextRequest) {
   const startedAt = Date.now();
@@ -19,27 +33,35 @@ export async function POST(req: NextRequest) {
       return completeProcessedResponse("admin", updateId, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
     }
 
-    const update: TelegramUpdate = await req.json();
-    updateId = update.update_id;
-    if (typeof update.update_id === "number") {
-      const claimed = await claimProcessedUpdate("admin", update.update_id);
-      if (!claimed) {
-        return NextResponse.json({ ok: true, duplicate: true });
-      }
+    const update: TelegramUpdate | null = await req.json().catch(() => null);
+    if (!update || !Number.isSafeInteger(update.update_id) || update.update_id < 0) {
+      return NextResponse.json({ error: "Invalid update ID" }, { status: 400 });
+    }
+    // Marketplace bots handle personal account and order data only in private chats.
+    const incoming = update.callback_query?.message ?? update.message;
+    const sender = update.callback_query?.from ?? update.message?.from;
+    if (!incoming || incoming.chat?.type !== "private" || !sender || String(incoming.chat.id) !== String(sender.id)) {
+      if (update.callback_query) await answerTelegramCallbackQuery("admin", update.callback_query.id);
+      return NextResponse.json({ ok: true, ignored: true });
     }
 
     // 1. Strict Admin Chat ID Guard
     // Any incoming message or callback NOT from authorized Admin IDs gets NO response.
     const senderChatId = update.message?.chat.id || update.callback_query?.message?.chat.id;
 
-    if (!senderChatId || !isAdminChatId(senderChatId)) {
+    if (!senderChatId || !isAdminChatId(sender.id) || !isAdminChatId(senderChatId)) {
       // Silently ignore unauthorized chats
-      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true, ignored: true }));
+      return NextResponse.json({ ok: true, ignored: true });
     }
+
+    if (!(await claimProcessedUpdate("admin", update.update_id))) {
+      return NextResponse.json({ ok: true, duplicate: true });
+    }
+    updateId = update.update_id;
 
     // 2. Handle Callback Queries with Confirmation Steps
     if (update.callback_query) {
-      if (!claimCallbackTap(senderChatId, update.callback_query.message?.message_id, update.callback_query.data)) {
+      if (!(await claimCallbackTap("admin", updateId, senderChatId, update.callback_query.message?.message_id, update.callback_query.data))) {
         await answerTelegramCallbackQuery("admin", update.callback_query.id);
         return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true, debounced: true }));
       }
@@ -68,14 +90,8 @@ export async function POST(req: NextRequest) {
           `Boshqaruv panelini bir tugma bilan oching yoki qisqa statistikani ko'ring.`,
         reply_markup: {
           inline_keyboard: [
-            [
-              {
-                text: "🛡️ Admin panelini ochish",
-                web_app: {
-                  url: `${TELEGRAM_CONFIG.siteUrl}/admin/tg`,
-                },
-              },
-            ],
+            [adminPanelButton()],
+            [adminSubscriptionsButton()],
             [
               {
                 text: "📊 Statistika",
@@ -93,10 +109,18 @@ export async function POST(req: NextRequest) {
       return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
 
+    if (text === "/obunalar") {
+      await sendTelegramMessage("admin", senderChatId, {
+        text: "💳 Obuna to‘lovlarini tekshirish",
+        reply_markup: { inline_keyboard: [[adminSubscriptionsButton()]] },
+      });
+      return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
+    }
+
     if (text === "/panel") {
       await sendTelegramMessage("admin", senderChatId, {
-        text: `🌐 <b>NOMA Veb Admin Paneli:</b>\n<a href="${TELEGRAM_CONFIG.siteUrl}/admin">${TELEGRAM_CONFIG.siteUrl}/admin</a>`,
-        disable_web_page_preview: true,
+        text: "🛡️ NOMA admin paneli",
+        reply_markup: { inline_keyboard: [[adminPanelButton()]] },
       });
       return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: true }));
     }
@@ -105,7 +129,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     if (updateId !== undefined) await failProcessedUpdate("admin", updateId, err instanceof Error ? err.message : "Webhook handler failed");
     console.error("[Telegram Admin Webhook] Error:", err);
-    return completeProcessedResponse("admin", updateId, NextResponse.json({ ok: false, error: "Internal error" }, { status: 503 }));
+    return NextResponse.json({ ok: false, error: "Internal error" }, { status: 503 });
   }
 }
 
@@ -130,42 +154,36 @@ async function sendAdminStatistics(chatId: string | number) {
     return;
   }
 
-  const [storesRes, prodsRes, ordersRes, appsRes] = await Promise.all([
-    admin.from("stores").select("id, status"),
-    admin.from("products").select("id", { count: "exact" }).eq("is_active", true).eq("is_archived", false),
-    admin.from("orders").select("id, total_amount, status"),
-    admin.from("seller_applications").select("id", { count: "exact" }).eq("status", "pending"),
+  const [storesRes, activeRes, suspendedRes, prodsRes, ordersRes, appsRes] = await Promise.all([
+    admin.from("stores").select("id", { count: "exact", head: true }),
+    admin.from("stores").select("id", { count: "exact", head: true }).eq("status", "active"),
+    admin.from("stores").select("id", { count: "exact", head: true }).eq("status", "suspended"),
+    admin.from("products").select("id", { count: "exact", head: true }).eq("is_active", true).eq("is_archived", false),
+    admin.rpc("marketplace_order_analytics", { p_store_id: null }),
+    admin.from("seller_applications").select("id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
 
-  const allStores = storesRes.data || [];
-  const activeStores = allStores.filter((s) => s.status === "active").length;
-  const suspendedStores = allStores.filter((s) => s.status === "suspended").length;
-
-  const totalProducts = prodsRes.count || 0;
-  const pendingApps = appsRes.count || 0;
-
-  const allOrders = ordersRes.data || [];
-  const totalOrders = allOrders.length;
-  const totalGMV = allOrders
-    .filter((o) => o.status !== "rejected" && o.status !== "cancelled")
-    .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+  if (!ordersRes.data || [storesRes, activeRes, suspendedRes, prodsRes, ordersRes, appsRes].some((result) => result.error)) {
+    throw new Error("Admin statistics query failed");
+  }
+  const { totalOrders, totalRevenue } = ordersRes.data;
 
   const text = `📊 <b>NOMA Platformasi Ko'rsatkichlari:</b>\n\n` +
     `🏪 <b>Do'konlar:</b>\n` +
-    `• Jami: <b>${allStores.length}</b> ta\n` +
-    `• Faol: <b>${activeStores}</b> ta\n` +
-    `• To'xtatilgan: <b>${suspendedStores}</b> ta\n\n` +
-    `👗 <b>Mahsulotlar:</b> <b>${totalProducts}</b> ta faol tovar\n` +
-    `📝 <b>Kutilayotgan arizalar:</b> <b>${pendingApps}</b> ta yangi sotuvchi\n\n` +
+    `• Jami: <b>${storesRes.count ?? 0}</b> ta\n` +
+    `• Faol: <b>${activeRes.count ?? 0}</b> ta\n` +
+    `• To'xtatilgan: <b>${suspendedRes.count ?? 0}</b> ta\n\n` +
+    `👗 <b>Mahsulotlar:</b> <b>${prodsRes.count ?? 0}</b> ta faol tovar\n` +
+    `📝 <b>Kutilayotgan arizalar:</b> <b>${appsRes.count ?? 0}</b> ta yangi sotuvchi\n\n` +
     `📦 <b>Buyurtmalar:</b> <b>${totalOrders}</b> ta\n` +
-    `💰 <b>Umumiy aylanma (GMV):</b> <b>${formatPrice(totalGMV)}</b>`;
+    `💰 <b>Umumiy aylanma (GMV):</b> <b>${formatPrice(totalRevenue)}</b>`;
 
   await sendTelegramMessage("admin", chatId, {
     text,
     reply_markup: {
       inline_keyboard: [
         [{ text: "🔄 Yangilash", callback_data: "admin_stats" }],
-        [{ text: "🌐 Admin Panel", url: `${TELEGRAM_CONFIG.siteUrl}/admin` }],
+        [adminPanelButton()],
       ],
     },
   });
@@ -191,8 +209,8 @@ async function handleAdminCallback(
   }
 
   // Destructive Step 1: Confirmation Request
-  if (data.startsWith("ask_suspend_store:")) {
-    const storeId = data.replace("ask_suspend_store:", "");
+  if (data.startsWith("ask_suspend_store:") || data.startsWith("suspend_store:")) {
+    const storeId = data.split(":")[1];
     await answerTelegramCallbackQuery("admin", cb.id);
 
     if (cb.message?.message_id) {
@@ -200,7 +218,7 @@ async function handleAdminCallback(
         "admin",
         chatId,
         cb.message.message_id,
-        (cb.message.text || "") + "\n\n⚠️ <b>DIQQAT:</b> Ushbu do'konni rostdan ham to'xtatmoqchimisiz? (Do'kon mahsulotlari marketpleysdan o'chiriladi)",
+        escapeHtml(cb.message.text || "") + "\n\n⚠️ <b>DIQQAT:</b> Ushbu do'konni rostdan ham to'xtatmoqchimisiz? (Do'kon mahsulotlari marketpleysdan o'chiriladi)",
         {
           inline_keyboard: [
             [
@@ -216,31 +234,26 @@ async function handleAdminCallback(
 
   // Destructive Step 2: Confirmed Action -> Write to audit_logs
   if (data.startsWith("confirm_suspend_store:")) {
-    const storeId = data.replace("confirm_suspend_store:", "");
-
-    const { data: store, error: updateErr } = await admin
-      .from("stores")
-      .update({ status: "suspended", updated_at: new Date().toISOString() })
-      .eq("id", storeId)
-      .select("name")
-      .single();
-
-    if (updateErr) {
-      await answerTelegramCallbackQuery("admin", cb.id, "Xatolik yuz berdi", true);
+    if (!(await adminVerified(String(chatId),true))) {
+      await answerTelegramCallbackQuery("admin",cb.id,"Panelga kirib 2FA kodini tasdiqlang, so‘ng qayta bosing.",true);
+      await sendTelegramMessage("admin",chatId,{text:"2FA tasdiqlash",reply_markup:{inline_keyboard:[[adminPanelButton()]]}});
       return;
     }
+    const storeId = data.replace("confirm_suspend_store:", "");
 
-    // Write audit log
-    await admin.from("audit_logs").insert({
-      actor_email: "telegram_admin",
-      action: "store_suspended_via_telegram",
-      entity_type: "store",
-      entity_id: storeId,
-      details: {
-        store_name: store?.name,
-        admin_chat_id: chatId.toString(),
-      },
+    const { data: decision, error: updateErr } = await admin.rpc("suspend_store_from_telegram", {
+      p_store_id: storeId,
+      p_admin_chat_id: chatId.toString(),
     });
+    if (updateErr) throw new Error("Store suspension failed");
+    if (!decision?.found) {
+      await answerTelegramCallbackQuery("admin", cb.id, "Do'kon topilmadi.", true);
+      return;
+    }
+    if (!decision.changed) {
+      await answerTelegramCallbackQuery("admin", cb.id, "Do'kon avval to'xtatilgan.");
+      return;
+    }
 
     await answerTelegramCallbackQuery("admin", cb.id, "Do'kon to'xtatildi!");
     if (cb.message?.message_id) {
@@ -248,7 +261,7 @@ async function handleAdminCallback(
         "admin",
         chatId,
         cb.message.message_id,
-        (cb.message.text || "") + `\n\n✅ <b>Do'kon to'xtatildi (${store?.name || storeId}).</b> Audit jurnaliga yozildi.`
+        escapeHtml(cb.message.text || "") + `\n\n✅ <b>Do'kon to'xtatildi (${escapeHtml(decision.name || storeId)}).</b> Audit jurnaliga yozildi.`
       );
     }
     return;
@@ -261,7 +274,7 @@ async function handleAdminCallback(
         "admin",
         chatId,
         cb.message.message_id,
-        cb.message.text + "\n\n<i>Amal bekor qilindi.</i>"
+        escapeHtml(cb.message.text) + "\n\n<i>Amal bekor qilindi.</i>"
       );
     }
     return;

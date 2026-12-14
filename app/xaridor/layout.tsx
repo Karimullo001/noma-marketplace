@@ -3,7 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { XaridorHeader } from "@/components/xaridor/xaridor-header";
 import { XaridorFooter } from "@/components/xaridor/xaridor-footer";
 import { MobileBottomNav } from "@/components/xaridor/mobile-bottom-nav";
-import { RealtimeRefresh } from "@/components/shared/realtime-listener";
+import { MarketplaceLive } from "@/components/xaridor/marketplace-live";
 import { PhonePromptModal } from "@/components/xaridor/phone-prompt-modal";
 import type { Category, Profile } from "@/types/database";
 
@@ -65,14 +65,7 @@ export default async function XaridorLayout({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F5F9] md:bg-background">
-      <RealtimeRefresh
-        channelName="marketplace-live-updates"
-        subscriptions={[
-          { table: "products" },
-          { table: "product_variants" },
-          { table: "stores" },
-        ]}
-      />
+      <MarketplaceLive />
       <div className="hidden md:block">
         <XaridorHeader
           categories={categories}

@@ -44,7 +44,7 @@ export const ORDER_STATUS_UZ: Record<OrderStatus, string> = {
   rejected: "Rad etildi",
   preparing: "Tayyorlanmoqda",
   ready: "Yetkazishga tayyor",
-  shipped: "Yo'lda (Kuryerda)",
+  shipped: "Yo‘lda (taksida)",
   delivered: "Yetkazib berildi",
   cancelled: "Bekor qilindi",
 };
@@ -59,6 +59,25 @@ export const SELLER_NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   rejected: [],
   cancelled: [],
 };
+
+export function sellerOrderActions(order: {
+  status: OrderStatus; fulfillment_type?: string; payment_method: string; payment_status: string;
+}): OrderStatus[] {
+  const next: OrderStatus[] = order.fulfillment_type === "pickup" && order.status === "ready"
+    ? ["delivered", "cancelled"] : SELLER_NEXT_STATUSES[order.status] || [];
+  if (order.payment_method !== "card_on_delivery") return next;
+  return next.filter(status => {
+    if (status === "delivered" || status === "shipped") return order.payment_status === "paid";
+    if (status === "cancelled") return !["pending", "paid"].includes(order.payment_status);
+    return true;
+  });
+}
+
+export function fulfillmentLabel(status: OrderStatus, fulfillment?: string) {
+  if (fulfillment === "pickup" && status === "ready") return "Olib ketishga tayyor";
+  if (fulfillment === "pickup" && status === "delivered") return "Do‘konda topshirildi";
+  return ORDER_STATUS_UZ[status];
+}
 
 export function isTransitionAllowedForSeller(current: OrderStatus, next: OrderStatus): boolean {
   if (current === next) return true;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,6 +28,8 @@ import type { Category, Order, Product, Profile, SellerApplication, SellerInvita
 import { LocaleSwitcher } from "@/components/shared/locale-switcher";
 import { useLocale } from "@/components/shared/locale-provider";
 
+import type { RevenueDay } from "@/lib/commerce/weekly-revenue";
+
 interface AuditLogRow {
   id: string;
   actor_email: string | null;
@@ -38,9 +40,11 @@ interface AuditLogRow {
 }
 
 interface AdminDashboardProps {
+  initialTab?: "analytics" | "applications" | "stores" | "products";
   adminEmail: string;
+  revenueDays: RevenueDay[];
   applications: (SellerApplication & { codes?: SellerInvitationCode[] })[];
-  stores: Store[];
+  stores: (Store & { owner?: Pick<Profile, "full_name" | "phone" | "email" | "telegram_username"> | null })[];
   products: Product[];
   customers: Profile[];
   orders: Order[];
@@ -49,7 +53,9 @@ interface AdminDashboardProps {
 }
 
 export function AdminDashboardClient({
+  initialTab = "analytics",
   adminEmail,
+  revenueDays,
   applications,
   stores,
   products,
@@ -62,8 +68,11 @@ export function AdminDashboardClient({
   const { t } = useLocale();
   const [tab, setTab] = useState<
     "analytics" | "applications" | "stores" | "products" | "customers" | "orders" | "categories" | "logs"
-  >("analytics");
+  >(initialTab);
 
+  const [openedStore, setOpenedStore] = useState<string | null>(null);
+  const actionLock = useRef(false);
+  const categorySlug = useRef("");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +94,10 @@ export function AdminDashboardClient({
   };
 
   const runAction = async (url: string, method: string, body?: unknown) => {
+    if (actionLock.current) return false;
+    if ((method === "DELETE" || (body && typeof body === "object" && "action" in body && body.action === "delete"))
+        && !window.confirm("O‘chirishni tasdiqlaysizmi?")) return false;
+    actionLock.current = true;
     setBusy(true);
     setFeedback(null);
     setError(null);
@@ -97,13 +110,16 @@ export function AdminDashboardClient({
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Amal bajarilmadi.");
-        return;
+        return false;
       }
       if (data.message) setFeedback(data.message);
       router.refresh();
+      return true;
     } catch {
       setError("Server bilan bog'lanishda xatolik.");
+      return false;
     } finally {
+      actionLock.current = false;
       setBusy(false);
     }
   };
@@ -140,31 +156,6 @@ export function AdminDashboardClient({
     { id: "logs", label: "auditLog", mobileLabel: "auditLog", detail: "Administrator harakatlari", icon: FileText },
   ] as const;
 
-  const revenueDateKey = (date: Date) => {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Tashkent",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(date);
-    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-    return `${part("year")}-${part("month")}-${part("day")}`;
-  };
-  const todayParts = revenueDateKey(new Date()).split("-").map(Number);
-  const revenueDays = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2] - (6 - index), 12));
-    return {
-      key: date.toISOString().slice(0, 10),
-      label: new Intl.DateTimeFormat("uz-UZ", { timeZone: "Asia/Tashkent", weekday: "short" }).format(date),
-      total: 0,
-    };
-  });
-  const revenueByDate = new Map(revenueDays.map((day) => [day.key, day] as const));
-  orders.forEach((order) => {
-    if (["cancelled", "rejected"].includes(order.status)) return;
-    const day = revenueByDate.get(revenueDateKey(new Date(order.created_at)));
-    if (day) day.total += Number(order.total_amount) || 0;
-  });
   const maxDailyRevenue = Math.max(1, ...revenueDays.map((day) => day.total));
   const revenuePoints = revenueDays.map((day, index) => ({
     ...day,
@@ -266,6 +257,12 @@ export function AdminDashboardClient({
             })}
           </nav>
       <main className="noma-admin-main min-w-0 p-1 sm:p-2 space-y-6">
+        {tab === "analytics" && <div className="flex flex-wrap gap-3 text-xs font-medium underline">
+          <Link href="/admin/ai-tolovlar">AI obuna to‘lovlari</Link>
+          <Link href="/admin/qaytarish">Qaytarish</Link>
+          <Link href="/admin/monitoring">Tizim monitoringi</Link>
+          <Link href="/admin/tg">Mini App</Link>
+        </div>}
         {feedback && (
           <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -296,7 +293,7 @@ export function AdminDashboardClient({
               <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                 <div>
                   <span className="text-xs font-medium text-white/60">Savdo dinamikasi</span>
-                  <h2 className="text-base sm:text-lg font-bold text-white mt-1">So&apos;nggi 7 kunlik tushum</h2>
+                  <h2 className="text-base sm:text-lg font-bold text-white mt-1">So&apos;nggi 7 kunlik buyurtmalar summasi</h2>
                   <p className="text-[11px] text-white/45 mt-1">Bekor qilingan va rad etilgan buyurtmalar hisobga olinmagan</p>
                 </div>
                 <div className="text-right">
@@ -377,7 +374,7 @@ export function AdminDashboardClient({
                         <td className="py-3 px-4 text-right space-x-2">
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={busy || app.status === "approved"}
                             onClick={() =>
                               runAction("/api/admin/applications", "POST", {
                                 action: "regenerate_code",
@@ -414,7 +411,7 @@ export function AdminDashboardClient({
         )}
 
         {tab === "stores" && (
-          <div className="bg-white rounded-2xl border border-border overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                 <tr>
@@ -427,8 +424,9 @@ export function AdminDashboardClient({
               </thead>
               <tbody className="divide-y divide-border">
                 {stores.map((s) => (
-                  <tr key={s.id}>
-                    <td className="py-3 px-4 font-bold text-primary">{s.name}</td>
+                  <React.Fragment key={s.id}>
+                  <tr className="store-contact-row" onClick={() => setOpenedStore(openedStore === s.id ? null : s.id)}>
+                    <td className="py-3 px-4 font-bold text-primary"><button type="button" className="text-left underline underline-offset-4" aria-expanded={openedStore === s.id}>{s.name}</button></td>
                     <td className="py-3 px-4 text-muted-foreground">
                       {s.city}, {s.address} • {s.phone}
                     </td>
@@ -448,7 +446,7 @@ export function AdminDashboardClient({
                         {s.verification_status === "approved" ? "Tasdiqlangan" : s.verification_status === "rejected" ? "Rad etilgan" : "Kutilmoqda"}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-2">
+                    <td className="py-3 px-4 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
                       {s.verification_status !== "approved" && (
                         <button
                           type="button"
@@ -474,6 +472,10 @@ export function AdminDashboardClient({
                       </button>
                     </td>
                   </tr>
+                  {openedStore === s.id && <tr><td colSpan={5} className="p-4">
+                    <StoreContact owner={s.owner} storePhone={s.phone} />
+                  </td></tr>}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
@@ -481,7 +483,7 @@ export function AdminDashboardClient({
         )}
 
         {tab === "products" && (
-          <div className="bg-white rounded-2xl border border-border overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                 <tr>
@@ -499,8 +501,8 @@ export function AdminDashboardClient({
                     <td className="py-3 px-4 text-muted-foreground">{p.store?.name}</td>
                     <td className="py-3 px-4 font-bold">{formatPrice(p.discount_price ?? p.base_price)}</td>
                     <td className="py-3 px-4">
-                      <span className={p.hidden_due_to_reports || p.is_archived || !p.is_active ? "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700" : "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700"}>
-                        {p.hidden_due_to_reports ? "Shikoyat sabab yashirilgan" : p.is_archived ? "Arxivda" : p.is_active ? "Faol" : "Yashirilgan"}
+                      <span className={p.moderation_status === "pending" || p.hidden_due_to_reports || p.is_archived || !p.is_active ? "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700" : "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700"}>
+                        {p.moderation_status === "pending" ? "Tasdiq kutilmoqda" : p.hidden_due_to_reports ? "Shikoyat sabab yashirilgan" : p.is_archived ? "Arxivda" : p.is_active ? "Faol" : "Yashirilgan"}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
@@ -510,12 +512,12 @@ export function AdminDashboardClient({
                         onClick={() =>
                           runAction("/api/admin/products", "PATCH", {
                             product_id: p.id,
-                            action: p.is_active ? "deactivate" : "activate",
+                            action: p.is_active && p.moderation_status !== "pending" ? "deactivate" : "activate",
                           })
                         }
                         className="px-2.5 py-1 rounded-lg border border-border font-semibold"
                       >
-                        {p.is_active ? "Yashirish" : "Ko'rsatish"}
+                        {p.moderation_status === "pending" ? "Tasdiqlash" : p.is_active ? "Yashirish" : "Ko'rsatish"}
                       </button>
                       <button
                         type="button"
@@ -539,7 +541,7 @@ export function AdminDashboardClient({
         )}
 
         {tab === "customers" && (
-          <div className="bg-white rounded-2xl border border-border overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                 <tr>
@@ -616,7 +618,7 @@ export function AdminDashboardClient({
               />
             </div>
 
-            <div className="bg-white rounded-2xl border border-border overflow-hidden">
+            <div className="bg-white rounded-2xl border border-border overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                   <tr>
@@ -646,14 +648,18 @@ export function AdminDashboardClient({
         {tab === "categories" && (
           <div className="space-y-4">
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                runAction("/api/admin/categories", "POST", {
+                if (!categorySlug.current) categorySlug.current = (slugify(catName) || "kategoriya") + "-" + crypto.randomUUID().slice(0, 8);
+                const saved = await runAction("/api/admin/categories", "POST", {
                   name: catName,
-                  slug: `${slugify(catName)}-${Date.now().toString(36).slice(-3)}`,
+                  slug: categorySlug.current,
                   parent_id: catParentId || null,
                 });
-                setCatName("");
+                if (saved) {
+                  setCatName("");
+                  categorySlug.current = "";
+                }
               }}
               className="bg-white p-4 rounded-2xl border border-border flex flex-wrap gap-3 items-end text-xs"
             >
@@ -663,7 +669,8 @@ export function AdminDashboardClient({
                   type="text"
                   required
                   value={catName}
-                  onChange={(e) => setCatName(e.target.value)}
+                  disabled={busy}
+                  onChange={(e) => { categorySlug.current = ""; setCatName(e.target.value); }}
                   placeholder="Masalan: Qishki kurtkalar"
                   className="w-full h-9 rounded-lg border border-border px-3 bg-background"
                 />
@@ -672,7 +679,8 @@ export function AdminDashboardClient({
                 <label className="font-bold block mb-1">Ota bo&apos;lim (ixtiyoriy)</label>
                 <select
                   value={catParentId}
-                  onChange={(e) => setCatParentId(e.target.value)}
+                  disabled={busy}
+                  onChange={(e) => { categorySlug.current = ""; setCatParentId(e.target.value); }}
                   className="w-full h-9 rounded-lg border border-border px-2.5 bg-background"
                 >
                   <option value="">Asosiy bo&apos;lim</option>
@@ -701,6 +709,8 @@ export function AdminDashboardClient({
                   </div>
                   <button
                     type="button"
+                    disabled={busy}
+                    aria-label={`${c.name} bo‘limini o‘chirish`}
                     onClick={() => runAction(`/api/admin/categories?id=${c.id}`, "DELETE")}
                     className="text-muted-foreground hover:text-rose-600"
                   >
@@ -713,7 +723,7 @@ export function AdminDashboardClient({
         )}
 
         {tab === "logs" && (
-          <div className="bg-white rounded-2xl border border-border overflow-hidden">
+          <div className="bg-white rounded-2xl border border-border overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                 <tr>
@@ -750,4 +760,29 @@ function MetricCard({ label, value }: { label: string; value: string }) {
       <span className="text-lg sm:text-xl font-black text-primary mt-1 block">{value}</span>
     </div>
   );
+}
+
+function StoreContact({ owner, storePhone }: {
+  owner?: Pick<Profile, "full_name" | "phone" | "email" | "telegram_username"> | null;
+  storePhone: string;
+}) {
+  const { locale } = useLocale();
+  const labels = {
+    uz: ["Do‘kon boshqaruvchisi", "Ism kiritilmagan", "Sotuvchi bilan bog‘lanish", "Qo‘ng‘iroq", "E-pochta", "Aloqa ma’lumoti kiritilmagan"],
+    ru: ["Владелец магазина", "Имя не указано", "Связаться с продавцом", "Позвонить", "Почта", "Контакты не указаны"],
+    en: ["Store manager", "Name unavailable", "Contact the seller", "Call", "Email", "No contact details provided"],
+  }[locale];
+  const phone = [owner?.phone, storePhone].map((v) => v?.replace(/[ ()-]/g, "")).find((v) => v && /^\+?\d{7,15}$/.test(v));
+  const username = owner?.telegram_username?.replace(/^@/, "");
+  const telegram = username && /^[a-zA-Z0-9_]{5,32}$/.test(username) ? username : null;
+  const email = owner?.email && /^[^\s@?]+@[^\s@?]+\.[^\s@?]+$/.test(owner.email) ? owner.email : null;
+  return <section className="store-contact">
+    <p>{labels[0]}</p><h3>{owner?.full_name || labels[1]}</h3>
+    <p>{labels[2]}</p><div>
+      {phone && <a href={`tel:${phone}`}>{labels[3]} · {phone}</a>}
+      {telegram && <a href={`https://t.me/${telegram}`} target="_blank" rel="noreferrer">Telegram</a>}
+      {email && <a href={`mailto:${email}`}>{labels[4]} · {email}</a>}
+      {!phone && !telegram && !email && <span>{labels[5]}</span>}
+    </div>
+  </section>;
 }

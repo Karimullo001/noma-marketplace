@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedContext, requireRole } from "@/lib/auth/guards";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { sendTelegramMessage } from "@/lib/telegram/client";
+import { z } from "zod";
+import { escapeHtml, sendTelegramMessage } from "@/lib/telegram/client";
 import { getAdminChatIds } from "@/lib/telegram/config";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +15,9 @@ export async function GET() {
   if (!admin) return NextResponse.json({ error: "Supabase ulanmagan" }, { status: 503 });
 
   const { data: logs, error } = await admin
-    .from("audit_logs")
-    .select("*")
-    .eq("action", "complaint_filed")
+    .from("admin_complaint_queue")
+    .select("id,actor_id,details,created_at")
+    .order("resolved")
     .order("created_at", { ascending: false })
     .limit(50);
 
@@ -48,34 +49,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Shikoyat yuborish uchun tizimga kiring." }, { status: 401 });
   }
 
-  let body: {
-    subject?: string;
-    description?: string;
-    target_type?: string;
-    phone?: string;
-  };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Noto'g'ri so'rov" }, { status: 400 });
+  const parsed = z.object({
+    subject: z.string().trim().min(3).max(160),
+    description: z.string().trim().min(5).max(3000),
+    target_type: z.string().trim().max(80).optional(),
+    phone: z.string().trim().max(40).optional(),
+  }).safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Mavzu va shikoyat matnini tekshiring." }, { status: 400 });
   }
-
-  const subject = body.subject?.trim();
-  const description = body.description?.trim();
-
-  if (!subject || subject.length < 3 || !description || description.length < 5) {
-    return NextResponse.json(
-      { error: "Mavzu va shikoyat matnini batafsil kiriting." },
-      { status: 400 }
-    );
-  }
+  const { subject, description, phone, target_type } = parsed.data;
 
   const admin = createAdminSupabaseClient();
   if (!admin) return NextResponse.json({ error: "Supabase ulanmagan" }, { status: 503 });
 
   const reporterName = ctx.profile.full_name || ctx.email || "Foydalanuvchi";
-  const reporterPhone = body.phone?.trim() || ctx.profile.phone || "";
-  const targetType = body.target_type || "platform";
+  const reporterPhone = phone || ctx.profile.phone || "";
+  const targetType = target_type || "platform";
 
   const { data: inserted, error } = await admin
     .from("audit_logs")
@@ -107,16 +97,16 @@ export async function POST(req: NextRequest) {
   const roleLabel = ctx.profile.role === "seller" ? "Sotuvchi" : "Xaridor";
   const msg =
     `⚠️ <b>YANGI SHIKOYAT / MUROJAAT</b>\n\n` +
-    `👤 <b>Kimdan:</b> ${reporterName} (${roleLabel})\n` +
-    (reporterPhone ? `📞 <b>Telefon:</b> ${reporterPhone}\n` : "") +
-    `📌 <b>Mavzu:</b> ${subject}\n` +
-    `📝 <b>Matn:</b> ${description}`;
+    `👤 <b>Kimdan:</b> ${escapeHtml(reporterName)} (${roleLabel})\n` +
+    (reporterPhone ? `📞 <b>Telefon:</b> ${escapeHtml(reporterPhone)}\n` : "") +
+    `📌 <b>Mavzu:</b> ${escapeHtml(subject)}\n` +
+    `📝 <b>Matn:</b> ${escapeHtml(description)}`;
 
-  for (const chatId of adminChatIds) {
+  await Promise.all(adminChatIds.map((chatId) =>
     sendTelegramMessage("admin", chatId, { text: msg }).catch((err) => {
       console.error("[Complaints] Failed to notify admin chat:", err);
-    });
-  }
+    })
+  ));
 
   return NextResponse.json({ ok: true, id: inserted.id }, { status: 201 });
 }
@@ -125,43 +115,23 @@ export async function PATCH(req: NextRequest) {
   const guard = await requireRole(["admin"]);
   if (!guard.ok) return guard.response;
 
-  let body: { id?: string; status?: string; admin_notes?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Noto'g'ri so'rov" }, { status: 400 });
+  const parsed = z.object({
+    id: z.string().uuid(),
+    status: z.enum(["pending", "investigating", "resolved"]),
+    admin_notes: z.string().trim().max(3000).optional(),
+  }).safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Murojaat yoki holat noto‘g‘ri." }, { status: 400 });
   }
-
-  if (!body.id || !body.status) {
-    return NextResponse.json({ error: "ID va holat talab qilinadi" }, { status: 400 });
-  }
+  const body = parsed.data;
 
   const admin = createAdminSupabaseClient();
   if (!admin) return NextResponse.json({ error: "Supabase ulanmagan" }, { status: 503 });
 
-  const { data: existing } = await admin
-    .from("audit_logs")
-    .select("details")
-    .eq("id", body.id)
-    .eq("action", "complaint_filed")
-    .single();
-
-  if (!existing) {
-    return NextResponse.json({ error: "Shikoyat topilmadi" }, { status: 404 });
-  }
-
-  const updatedDetails = {
-    ...((existing.details as Record<string, unknown>) || {}),
-    status: body.status,
-    admin_notes: body.admin_notes ?? (existing.details as Record<string, unknown>)?.admin_notes,
-  };
-
-  const { error } = await admin
-    .from("audit_logs")
-    .update({ details: updatedDetails })
-    .eq("id", body.id);
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
+  const { data, error } = await admin.rpc("decide_complaint", {
+    p_id: body.id, p_actor: guard.ctx.userId, p_status: body.status, p_notes: body.admin_notes ?? null,
+  });
+  if (error) return NextResponse.json({ error: "Murojaat holati saqlanmadi." }, { status: 503 });
+  if (!data) return NextResponse.json({ error: "Murojaat topilmadi yoki avval yopilgan." }, { status: 409 });
   return NextResponse.json({ ok: true });
 }

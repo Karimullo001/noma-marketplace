@@ -1,24 +1,19 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getLoginDestination, getLoginUrl } from "@/lib/auth/login-return";
 import { isSupabaseConfigured } from "@/lib/config";
 import { isAdminChatId } from "@/lib/telegram/config";
-
-const PRIVATE_CUSTOMER_PREFIXES = [
-  "/xaridor/savat",
-  "/xaridor/buyurtma",
-  "/xaridor/buyurtmalar",
-  "/xaridor/sevimlilar",
-  "/xaridor/profil",
-];
+import { isBuyerCheckoutPath } from "@/lib/commerce/buyer-access";
 
 export async function updateSessionAndGuardRoutes(request: NextRequest) {
-  const response = NextResponse.next({
+  let response = NextResponse.next({
     request: {
       headers: request.headers,
     },
   });
 
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+  const attempted = pathname + search;
 
   // Root redirects to customer marketplace
   if (pathname === "/") {
@@ -43,7 +38,7 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
     pathname === "/sotuvchi/kirish" ||
     pathname === "/admin/kirish";
 
-  const isPrivateCustomer = PRIVATE_CUSTOMER_PREFIXES.some((p) => pathname.startsWith(p));
+  const isPrivateCustomer = isBuyerCheckoutPath(pathname);
   const isSellerOnboarding =
     pathname.startsWith("/sotuvchi/ariza") ||
     pathname.startsWith("/sotuvchi/tasdiqlash") ||
@@ -63,8 +58,8 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
   }
 
   if (!isSupabaseConfigured()) {
-    if (isPrivateCustomer) return redirectWithCookies(new URL("/xaridor/kirish", request.url));
-    if (isSellerRoute) return redirectWithCookies(new URL("/sotuvchi/kirish", request.url));
+    if (isPrivateCustomer) return redirectWithCookies(getLoginUrl(request.url, attempted));
+    if (isSellerRoute) return redirectWithCookies(getLoginUrl(request.url, attempted));
     if (isAdminRoute) return redirectWithCookies(new URL("/admin/kirish", request.url));
     return response;
   }
@@ -79,6 +74,9 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
         },
         setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          const previousCookies = response.cookies.getAll();
+          response = NextResponse.next({ request: { headers: request.headers } });
+          previousCookies.forEach((cookie) => response.cookies.set(cookie));
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, {
               ...options,
@@ -97,8 +95,8 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    if (isPrivateCustomer) return redirectWithCookies(new URL("/xaridor/kirish", request.url));
-    if (isSellerRoute) return redirectWithCookies(new URL("/sotuvchi/kirish", request.url));
+    if (isPrivateCustomer) return redirectWithCookies(getLoginUrl(request.url, attempted));
+    if (isSellerRoute) return redirectWithCookies(getLoginUrl(request.url, attempted));
     if (isAdminRoute) return redirectWithCookies(new URL("/admin/kirish", request.url));
     return response;
   }
@@ -120,10 +118,12 @@ export async function updateSessionAndGuardRoutes(request: NextRequest) {
   // If already logged in, redirect away from login page if no error present
   if (isLoginRoute && !request.nextUrl.searchParams.has("error")) {
     if (pathname === "/xaridor/kirish") {
-      return redirectWithCookies(new URL("/xaridor", request.url));
+      return redirectWithCookies(new URL(getLoginDestination(request.nextUrl.searchParams.get("next"), "xaridor"), request.url));
     }
     if (pathname === "/sotuvchi/kirish") {
-      if (role === "seller") return redirectWithCookies(new URL("/sotuvchi", request.url));
+      if (role === "seller") {
+        return redirectWithCookies(new URL(getLoginDestination(request.nextUrl.searchParams.get("next"), "sotuvchi"), request.url));
+      }
       return redirectWithCookies(new URL("/sotuvchi/ariza", request.url));
     }
     if (pathname === "/admin/kirish" && role === "admin" && isAdminChatId(profile?.telegram_id)) {

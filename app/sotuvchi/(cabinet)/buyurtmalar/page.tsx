@@ -20,7 +20,7 @@ export default async function SellerOrdersPage() {
 
   const { data: orders } = await supabase
     .from("orders")
-    .select("*, items:order_items(*), delivery:deliveries(*)")
+    .select("*, transfer_claim:order_transfer_claims!orders_transfer_claim_id_fkey(id,reference,state), items:order_items(*), delivery:deliveries(*)")
     .eq("store_id", store.id)
     .order("created_at", { ascending: false });
 

@@ -1,3 +1,4 @@
+import { telegramSessionResponse } from "@/lib/telegram/payment-context";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
@@ -163,7 +164,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({
+    return telegramSessionResponse({
       ok: true,
       userId,
       role: "customer",

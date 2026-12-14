@@ -61,8 +61,13 @@ export function SellerTelegramLink() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setError("Nusxalab bo‘lmadi. Kodni qo‘lda tanlab, nusxalang.");
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -86,7 +91,7 @@ export function SellerTelegramLink() {
           <div>
             <h2 className="text-base font-bold text-foreground">Telegram Bot orqali buyurtmalar</h2>
             <p className="text-xs text-muted-foreground">
-              Mijozlar buyurtma bergan zahoti botga xabar keladi va botdan to&apos;g&apos;ridan-to&apos;g&apos;ri qabul qila olasiz
+              Yangi buyurtma haqida bot orqali xabar olasiz. Yetkazish uchun taksi narxini buyurtmani qabul qilishda kiriting.
             </p>
           </div>
         </div>
@@ -117,15 +122,19 @@ export function SellerTelegramLink() {
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">Sotuvchi boti:</span>
-              <a
-                href={`https://t.me/${status.botUsername || "noma_sotuvchibot"}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sky-600 font-medium inline-flex items-center gap-1 hover:underline"
-              >
-                @{status.botUsername || "noma_sotuvchibot"}
-                <ExternalLink className="w-3 h-3" />
-              </a>
+              {status.botUsername ? (
+                <a
+                  href={`https://t.me/${status.botUsername}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sky-600 font-medium inline-flex items-center gap-1 hover:underline"
+                >
+                  @{status.botUsername}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span className="text-muted-foreground">Hozircha mavjud emas</span>
+              )}
             </div>
           </div>
 

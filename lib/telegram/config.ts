@@ -12,6 +12,13 @@ const configuredAdminChatIds = Array.from(
   )
 );
 
+const isPreview = process.env.VERCEL_ENV === "preview" || process.env.VERCEL_TARGET_ENV === "staging";
+
+function botUsername(configured: string | undefined, defaultUsername: string): string {
+  const username = configured?.trim().replace(/^@/, "");
+  return username && /^[A-Za-z0-9_]+$/.test(username) ? username : isPreview ? "" : defaultUsername;
+}
+
 export const TELEGRAM_CONFIG = {
   // Bot Tokens
   customerBotToken: process.env.TELEGRAM_CUSTOMER_BOT_TOKEN || "",
@@ -20,10 +27,10 @@ export const TELEGRAM_CONFIG = {
   paymentBotToken: process.env.TELEGRAM_PAYMENT_BOT_TOKEN || "",
 
   // Bot Usernames
-  customerBotUsername: "noma_marketbot",
-  sellerBotUsername: "noma_sotuvchibot",
-  adminBotUsername: "nomaadmin_bot",
-  paymentBotUsername: process.env.TELEGRAM_PAYMENT_BOT_USERNAME || "noma_tolovbot",
+  customerBotUsername: botUsername(process.env.TELEGRAM_CUSTOMER_BOT_USERNAME, "noma_marketbot"),
+  sellerBotUsername: botUsername(process.env.TELEGRAM_SELLER_BOT_USERNAME, "noma_sotuvchibot"),
+  adminBotUsername: botUsername(process.env.TELEGRAM_ADMIN_BOT_USERNAME, "nomaadmin_bot"),
+  paymentBotUsername: botUsername(process.env.TELEGRAM_PAYMENT_BOT_USERNAME, "noma_tolovbot"),
 
   // Admin identities come from deployment configuration; never use source defaults.
   adminChatId: configuredAdminChatIds[0] || "",

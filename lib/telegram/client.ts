@@ -35,10 +35,12 @@ export async function sendTelegramMessage(
     return { ok: false, description: `${botType} bot token is not configured.` };
   }
 
-  const url = `https://api.telegram.org/bot${token}/sendMessage`;
+  const media = payload.media;
+  const method = media ? (media.type === "photo" ? "sendPhoto" : "sendDocument") : "sendMessage";
+  const url = `https://api.telegram.org/bot${token}/${method}`;
   const body = {
     chat_id: chatId,
-    text: payload.text,
+    ...(media ? { [media.type]: media.file_id, caption: payload.text } : { text: payload.text }),
     parse_mode: payload.parse_mode || "HTML",
     reply_markup: payload.reply_markup,
     disable_web_page_preview: payload.disable_web_page_preview,
@@ -62,7 +64,7 @@ export async function sendTelegramMessage(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: chatId,
-          text: plainText,
+          ...(media ? { [media.type]: media.file_id, caption: plainText } : { text: plainText }),
           reply_markup: payload.reply_markup,
           disable_web_page_preview: payload.disable_web_page_preview,
         }),
@@ -117,19 +119,21 @@ export async function editTelegramMessageText(
   messageId: number,
   text: string,
   replyMarkup?: InlineKeyboardMarkup,
-  parseMode: "HTML" | "Markdown" = "HTML"
+  parseMode: "HTML" | "Markdown" = "HTML",
+  isCaption = false
 ): Promise<TelegramApiResponse> {
   const token = getBotToken(botType);
   if (!token) return { ok: false, description: "Bot not configured" };
 
   try {
-    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+    const method = isCaption ? "editMessageCaption" : "editMessageText";
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: chatId,
         message_id: messageId,
-        text,
+        [isCaption ? "caption" : "text"]: text,
         parse_mode: parseMode,
         reply_markup: replyMarkup,
       }),

@@ -32,21 +32,35 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Variant topilmadi yoki sizga tegishli emas" }, { status: 404 });
   }
 
-  const { data, error } = await supabase!
+  let update = supabase!
     .from("product_variants")
     .update({ stock_quantity: parsed.data.stock_quantity })
     .eq("id", parsed.data.variant_id)
-    .select("*")
-    .single();
+    .neq("stock_quantity", parsed.data.stock_quantity);
+  if (parsed.data.expected_quantity !== undefined) {
+    update = update.eq("stock_quantity", parsed.data.expected_quantity);
+  }
+  const { data, error } = await update.select("*").maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // Trigger low stock check
-  import("@/lib/telegram/events").then(({ notifySellerLowStock }) => {
-    notifySellerLowStock(parsed.data.variant_id).catch((err) => {
-      console.error("[Stock API] Failed to check low stock alert:", err);
-    });
-  });
+  if (!data) {
+    const { data: unchanged, error: readError } = await supabase!
+      .from("product_variants").select("*").eq("id", parsed.data.variant_id).maybeSingle();
+    if (readError) return NextResponse.json({ error: readError.message }, { status: 400 });
+    if (!unchanged) return NextResponse.json({ error: "Variant topilmadi" }, { status: 404 });
+    if (unchanged.stock_quantity !== parsed.data.stock_quantity) {
+      return NextResponse.json({ error: "Qoldiq o‘zgardi. Yangi sonni tekshiring.", variant: unchanged }, { status: 409 });
+    }
+    return NextResponse.json({ variant: unchanged });
+  }
+
+  try {
+    const { notifySellerLowStock } = await import("@/lib/telegram/events");
+    await notifySellerLowStock(parsed.data.variant_id);
+  } catch (err) {
+    console.error("[Stock API] Failed to check low stock alert:", err);
+  }
 
   return NextResponse.json({ variant: data });
 }

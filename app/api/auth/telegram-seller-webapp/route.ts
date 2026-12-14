@@ -1,3 +1,4 @@
+import { telegramSessionResponse } from "@/lib/telegram/payment-context";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: verifyErr.message }, { status: 401 });
     }
 
-    return NextResponse.json({ ok: true, sellerName: profile.full_name });
+    return telegramSessionResponse({ ok: true, sellerName: profile.full_name });
   } catch (err: unknown) {
     console.error("[Telegram Seller WebApp Auth] Error:", err);
     return NextResponse.json({ ok: false, error: "Server xatoligi" }, { status: 500 });

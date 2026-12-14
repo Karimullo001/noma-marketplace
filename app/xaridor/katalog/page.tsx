@@ -74,7 +74,7 @@ export default async function KatalogPage({
       favoriteIds = new Set((favs || []).map((f) => f.product_id));
     }
 
-    const q = searchParams.q?.trim().toLowerCase();
+    const q = typeof searchParams.q === "string" ? searchParams.q.trim().toLowerCase() : "";
     if (q) {
       rows = rows.filter(
         (p) =>
@@ -106,14 +106,14 @@ export default async function KatalogPage({
       rows = rows.filter((p) => p.brand_id === searchParams.brand);
     }
 
-    if (searchParams.size) {
+    if (typeof searchParams.size === "string" && searchParams.size) {
       const s = searchParams.size.toLowerCase();
       rows = rows.filter((p) =>
         (p.variants || []).some((v) => v.size.toLowerCase() === s && v.stock_quantity > 0)
       );
     }
 
-    if (searchParams.color) {
+    if (typeof searchParams.color === "string" && searchParams.color) {
       const c = searchParams.color.toLowerCase();
       rows = rows.filter((p) =>
         (p.variants || []).some((v) => v.color.toLowerCase().includes(c) && v.stock_quantity > 0)
@@ -225,6 +225,8 @@ export default async function KatalogPage({
 
       {/* Image 7 Search Bar */}
       <form action="/xaridor/katalog" method="GET" className="relative">
+        {Array.from(filterCloseParams).filter(([key]) => key !== "q").map(([key,value]) =>
+          <input key={key} type="hidden" name={key} value={value} />)}
         <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
@@ -243,6 +245,8 @@ export default async function KatalogPage({
             action="/xaridor/katalog"
             className={`${showFilterForm ? "block" : "hidden lg:block"} bg-white p-5 rounded-2xl border border-slate-200/70 shadow-sm space-y-4 lg:sticky lg:top-24`}
           >
+          {["q", "gender", "minRating"].map(key => filterCloseParams.has(key) ?
+            <input key={key} type="hidden" name={key} value={filterCloseParams.get(key) ?? ""} /> : null)}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <span className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4" />
@@ -331,6 +335,7 @@ export default async function KatalogPage({
           <div>
             <label className="text-xs font-semibold text-[#0F172A] block mb-1">{t("store")}</label>
             <select
+              id="dokonlar"
               name="store"
               defaultValue={searchParams.store || ""}
               className="w-full h-9 rounded-xl border border-slate-200 px-2.5 text-xs bg-slate-50"
@@ -416,7 +421,9 @@ export default async function KatalogPage({
           {/* Products Grid */}
           {products.length === 0 ? (
             <div className="p-12 rounded-2xl bg-white border border-slate-200/70 text-center space-y-3">
-              <Search className="w-10 h-10 text-slate-400 mx-auto opacity-60" />
+              {Array.from(filterCloseParams).filter(([key]) => key !== "q").map(([key,value]) =>
+          <input key={key} type="hidden" name={key} value={value} />)}
+        <Search className="w-10 h-10 text-slate-400 mx-auto opacity-60" />
               <h3 className="text-base font-bold text-[#0F172A]">{t("noMatchingProducts")}</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 {t("noMatchingProductsHelp")}

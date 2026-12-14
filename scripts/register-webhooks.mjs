@@ -27,7 +27,7 @@ if (fs.existsSync(envPath)) {
 
 const siteUrl = (process.argv[2] || env.APP_BASE_URL || env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
-if (!siteUrl || !siteUrl.startsWith("http")) {
+if (!siteUrl || !siteUrl.startsWith("https://") || !URL.canParse(siteUrl) || new URL(siteUrl).origin !== siteUrl) {
   console.error("Xatolik: Ommaviy sayt domenini (URL) ko'rsating!");
   process.exit(1);
 }
@@ -38,11 +38,14 @@ async function safeTelegramCall(url, body, retries = 3) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
+        signal: AbortSignal.timeout(10000),
         method: body ? "POST" : "GET",
         headers: body ? { "Content-Type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
       });
-      return await res.json();
+      const result = await res.json();
+      if (!res.ok || !result.ok) throw new Error("Telegram rejected request");
+      return result;
     } catch (err) {
       if (attempt === retries) throw err;
       await sleep(1000);
@@ -75,13 +78,15 @@ export const BOT_DEFINITIONS = [
     commands: [
       { command: "start", description: "Botni ishga tushirish" },
       { command: "ombor", description: "Kam qolgan tovarlar" },
+      { command: "buyurtmalar", description: "Do‘kon buyurtmalari" },
+      { command: "tahlil", description: "Sotuv tahlili" },
       { command: "yordam", description: "Sotuvchi qo'llanmasi" },
     ],
   },
   {
     key: "admin",
     name: "Admin Boti (@nomaadmin_bot)",
-    token: env.TELEGRAM_ADMIN_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN,
+    token: env.TELEGRAM_ADMIN_BOT_TOKEN,
     secret: env.TELEGRAM_ADMIN_WEBHOOK_SECRET || env.TELEGRAM_WEBHOOK_SECRET,
     webhookPath: "/api/telegram/admin/webhook",
     allowedUpdates: ["message", "callback_query"],
@@ -89,6 +94,7 @@ export const BOT_DEFINITIONS = [
       { command: "start", description: "Admin paneli" },
       { command: "statistika", description: "Platforma statistikasi" },
       { command: "panel", description: "Veb panelga o'tish" },
+      { command: "obunalar", description: "Obuna to‘lovlarini tekshirish" },
     ],
   },
   {
@@ -110,7 +116,15 @@ export const BOT_DEFINITIONS = [
 async function register() {
   console.log(`\n🚀 NOMA Telegram botlari uchun Webhooklarni sozlash...\nSayt manzili: ${siteUrl}\n`);
 
-  for (const bot of BOT_DEFINITIONS) {
+  const configured = BOT_DEFINITIONS.filter(bot => bot.key !== "payment" || bot.token);
+  if (configured.some(bot => !bot.token || !bot.secret || !/^[A-Za-z0-9_-]{1,256}$/.test(bot.secret)) ||
+      new Set(configured.map(bot => bot.token)).size !== configured.length ||
+      new Set(configured.map(bot => bot.secret)).size !== configured.length) {
+    console.error("Har bir botga alohida token va webhook siri kerak.");
+    process.exitCode = 1;
+    return;
+  }
+  for (const bot of configured) {
     if (!bot.token) {
       console.warn(`⚠️ ${bot.name} tokeni topilmadi`);
       continue;
@@ -135,6 +149,7 @@ async function register() {
       }
 
       const info = await safeTelegramCall(`https://api.telegram.org/bot${bot.token}/getWebhookInfo`);
+      if (info.result?.url !== webhookUrl) throw new Error("Webhook mismatch");
       if (info.ok && info.result) {
         console.log(
           `   getWebhookInfo: url=${info.result.url}, pending=${info.result.pending_update_count}, last_error=${info.result.last_error_message || "none"}`
@@ -154,8 +169,9 @@ async function register() {
           },
         });
       }
-    } catch (err) {
-      console.error(`❌ ${bot.name}: Ulanishda xatolik:`, err.message);
+    } catch {
+      console.error(`❌ ${bot.name}: Webhook yoki menyuni sozlab bo‘lmadi.`);
+      process.exitCode = 1;
     }
 
     await sleep(500);

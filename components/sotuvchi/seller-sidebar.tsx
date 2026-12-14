@@ -9,6 +9,7 @@ import {
   Package,
   PlusCircle,
   ShoppingBag,
+  Undo2,
   Boxes,
   MessageSquare,
   BarChart3,
@@ -30,18 +31,20 @@ const NAV_ITEMS = [
   { label: "products", href: "/sotuvchi/mahsulotlar", icon: Package },
   { label: "addProduct", href: "/sotuvchi/mahsulot-qoshish", icon: PlusCircle },
   { label: "orders", href: "/sotuvchi/buyurtmalar", icon: ShoppingBag },
+  { label: "returns", href: "/sotuvchi/qaytarish", icon: Undo2 },
   { label: "warehouse", href: "/sotuvchi/ombor", icon: Boxes },
   { label: "reviews", href: "/sotuvchi/sharhlar", icon: MessageSquare },
   { label: "analytics", href: "/sotuvchi/tahlil", icon: BarChart3 },
   { label: "settings", href: "/sotuvchi/sozlamalar", icon: Settings },
 ] as const;
 
-export function SellerSidebar({ store }: { store: Store }) {
+export function SellerSidebar({ store }: { store: Pick<Store, "name" | "city" | "status" | "slug" | "verification_status"> }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
 
+  const publicStore = store.status === "active" && store.verification_status === "approved";
   const handleLogout = async () => {
     const supabase = createClient();
     if (supabase) await supabase.auth.signOut();
@@ -72,7 +75,7 @@ export function SellerSidebar({ store }: { store: Store }) {
           </div>
         </div>
 
-        <nav className="px-3 space-y-1">
+        <nav aria-label={t("seller")} className="px-3 space-y-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -83,6 +86,7 @@ export function SellerSidebar({ store }: { store: Store }) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
                   active
@@ -91,7 +95,7 @@ export function SellerSidebar({ store }: { store: Store }) {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span>{t(item.label)}</span>
+                <span>{item.label === "returns" ? { uz: "Qaytarishlar", ru: "Возвраты", en: "Returns" }[locale] : t(item.label)}</span>
               </Link>
             );
           })}
@@ -101,11 +105,11 @@ export function SellerSidebar({ store }: { store: Store }) {
       <div className="p-4 border-t border-border space-y-2">
         <LocaleSwitcher />
         <Link
-          href={`/xaridor/dokon/${store.slug}`}
+          href={publicStore ? `/xaridor/dokon/${store.slug}` : "/sotuvchi/dokonim"}
           className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-primary hover:bg-muted"
         >
           <ExternalLink className="w-4 h-4 text-accent" />
-          <span>Do&apos;konni bozorda ko&apos;rish</span>
+          <span>{publicStore ? t("viewStore") : t("myStore")}</span>
         </Link>
         <button
           type="button"
@@ -132,7 +136,7 @@ export function SellerSidebar({ store }: { store: Store }) {
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
           className="noma-glass-control p-2 rounded-xl"
-          aria-label="Menyu"
+          aria-label="Menyu" aria-expanded={mobileOpen}
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>

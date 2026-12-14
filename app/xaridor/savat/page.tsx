@@ -7,7 +7,12 @@ import type { BuyerCartItem } from "@/components/xaridor/savat-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function SavatPage() {
+export default async function SavatPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+  const { checkout } = await searchParams;
+  const checkoutError = checkout === "profile" ? "Profilni tekshiring va qaytadan urinib ko‘ring."
+    : checkout === "retry" ? "Savatni yuklab bo‘lmadi. Qaytadan urinib ko‘ring."
+    : checkout === "unavailable" ? "Ayrim mahsulotlar mavjud emas. Savatdagi miqdorni yoki mahsulotni o‘zgartiring."
+    : null;
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
     return (
@@ -84,6 +89,7 @@ export default async function SavatPage() {
         <div className="w-9" />
       </div>
 
+      {user && checkoutError && <p role="alert" className="text-sm text-rose-600">{checkoutError}</p>}
       {!user ? (
         <div className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center space-y-4 shadow-sm">
           <p className="text-sm font-bold text-[#0F172A]">Savatni ko&apos;rish uchun tizimga kiring</p>

@@ -60,8 +60,17 @@ export function ProductFormClient({
   const [error, setError] = useState<string | null>(null);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length || uploading || saving) return;
+    if (images.length + files.length > 8) {
+      setError("Ko‘pi bilan 8 ta rasm yuklang.");
+      return;
+    }
+    if (files.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type))) {
+      setError("JPG, PNG yoki WebP rasmlarini tanlang.");
+      return;
+    }
 
     const supabase = createClient();
     if (!supabase) {
@@ -73,8 +82,8 @@ export function ProductFormClient({
     setError(null);
     try {
       const uploadedUrls: string[] = [];
-      for (const file of Array.from(files)) {
-        const ext = file.name.split(".").pop() || "jpg";
+      for (const file of files) {
+        const ext = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
         const filePath = `${userId}/prod-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("product-images")
@@ -88,6 +97,8 @@ export function ProductFormClient({
         uploadedUrls.push(pub.publicUrl);
       }
       setImages((prev) => [...prev, ...uploadedUrls].slice(0, 8));
+    } catch {
+      setError("Rasm yuklanmadi. Ulanishni tekshirib qayta urinib ko‘ring.");
     } finally {
       setUploading(false);
     }
@@ -109,6 +120,7 @@ export function ProductFormClient({
     e.preventDefault();
     setError(null);
 
+    if (saving || uploading) return;
     if (images.length === 0) {
       setError("Kamida 1 ta mahsulot rasmini yuklang.");
       return;
@@ -317,7 +329,7 @@ export function ProductFormClient({
                 multiple
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handleImageUpload}
-                disabled={uploading}
+                disabled={uploading || saving || images.length >= 8}
                 className="hidden"
               />
             </label>
@@ -401,6 +413,7 @@ export function ProductFormClient({
               <div className="col-span-1 text-right pt-4">
                 <button
                   type="button"
+                  disabled={variants.length <= 1}
                   onClick={() => removeVariant(i)}
                   className="text-muted-foreground hover:text-rose-600"
                 >

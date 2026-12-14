@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   AlertCircle,
@@ -19,6 +18,7 @@ import { formatPrice } from "@/lib/utils";
 import { APP_CONFIG } from "@/lib/config";
 import { LocationPicker, type SelectedLocation } from "@/components/shared/location-picker";
 import type { Address, CartItem, Profile, Store } from "@/types/database";
+import { calculateSpecialistCouponDiscount } from "@/lib/ai/look-validator";
 import { useLocale } from "@/components/shared/locale-provider";
 
 interface CreatedOrderSummary {
@@ -26,6 +26,8 @@ interface CreatedOrderSummary {
   order_number: string;
   store_name: string;
   subtotal: number;
+  total_amount?: number;
+  specialist_discount?: number;
 }
 
 export function CheckoutClient({
@@ -33,19 +35,22 @@ export function CheckoutClient({
   items,
   addresses,
   cardPaymentAvailable = false,
+  specialistDiscountAvailable = false,
 }: {
   profile: Profile;
   items: CartItem[];
   addresses: Address[];
   cardPaymentAvailable?: boolean;
+  specialistDiscountAvailable?: boolean;
 }) {
-  const router = useRouter();
   const { t } = useLocale();
   const defaultAddr = addresses.find((a) => a.is_default) || addresses[0];
 
   const [customerName, setCustomerName] = useState(profile.full_name || "");
   const [customerPhone, setCustomerPhone] = useState(defaultAddr?.phone || profile.phone || "+998");
-  const [fulfillmentType, setFulfillmentType] = useState<"delivery" | "pickup">("delivery");
+  const deliveryAllowed = cardPaymentAvailable && items.every(item => item.product.store?.delivery_mode !== "pickup_only");
+  const pickupAllowed = items.every(item => item.product.store?.delivery_mode !== "delivery");
+  const [fulfillmentType, setFulfillmentType] = useState<"delivery" | "pickup">(deliveryAllowed ? "delivery" : "pickup");
   const [city] = useState(defaultAddr?.city || APP_CONFIG.defaultCity);
   const [coords, setCoords] = useState<SelectedLocation | null>(
     defaultAddr?.latitude != null && defaultAddr.longitude != null
@@ -53,9 +58,11 @@ export function CheckoutClient({
       : null
   );
   const [notes, setNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
+  const [pickupPayment, setPickupPayment] = useState<"cash_on_delivery" | "card_on_delivery">("cash_on_delivery");
+  const paymentMethod = fulfillmentType === "delivery" ? "card_on_delivery" : pickupPayment;
   const [offerAccepted, setOfferAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const checkoutRequestRef = useRef(false);
   const [idempotencyKey] = useState(() =>
     typeof crypto !== "undefined" && crypto.randomUUID
       ? crypto.randomUUID()
@@ -79,11 +86,19 @@ export function CheckoutClient({
   }
   const groups = Array.from(storeMap.values());
   const grandSubtotal = groups.reduce((s, g) => s + g.subtotal, 0);
+  const specialistDiscount = specialistDiscountAvailable
+    ? calculateSpecialistCouponDiscount(Math.max(0, ...groups.map((group) => group.subtotal)), true)
+    : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (checkoutRequestRef.current) return;
     setError(null);
 
+    if (!(fulfillmentType === "delivery" ? deliveryAllowed : pickupAllowed)) {
+      setError("Do‘konlarning yetkazish usullari mos kelmadi. Alohida buyurtma bering.");
+      return;
+    }
     if (!customerName.trim() || customerName.trim().length < 2) {
       setError("Ism familiyangizni kiriting.");
       return;
@@ -101,19 +116,13 @@ export function CheckoutClient({
       return;
     }
 
+    checkoutRequestRef.current = true;
     setSubmitting(true);
     try {
       const resolvedAddress =
         fulfillmentType === "pickup"
           ? `Do'kondan olib ketish (Pickup) — ${city}`
           : `Xaritada belgilangan joy (${coords!.latitude.toFixed(6)}, ${coords!.longitude.toFixed(6)})`;
-
-      const combinedNotes = [
-        fulfillmentType === "pickup" ? "Olish: Do'kondan olib ketish" : "Olish: Yetkazib berish",
-        notes.trim(),
-      ]
-        .filter(Boolean)
-        .join(" | ");
 
       const res = await fetch("/api/xaridor/checkout", {
         method: "POST",
@@ -126,7 +135,7 @@ export function CheckoutClient({
           customer_phone: customerPhone.trim(),
           delivery_city: city,
           delivery_address: resolvedAddress,
-          delivery_notes: combinedNotes || undefined,
+          delivery_notes: notes.trim() || undefined,
           payment_method: paymentMethod,
           fulfillment_type: fulfillmentType,
           latitude: fulfillmentType === "delivery" ? coords?.latitude : undefined,
@@ -140,10 +149,11 @@ export function CheckoutClient({
         return;
       }
       setCreatedOrders(data.orders || []);
-      router.refresh();
+      window.dispatchEvent(new Event("noma:checked-out"));
     } catch {
       setError("Server bilan bog'lanishda xatolik.");
     } finally {
+      checkoutRequestRef.current = false;
       setSubmitting(false);
     }
   };
@@ -157,7 +167,9 @@ export function CheckoutClient({
         <div className="space-y-1">
           <h2 className="text-xl font-black text-[#0F172A]">{t("checkoutSuccess")}</h2>
           <p className="text-xs text-slate-500">
-            Buyurtmangiz do&apos;konga yuborildi. Sotuvchi tasdiqlaganidan so&apos;ng sizga xabar beriladi.
+            {paymentMethod === "card_on_delivery"
+              ? "Sotuvchi qabul qilgach, «Buyurtmalarim»dan uning kartasiga o‘tkazing. Har bir do‘kon uchun summa alohida ko‘rsatiladi."
+              : "Buyurtmangiz do‘konga yuborildi. Sotuvchi tasdiqlaganidan so‘ng sizga xabar beriladi."}
           </p>
         </div>
         <div className="space-y-2 text-left">
@@ -167,7 +179,7 @@ export function CheckoutClient({
                 <div className="font-bold text-[#0F172A]">{o.order_number}</div>
                 <div className="text-slate-500">{o.store_name}</div>
               </div>
-              <div className="font-black text-[#0F172A]">{formatPrice(o.subtotal)}</div>
+              <div className="font-black text-[#0F172A]">{formatPrice(o.total_amount ?? o.subtotal)}</div>
             </div>
           ))}
         </div>
@@ -206,6 +218,7 @@ export function CheckoutClient({
           <label className="text-xs font-medium text-slate-500 block mb-1">{t("profileFullName")} *</label>
           <input
             type="text"
+            maxLength={100}
             required
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
@@ -234,6 +247,7 @@ export function CheckoutClient({
         <div className="grid grid-cols-2 p-1 rounded-xl bg-[#ECEEF2]">
           <button
             type="button"
+            disabled={!deliveryAllowed}
             onClick={() => setFulfillmentType("delivery")}
             className={`h-10 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
               fulfillmentType === "delivery"
@@ -246,6 +260,7 @@ export function CheckoutClient({
           </button>
           <button
             type="button"
+            disabled={!pickupAllowed}
             onClick={() => setFulfillmentType("pickup")}
             className={`h-10 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
               fulfillmentType === "pickup"
@@ -258,8 +273,11 @@ export function CheckoutClient({
           </button>
         </div>
 
-        {fulfillmentType === "delivery" ? (
+        {!deliveryAllowed && !pickupAllowed ? (
+          <p role="alert" className="text-xs text-rose-600">Savatdagi do‘konlar uchun umumiy olish yoki to‘lov usuli yo‘q. Savatga qaytib, mahsulotlarni alohida buyurtma qiling.</p>
+        ) : fulfillmentType === "delivery" ? (
           <div className="space-y-2">
+            <p className="text-xs text-slate-500">Sotuvchi buyurtmani qabul qilganda taksi haqini qo‘shadi. Yakuniy summani «Buyurtmalarim»da tekshirib, jo‘natishdan oldin sotuvchi kartasiga o‘tkazing. Haydovchiga sotuvchi to‘laydi.</p>
             <label className="text-xs font-medium text-slate-500 block">{t("deliveryLocation")} *</label>
             <LocationPicker value={coords} onChange={(point) => { setCoords(point); setError(null); }} height={240} />
             {coords ? (
@@ -281,9 +299,9 @@ export function CheckoutClient({
       <div className="bg-white rounded-2xl border border-slate-200/70 p-4 sm:p-5 shadow-sm space-y-3">
         <h2 className="text-base font-black text-[#0F172A]">{t("paymentMethod")}</h2>
 
-        <button
+        {fulfillmentType === "pickup" && <button
           type="button"
-          onClick={() => setPaymentMethod("cash_on_delivery")}
+          onClick={() => setPickupPayment("cash_on_delivery")}
           className="w-full h-12 px-3.5 rounded-xl bg-[#ECEEF2] flex items-center justify-between text-sm font-semibold text-[#0F172A]"
         >
           <span className="inline-flex items-center gap-2.5">
@@ -299,12 +317,13 @@ export function CheckoutClient({
           >
             {paymentMethod === "cash_on_delivery" && <Check className="w-3 h-3" />}
           </span>
-        </button>
+        </button>}
 
         {cardPaymentAvailable && (
         <button
           type="button"
-          onClick={() => setPaymentMethod("card_on_delivery")}
+          disabled={fulfillmentType === "delivery"}
+          onClick={() => setPickupPayment("card_on_delivery")}
           className="w-full h-12 px-3.5 rounded-xl bg-[#ECEEF2] flex items-center justify-between text-sm font-semibold text-[#0F172A]"
         >
           <span className="inline-flex items-center gap-2.5">
@@ -323,7 +342,7 @@ export function CheckoutClient({
         </button>
         )}
 
-        {!cardPaymentAvailable && (
+        {!cardPaymentAvailable && pickupAllowed && (
           <p className="text-[11px] leading-relaxed text-slate-500">
             {t("cardPaymentUnavailable")}
           </p>
@@ -333,6 +352,7 @@ export function CheckoutClient({
           <label className="text-xs font-medium text-slate-500 block mb-1">{t("optionalComment")}</label>
           <input
             type="text"
+            maxLength={500}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder={t("courierCommentPlaceholder")}
@@ -348,7 +368,7 @@ export function CheckoutClient({
             className="mt-0.5 rounded border-slate-300"
           />
           <span>
-            <strong>{t("publicOffer")}</strong> {t("offerTerms")}
+            <a href="/xaridor/oferta" target="_blank" rel="noopener noreferrer" className="underline"><strong>{t("publicOffer")}</strong></a> {t("offerTerms")}
           </span>
         </label>
       </div>
@@ -390,16 +410,22 @@ export function CheckoutClient({
             <span>{t("goods")}</span>
             <span className="font-semibold text-[#0F172A]">{formatPrice(grandSubtotal)}</span>
           </div>
+          {specialistDiscount > 0 && (
+            <div className="flex justify-between text-sm text-emerald-700">
+              <span>Specialist chegirmasi (15%)</span><span>−{formatPrice(specialistDiscount)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between pt-1">
-            <span className="text-base font-black text-[#0F172A]">{t("grandTotal")}</span>
-            <span className="text-lg font-black text-[#0F172A]">{formatPrice(grandSubtotal)}</span>
+            <span className="text-base font-black text-[#0F172A]">{fulfillmentType === "delivery" ? "Taksi haqisiz jami" : t("grandTotal")}</span>
+            <span className="text-lg font-black text-[#0F172A]">{formatPrice(grandSubtotal - specialistDiscount)}</span>
           </div>
         </div>
       </div>
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || (!deliveryAllowed && !pickupAllowed)}
+        aria-busy={submitting || undefined}
         className="w-full h-12 rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition"
       >
         {submitting ? (
