@@ -159,7 +159,7 @@ export default function AdminMiniAppPage() {
       if (!response.ok) throw new Error();
       const factor = await response.json();
       if (factor.verified !== true) {
-        window.location.replace("/admin/2fa?next=" + encodeURIComponent(destination || "/admin"));
+        window.location.replace("/admin/2fa?next=" + encodeURIComponent(destination || "/admin/tg"));
         return;
       }
     } catch {

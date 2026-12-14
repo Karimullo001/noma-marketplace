@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminMonitoringPage() {
   const access = await requireAdmin();
-  if (!access.ok) redirect("/admin/kirish?error=forbidden");
+  if (!access.ok) redirect("/admin/2fa?next=/admin/monitoring");
   const admin = createAdminSupabaseClient(true);
 
   let outboxPending = 0;

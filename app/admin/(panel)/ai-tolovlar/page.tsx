@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 
 export default async function AiPaymentsPage() {
   const access = await requireAdmin();
-  if (!access.ok) redirect("/admin/kirish?error=forbidden");
+  if (!access.ok) redirect("/admin/2fa?next=/admin/ai-tolovlar");
   const admin = createAdminSupabaseClient();
   const result = await admin?.from("payment_requests")
     .select("id,reference_code,plan,amount_uzs,payment_receipts(storage_path)")

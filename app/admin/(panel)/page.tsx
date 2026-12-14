@@ -11,9 +11,9 @@ import type { Category, Order, Product, Profile, SellerApplication, SellerInvita
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage({ searchParams }: { searchParams?: { tab?: string } } = {}) {
+export default async function AdminPage({ searchParams }: { searchParams?: { tab?: string } }) {
   const access = await requireAdmin();
-  if (!access.ok) redirect("/admin/kirish?error=forbidden");
+  if (!access.ok) redirect("/admin/2fa?next=/admin");
 
   const adminClient = createAdminSupabaseClient();
   if (!adminClient) {

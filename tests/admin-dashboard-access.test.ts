@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({
 it.each([AdminPage, MonitoringPage])("checks the admin identity before a privileged page reads data", async (page) => {
   vi.clearAllMocks();
   guard.mockResolvedValue({ ok: false });
-  await expect(page()).rejects.toThrow("NEXT_REDIRECT");
+  await expect(page({})).rejects.toThrow("NEXT_REDIRECT");
   expect(guard).toHaveBeenCalledOnce();
   expect(getAdmin).not.toHaveBeenCalled();
 });
