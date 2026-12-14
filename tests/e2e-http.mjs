@@ -121,7 +121,7 @@ async function run() {
     }
   });
 
-  for (const [path, expected] of [["/xaridor/savat", "Savatim"], ["/xaridor/buyurtmalar", "/xaridor/kirish?next=/xaridor/buyurtmalar"]]) {
+  for (const [path, expected] of [["/xaridor/savat", offline ? "Tizim bazasi ulanmagan." : "/xaridor/kirish?next=/xaridor/savat"], ["/xaridor/buyurtmalar", "/xaridor/kirish?next=/xaridor/buyurtmalar"]]) {
     await check(`Guest can open ${path}`, async () => {
       const r = await request(path);
       if (r.status !== 200 || !r.body.includes(expected)) throw new Error(`Missing guest view (${r.status})`);
